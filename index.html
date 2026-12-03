@@ -3,28 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>NEON GLIDE — Daily Challenge</title>
-<meta name="description" content="One-button neon glider. Everyone in the world gets the same course every day. How far can you glide?">
-<meta property="og:title" content="NEON GLIDE — Daily Challenge">
-<meta property="og:description" content="One-button neon glider. Same course worldwide every day. Beat your friends!">
+<title>WIREBELL — Daily Harmonic Flight</title>
+<meta name="description" content="One-button flight through singing strings. Ring the harmonics, play today's tune — the same course for everyone in the world.">
+<meta property="og:title" content="WIREBELL — Daily Harmonic Flight">
+<meta property="og:description" content="One-button flight through singing strings. Ring the harmonics, play today's tune — same course worldwide.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://neon.habitschool.kr/">
-<meta property="og:image" content="https://neon.habitschool.kr/og-card.png">
+<!-- 대표 주소: 게임 스크립트의 SITE_URL과 글자 하나까지 같게 적는다 — 주소를 옮길 땐 파일 전체에서 이 문자열만 찾아 바꾸면 된다
+     (메타 태그는 스크립트보다 먼저 읽히고 크롤러는 스크립트를 돌리지 않으므로 상수를 쓸 수 없다) -->
+<meta property="og:url" content="https://wirebell.habitschool.kr/">
+<meta property="og:image" content="https://wirebell.habitschool.kr/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="NEON GLIDE — a neon glider trailing rainbow light past a numbered gate.">
+<meta property="og:image:alt" content="WIREBELL — an ivory plectrum ringing a brass-framed string in its harmonic.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://neon.habitschool.kr/og-card.png">
-<link rel="canonical" href="https://neon.habitschool.kr/">
+<meta name="twitter:image" content="https://wirebell.habitschool.kr/og-card.png">
+<link rel="canonical" href="https://wirebell.habitschool.kr/">
 <!-- PWA: 홈화면 설치 · 오프라인 플레이 -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f0a06">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<!-- iOS는 투명한 모서리를 검게 채운 뒤 제 모양으로 깎는다 — 모서리가 투명한 icon-192 대신 가장자리까지 꽉 찬 maskable을 준다 -->
+<link rel="apple-touch-icon" href="icon-maskable-512.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="NEON GLIDE">
+<meta name="apple-mobile-web-app-title" content="WIREBELL">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body {
@@ -395,7 +398,7 @@
   body.short #over-left > button { padding: 4px 16px; font-size: 13px; min-width: 200px; }
   body.short #harp-glyphs { height: 30px; }
   body.short #harp-tune { margin-top: 0; }
-  /* 중간 높이(560..699, 예: 1024×600): 글자 크기는 그대로 두고 설명문을 '플레이 방법'으로 접고 간격만 줄인다 */
+  /* 중간 높이(560..899, 예: 1024×600 · 1280×720): 글자 크기는 그대로 두고 설명문을 '플레이 방법'으로 접고 간격만 줄인다 */
   body.mid .overlay { gap: 8px; padding: 14px; }
   body.mid #start-screen h1 { font-size: 54px; }
   body.mid #cal-label { display: none; }
@@ -453,7 +456,7 @@
 <select id="lang"></select>
 
 <div class="overlay" id="start-screen">
-  <h1>NEON GLIDE</h1>
+  <h1>WIREBELL</h1>
   <div class="seed-tag" id="seed-tag-start"></div>
   <div id="next-course"></div>
   <button class="linky" id="btn-howto"></button>
@@ -547,6 +550,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 (() => {
   'use strict';
 
+  // ---------- 대표 주소 ----------
+  // 공유 문구의 {url}. <head>의 og:url·og:image·twitter:image·canonical에도 같은 문자열을 그대로 적어 두었다 —
+  // 주소를 옮길 땐 파일 전체에서 이 문자열 하나만 찾아 바꾸면 된다.
+  const SITE_URL = 'https://wirebell.habitschool.kr/';
+
   // ---------- 데일리 시드 (UTC 00:00 기준: 전 세계가 같은 날 같은 코스) ----------
   const dateStr = new Date().toISOString().slice(0, 10);
 
@@ -571,7 +579,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // ---------- 다국어 ----------
   const I18N = {
     en: { name: 'English',
-      howto: 'Hold to rise, release to dive.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>🏁 <b>Three runs a day — warm-up, main, climax.</b> Clear one to unlock the next; your daily score is the sum of your best on each.<br>♪ Every gap is a string: fly through a marker to ring it. ● octave · ◆ fifth · ■ double octave · ★ gold — nearer the wall scores more; the white ring is today\'s tune ♪. A fifth or higher, a tune note, slipping past a lifted red damper or a boost pass builds your ★ chain (+2, bell +1); ringing nothing costs 1 (3 points = 1 level). ×5 RINGING · ×10 SYMPATHY: the tail takes the harmonic colours and you carry a 🛡 — one crash is survivable, paid for in ★.<br><b>The same three courses and the same tune for everyone in the world today.</b>',
+      howto: 'Hold to rise, release to fall. 🔴 A lowered red damper is a crash — brake and slip past while it\'s lifted.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>♪ Every gap is a string — fly through a marker to ring it: ● centre = octave (safe, holds your chain) · ◆ fifth · ■ double octave · ★ gold (RUN 3). Markers nearer the wall score more and build your chain; missing them all costs chain.<br>◯ A circled marker is a note of today\'s tune — ring them all to play the whole melody.<br>×5 RINGING: strings ring longer · ×10 SYMPATHY: rung strings ring again on the beat, and you survive one crash, paid for in chain.<br><b>Three runs a day; your daily score is the sum of your best on each. Everyone in the world gets the same three courses and the same tune.</b>',
       howToBtn: 'How to play ▾',
       todayCourse: "Today's course", dailyCourse: 'daily course', best: "Today's best",
       start: "START TODAY'S RUN", over: 'GAME OVER', share: '↗ Share score', retry: 'Retry',
@@ -599,7 +607,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
-      howto: '누르고 있으면 상승, 떼면 하강.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>🏁 <b>하루에 세 코스 — 워밍업·본편·클라이맥스.</b> 하나를 완주하면 다음이 열리고, 오늘 점수는 세 코스 최고점의 합입니다.<br>♪ 통로마다 줄이 걸려 있고, 표식을 정확히 지나면 줄이 울립니다. ● 옥타브 · ◆ 5도 · ■ 두 옥타브 · ★ 골드 — 벽에 가까울수록 점수가 크고, 흰 고리는 오늘의 곡 ♪입니다. 5도 이상·곡 노드·붉은 댐퍼가 들린 틈 통과·부스트 통과는 ★ 체인 +2 (종 +1), 아무 줄도 못 울리면 −1 (3점마다 한 단계). ×5 RINGING · ×10 SYMPATHY — 꼬리가 배음 색을 띠고 🛡가 생겨 한 번은 ★를 치르고 살아납니다.<br><b>오늘은 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
+      howto: '누르고 있으면 상승, 떼면 하강. 🔴 내려온 붉은 댐퍼에 닿으면 충돌 — 감속해서 댐퍼가 들린 틈에 지나가세요.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>♪ 통로마다 줄이 걸려 있고, 표식을 지나면 줄이 울립니다. ● 가운데=옥타브 (안전, 체인 유지) · ◆ 5도 · ■ 두 옥타브 · ★ 골드 (RUN 3). 벽에 가까운 표식일수록 점수가 크고 체인이 쌓이며, 아무 표식도 못 울리면 체인이 깎입니다.<br>◯ 고리를 두른 표식은 오늘의 곡의 음입니다 — 전부 울리면 멜로디 전체가 연주됩니다.<br>×5 RINGING: 줄이 더 오래 울립니다 · ×10 SYMPATHY: 울린 줄이 박자마다 다시 울리고, 체인을 치르고 한 번은 부딪혀도 살아납니다.<br><b>하루 세 코스, 오늘 점수는 코스별 최고점의 합입니다. 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
       howToBtn: '플레이 방법 ▾',
       todayCourse: '오늘의 코스', dailyCourse: '데일리 코스', best: '오늘의 최고 기록',
       start: '오늘의 코스 시작', over: 'GAME OVER', share: '↗ 점수 공유하기', retry: '다시 도전',
@@ -627,82 +635,201 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
-      howto: '押すと上昇、離すと下降。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>♪ 通路はどれも弦。目印をぴったり通ると弦が鳴る — 壁に近い目印ほど高得点、白い輪は今日の曲 ♪。🔔 ベルは倍率アップ · 🔴 赤いダンパーはブレーキで待とう!<br><b>今日のコースと曲は世界中みんな同じ。</b>',
+      howto: '押すと上昇、離すと下降。🔴 下りた赤いダンパーに触れると衝突 — ブレーキで待って、上がった隙に抜けよう。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>♪ 通路はどれも弦。目印を通ると弦が鳴る: ● 中央=オクターブ（安全・チェーン維持） · ◆ 5度 · ■ 2オクターブ · ★ ゴールド（RUN 3）。壁に近い目印ほど高得点でチェーンが伸び、どれも鳴らせないとチェーンが減る。<br>◯ 輪の付いた目印は今日の曲の音 — 全部鳴らせばメロディーが完成。<br>×5 RINGING: 弦が長く響く · ×10 SYMPATHY: 鳴らした弦が拍ごとにまた響き、チェーンと引き換えに1回だけ衝突に耐えられる。<br><b>1日3ラン、各ランのベストの合計が今日のスコア。世界中が同じ3コース・同じ曲に挑む。</b>',
       howToBtn: '遊び方 ▾',
       todayCourse: '今日のコース', dailyCourse: 'デイリーコース', best: '今日のベスト',
       start: '今日のコースをプレイ', over: 'GAME OVER', share: '↗ スコアをシェア', retry: 'リトライ',
       copied: 'スコアをコピーしました — 友達に挑戦状を! 📋',
       shareText: '🎐 WIREBELL {date}\n{score}点 · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ 今日の曲 {n}/{m}',
+      playHarp: '♪ 自分の演奏を聴く', soundOn: '🔊 サウンドありがおすすめ — タップでオン',
       lbTitle: '🏆 世界Top 10', yourName: '名前', submit: '登録', saved: '保存しました!', loading: '読み込み中…', lbError: 'ランキングはオフライン',
       newBest: '🏆 自己ベスト!', rankIn: '🔥 世界TOP 10入りのスコア — 登録しよう!', rankNeed: '世界TOP 10まであと{n}点', streak: '🔥 {n}日連続プレイ!',
       revive: '🚀 コンティニュー(無料1回)', skipRevive: 'やめる', reached: 'ゲート{n}まで到達',
-      rotate: '📱 スマホを横向きにしてください!', nextCourse: '🌍 次のコースまで {t}', yRank: '🏅 昨日: 世界{n}位!' },
+      rotate: '📱 スマホを横向きにしてください!', nextCourse: '🌍 次のコースまで {t}', yRank: '🏅 昨日: 世界{n}位!',
+      install: '📲 アプリとしてインストール',
+      cleared: '🏁 RUN {n} クリア!', clearTime: '⏱ クリアタイム {t}秒',
+      runTag1: 'ウォームアップ · ライン', runTag2: '本編 · テクニック', runTag3: 'クライマックス',
+      dayTotal: '今日の合計', startRun: '▶ RUN {n} スタート', startImprove: '▶ 記録を伸ばす',
+      backToRuns: '今日のラン', retryRun: 'RUN {n} をリトライ',
+      lockedRow: 'RUN {n} クリアで解放', unlockedMsg: '🔓 RUN {n} 解放!',
+      dayDoneMsg: '🏆 今日の3ランすべてクリア!', dayTotalLine: '1日の合計 {s}点',
+      dayTopLine: '👑 今日の1位 {s}点', dayTopNone: '👑 今日はまだ記録なし — 一番乗りのチャンス',
+      reachedOf: 'ゲート {n} / {m}', rankedScore: 'ランキング対象スコア {s}',
+      overdriveLine: '⚡ オーバードライブ +{n}（ランキング対象外）',
+      medalLine: '{icon} {name}', nextMedal: '{name}まであと{n}点',
+      m1: 'ブロンズ', m2: 'シルバー', m3: 'ゴールド', m4: 'プラチナ',
+      clearStreak: '🏁 {n}日連続クリア!', calLabel: '直近14日',
+      privacy: 'プライバシー', privacyClose: '閉じる',
+      privacyText: 'アカウント不要、トラッキングなし、広告なし。サーバーに届くのは、スコアを登録するときに入力した名前と、そのスコア・日付だけで、ランキングで公開されます。自分の記録を自分だけが更新できるよう、端末には匿名IDが保存され、設定とベストスコアもあわせてすべてローカルストレージに残ります。ブラウザのデータを消せば、すべて消えます。' },
     zh: { name: '中文',
-      howto: '按住上升，松开下降。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>♪ 每个通道都是一根弦。精准穿过标记就能拨响它 — 越靠近墙壁分数越高，白圈是今日之曲 ♪。🔔 铃铛提升倍率 · 🔴 用刹车等红色制音器抬起!<br><b>今天全世界玩的是同一条赛道、同一首曲子。</b>',
+      howto: '按住上升，松开下降。🔴 碰到落下的红色制音器就会撞毁 — 用刹车等它抬起再穿过。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>♪ 每个通道都是一根弦，穿过标记就能拨响它: ● 中央=八度（安全，保住连击） · ◆ 五度 · ■ 双八度 · ★ 金色（RUN 3）。越靠近墙壁的标记分数越高，还能累积连击；一个都没拨响会扣连击。<br>◯ 带圆圈的标记是今日之曲的音符 — 全部拨响就能奏出整段旋律。<br>×5 RINGING: 琴弦余音更长 · ×10 SYMPATHY: 拨响的弦会随节拍再次鸣响，还能用连击抵挡一次撞击。<br><b>每天三局，每局最高分之和就是今日总分。全世界玩的是同样的三条赛道、同一首曲子。</b>',
       howToBtn: '玩法说明 ▾',
       todayCourse: '今日赛道', dailyCourse: '每日赛道', best: '今日最佳',
       start: '开始今日挑战', over: 'GAME OVER', share: '↗ 分享成绩', retry: '再试一次',
       copied: '成绩已复制 — 向朋友发起挑战! 📋',
       shareText: '🎐 WIREBELL {date}\n{score}分 · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ 今日之曲 {n}/{m}',
+      playHarp: '♪ 听我的演奏', soundOn: '🔊 开声音体验更好 — 点击开启',
       lbTitle: '🏆 全球Top 10', yourName: '你的名字', submit: '提交', saved: '已保存!', loading: '加载中…', lbError: '排行榜离线',
       newBest: '🏆 新纪录!', rankIn: '🔥 这是全球TOP 10的分数 — 快提交!', rankNeed: '距全球TOP 10还差{n}分', streak: '🔥 连续玩了{n}天!',
       revive: '🚀 继续 (免费1次)', skipRevive: '放弃', reached: '到达第{n}道门',
-      rotate: '📱 请把手机横过来!', nextCourse: '🌍 距新赛道 {t}', yRank: '🏅 昨天: 世界第{n}名!' },
+      rotate: '📱 请把手机横过来!', nextCourse: '🌍 距新赛道 {t}', yRank: '🏅 昨天: 世界第{n}名!',
+      install: '📲 安装为应用',
+      cleared: '🏁 RUN {n} 完成!', clearTime: '⏱ 完成用时 {t}秒',
+      runTag1: '热身 · 走线', runTag2: '正赛 · 技巧', runTag3: '高潮',
+      dayTotal: '今日合计', startRun: '▶ 开始 RUN {n}', startImprove: '▶ 刷新纪录',
+      backToRuns: '今日三局', retryRun: '重玩 RUN {n}',
+      lockedRow: '先完成 RUN {n}', unlockedMsg: '🔓 RUN {n} 已解锁!',
+      dayDoneMsg: '🏆 今天三局全部完成!', dayTotalLine: '今日合计 {s}分',
+      dayTopLine: '👑 今日第一 {s}分', dayTopNone: '👑 今天还没有成绩 — 来拿第一',
+      reachedOf: '第 {n} 道门 / 共 {m} 道', rankedScore: '排名分数 {s}',
+      overdriveLine: '⚡ 超频 +{n}（不计入排名）',
+      medalLine: '{icon} {name}', nextMedal: '距{name}还差{n}分',
+      m1: '铜牌', m2: '银牌', m3: '金牌', m4: '白金',
+      clearStreak: '🏁 连续{n}天完成!', calLabel: '最近14天',
+      privacy: '隐私', privacyClose: '关闭',
+      privacyText: '无需账号，没有追踪，没有广告。唯一会发送到我们服务器的，是你提交成绩时输入的名字，以及该分数和日期——它们会公开显示在排行榜上。你的设备会保存一个匿名ID，确保只有你能更新自己的记录；你的设置和最佳成绩也一样，全部保存在本地存储中。清除浏览器数据后，这些都会消失。' },
     es: { name: 'Español',
-      howto: 'Mantén pulsado para subir, suelta para bajar.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>♪ Cada hueco es una cuerda: pasa justo por una marca para hacerla sonar — cuanto más cerca del muro, más puntos; el anillo blanco es la melodía de hoy ♪. 🔔 Las campanillas suben el multiplicador · 🔴 ¡espera a que se levanten los apagadores rojos frenando!<br><b>Hoy todo el mundo juega el mismo recorrido y la misma melodía.</b>',
+      howto: 'Mantén pulsado para subir, suelta para bajar. 🔴 Un apagador rojo bajado es un choque: frena y pasa cuando esté levantado.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>♪ Cada hueco es una cuerda: pasa por una marca para hacerla sonar. ● centro = octava (segura, mantiene tu cadena) · ◆ quinta · ■ doble octava · ★ oro (RUN 3). Cuanto más cerca del muro, más puntos y más cadena; si no tocas ninguna, pierdes cadena.<br>◯ Una marca con anillo es una nota de la melodía de hoy: tócalas todas para oírla entera.<br>×5 RINGING: las cuerdas suenan más tiempo · ×10 SYMPATHY: las cuerdas tocadas vuelven a sonar al ritmo y aguantas un choque a cambio de cadena.<br><b>Tres partidas al día; tu puntuación diaria es la suma de tu mejor marca en cada una. Todo el mundo tiene los mismos tres recorridos y la misma melodía.</b>',
       howToBtn: 'Cómo jugar ▾',
       todayCourse: 'Recorrido de hoy', dailyCourse: 'recorrido diario', best: 'Mejor de hoy',
       start: 'JUGAR EL RECORRIDO DE HOY', over: 'GAME OVER', share: '↗ Compartir puntuación', retry: 'Reintentar',
       copied: '¡Puntuación copiada — reta a un amigo! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ Melodía de hoy {n}/{m}',
+      playHarp: '♪ Escuchar mi arpa', soundOn: '🔊 Mejor con sonido — toca para activarlo',
       lbTitle: '🏆 Top 10 Global', yourName: 'Tu nombre', submit: 'Enviar', saved: '¡Guardado!', loading: 'Cargando…', lbError: 'Ranking sin conexión',
       newBest: '🏆 ¡NUEVO RÉCORD!', rankIn: '🔥 ¡Puntuación de TOP 10 global — envíala!', rankNeed: '{n} pts para el TOP 10 global', streak: '🔥 ¡Racha de {n} días!',
       revive: '🚀 CONTINUAR (gratis ×1)', skipRevive: 'No, gracias', reached: 'Llegaste a la puerta {n}',
-      rotate: '📱 ¡Gira tu móvil!', nextCourse: '🌍 Nuevo recorrido en {t}', yRank: '🏅 Ayer: ¡#{n} del mundo!' },
+      rotate: '📱 ¡Gira tu móvil!', nextCourse: '🌍 Nuevo recorrido en {t}', yRank: '🏅 Ayer: ¡#{n} del mundo!',
+      install: '📲 Instalar como app',
+      cleared: '🏁 ¡RUN {n} COMPLETADA!', clearTime: '⏱ Tiempo {t} s',
+      runTag1: 'Calentamiento · líneas', runTag2: 'Principal · técnica', runTag3: 'Clímax',
+      dayTotal: 'Total de hoy', startRun: '▶ JUGAR RUN {n}', startImprove: '▶ MEJORAR UNA RUN',
+      backToRuns: 'Partidas de hoy', retryRun: 'Repetir RUN {n}',
+      lockedRow: 'Completa antes la RUN {n}', unlockedMsg: '🔓 ¡RUN {n} desbloqueada!',
+      dayDoneMsg: '🏆 ¡Las tres partidas de hoy completadas!', dayTotalLine: 'Total del día {s}',
+      dayTopLine: '👑 N.º 1 de hoy {s}', dayTopNone: '👑 Aún no hay puntuaciones hoy — sé el primero',
+      reachedOf: 'Puerta {n} / {m}', rankedScore: 'Puntuación del ranking {s}',
+      overdriveLine: '⚡ Overdrive +{n} (no cuenta para el ranking)',
+      medalLine: '{icon} {name}', nextMedal: '{n} pts para {name}',
+      m1: 'Bronce', m2: 'Plata', m3: 'Oro', m4: 'Platino',
+      clearStreak: '🏁 ¡Racha de {n} días completados!', calLabel: 'ÚLTIMOS 14 DÍAS',
+      privacy: 'Privacidad', privacyClose: 'Cerrar',
+      privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Lo único que llega a nuestro servidor es el nombre que escribes al enviar una puntuación, junto con esa puntuación y la fecha; es público en el ranking. Tu dispositivo guarda un ID anónimo para que solo tú puedas mejorar tu propia entrada, además de tus ajustes y mejores puntuaciones, todo en el almacenamiento local. Borra los datos del navegador y todo desaparece.' },
     pt: { name: 'Português',
-      howto: 'Segure para subir, solte para descer.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>♪ Cada abertura é uma corda: passe bem em cima de uma marca para fazê-la soar — quanto mais perto do muro, mais pontos; o anel branco é a melodia de hoje ♪. 🔔 Sininhos aumentam o multiplicador · 🔴 espere os abafadores vermelhos subirem freando!<br><b>Hoje o mundo inteiro joga o mesmo percurso e a mesma melodia.</b>',
+      howto: 'Segure para subir, solte para descer. 🔴 Um abafador vermelho abaixado é uma colisão: freie e passe quando ele estiver levantado.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>♪ Cada abertura é uma corda: passe por uma marca para fazê-la soar. ● centro = oitava (segura, mantém sua sequência) · ◆ quinta · ■ oitava dupla · ★ ouro (RUN 3). Quanto mais perto do muro, mais pontos e mais sequência; se não tocar nenhuma, perde sequência.<br>◯ Uma marca com anel é uma nota da melodia de hoje: toque todas para ouvi-la inteira.<br>×5 RINGING: as cordas soam por mais tempo · ×10 SYMPATHY: as cordas tocadas voltam a soar no ritmo e você aguenta uma colisão, pagando com sequência.<br><b>Três partidas por dia; sua pontuação diária é a soma do seu melhor em cada uma. O mundo inteiro tem os mesmos três percursos e a mesma melodia.</b>',
       howToBtn: 'Como jogar ▾',
       todayCourse: 'Percurso de hoje', dailyCourse: 'percurso diário', best: 'Melhor de hoje',
       start: 'JOGAR O PERCURSO DE HOJE', over: 'GAME OVER', share: '↗ Compartilhar pontuação', retry: 'Tentar de novo',
       copied: 'Pontuação copiada — desafie um amigo! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ Melodia de hoje {n}/{m}',
+      playHarp: '♪ Ouvir minha harpa', soundOn: '🔊 Melhor com som — toque para ligar',
       lbTitle: '🏆 Top 10 Global', yourName: 'Seu nome', submit: 'Enviar', saved: 'Salvo!', loading: 'Carregando…', lbError: 'Ranking offline',
       newBest: '🏆 NOVO RECORDE!', rankIn: '🔥 Pontuação de TOP 10 global — envie!', rankNeed: '{n} pts para o TOP 10 global', streak: '🔥 Sequência de {n} dias!',
       revive: '🚀 CONTINUAR (grátis ×1)', skipRevive: 'Não, obrigado', reached: 'Chegou ao portão {n}',
-      rotate: '📱 Vire o celular de lado!', nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!' },
+      rotate: '📱 Vire o celular de lado!', nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!',
+      install: '📲 Instalar como app',
+      cleared: '🏁 RUN {n} CONCLUÍDA!', clearTime: '⏱ Tempo {t} s',
+      runTag1: 'Aquecimento · linhas', runTag2: 'Principal · técnica', runTag3: 'Clímax',
+      dayTotal: 'Total de hoje', startRun: '▶ JOGAR RUN {n}', startImprove: '▶ MELHORAR UMA RUN',
+      backToRuns: 'Partidas de hoje', retryRun: 'Repetir RUN {n}',
+      lockedRow: 'Conclua antes a RUN {n}', unlockedMsg: '🔓 RUN {n} desbloqueada!',
+      dayDoneMsg: '🏆 As três partidas de hoje concluídas!', dayTotalLine: 'Total do dia {s}',
+      dayTopLine: '👑 1º lugar hoje {s}', dayTopNone: '👑 Nenhuma pontuação hoje ainda — seja o primeiro',
+      reachedOf: 'Portão {n} / {m}', rankedScore: 'Pontuação no ranking {s}',
+      overdriveLine: '⚡ Overdrive +{n} (fora do ranking)',
+      medalLine: '{icon} {name}', nextMedal: '{n} pts para {name}',
+      m1: 'Bronze', m2: 'Prata', m3: 'Ouro', m4: 'Platina',
+      clearStreak: '🏁 Sequência de {n} dias concluídos!', calLabel: 'ÚLTIMOS 14 DIAS',
+      privacy: 'Privacidade', privacyClose: 'Fechar',
+      privacyText: 'Sem conta, sem rastreamento, sem anúncios. A única coisa que chega ao nosso servidor é o nome que você digita ao enviar uma pontuação, junto com essa pontuação e a data — ele fica público no ranking. Seu dispositivo guarda um ID anônimo para que só você possa melhorar o seu próprio registro, além das suas configurações e melhores pontuações, tudo no armazenamento local. Apague os dados do navegador e tudo isso some.' },
     fr: { name: 'Français',
-      howto: 'Maintenez pour monter, relâchez pour descendre.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>♪ Chaque passage est une corde : passez pile sur un repère pour la faire sonner — plus il est près du mur, plus il rapporte ; l\'anneau blanc est la mélodie du jour ♪. 🔔 Les clochettes montent le multiplicateur · 🔴 attendez que les étouffoirs rouges se lèvent en freinant !<br><b>Aujourd\'hui, le monde entier joue le même parcours et la même mélodie.</b>',
+      howto: 'Maintenez pour monter, relâchez pour descendre. 🔴 Un étouffoir rouge abaissé, c\'est le crash : freinez et passez quand il est levé.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>♪ Chaque passage est une corde : traversez un repère pour la faire sonner. ● centre = octave (sûr, garde votre chaîne) · ◆ quinte · ■ double octave · ★ or (RUN 3). Plus le repère est près du mur, plus il rapporte et allonge la chaîne ; n\'en toucher aucun coûte de la chaîne.<br>◯ Un repère cerclé est une note de la mélodie du jour : faites-les tous sonner pour la jouer en entier.<br>×5 RINGING : les cordes résonnent plus longtemps · ×10 SYMPATHY : les cordes jouées résonnent à nouveau sur le temps, et vous survivez à un choc, payé en chaîne.<br><b>Trois manches par jour ; votre score du jour est la somme de votre meilleur score sur chaque manche. Le monde entier a les trois mêmes parcours et la même mélodie.</b>',
       howToBtn: 'Comment jouer ▾',
       todayCourse: "Parcours du jour", dailyCourse: 'parcours quotidien', best: "Record du jour",
       start: 'JOUER LE PARCOURS DU JOUR', over: 'GAME OVER', share: '↗ Partager le score', retry: 'Réessayer',
       copied: 'Score copié — défiez un ami ! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ Mélodie du jour {n}/{m}',
+      playHarp: '♪ Écouter ma harpe', soundOn: '🔊 Mieux avec le son — touchez pour l\'activer',
       lbTitle: '🏆 Top 10 Mondial', yourName: 'Votre nom', submit: 'Envoyer', saved: 'Enregistré !', loading: 'Chargement…', lbError: 'Classement hors ligne',
       newBest: '🏆 NOUVEAU RECORD !', rankIn: '🔥 Score digne du TOP 10 mondial — envoyez-le !', rankNeed: '{n} pts avant le TOP 10 mondial', streak: '🔥 Série de {n} jours !',
       revive: '🚀 CONTINUER (gratuit ×1)', skipRevive: 'Non merci', reached: 'Porte {n} atteinte',
-      rotate: '📱 Tournez votre téléphone !', nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !' },
+      rotate: '📱 Tournez votre téléphone !', nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !',
+      install: '📲 Installer l\'app',
+      cleared: '🏁 RUN {n} TERMINÉE !', clearTime: '⏱ Temps {t} s',
+      runTag1: 'Échauffement · lignes', runTag2: 'Principale · technique', runTag3: 'Apothéose',
+      dayTotal: 'Total du jour', startRun: '▶ JOUER LA RUN {n}', startImprove: '▶ AMÉLIORER UNE RUN',
+      backToRuns: 'Manches du jour', retryRun: 'Rejouer la RUN {n}',
+      lockedRow: 'Terminez d\'abord la RUN {n}', unlockedMsg: '🔓 RUN {n} débloquée !',
+      dayDoneMsg: '🏆 Les trois manches du jour terminées !', dayTotalLine: 'Total du jour {s}',
+      dayTopLine: '👑 N° 1 du jour {s}', dayTopNone: '👑 Aucun score aujourd\'hui — soyez le premier',
+      reachedOf: 'Porte {n} / {m}', rankedScore: 'Score classé {s}',
+      overdriveLine: '⚡ Overdrive +{n} (hors classement)',
+      medalLine: '{icon} {name}', nextMedal: 'Encore {n} pts pour {name}',
+      m1: 'Bronze', m2: 'Argent', m3: 'Or', m4: 'Platine',
+      clearStreak: '🏁 Série de {n} jours réussis !', calLabel: '14 DERNIERS JOURS',
+      privacy: 'Confidentialité', privacyClose: 'Fermer',
+      privacyText: 'Pas de compte, pas de pistage, pas de publicité. La seule chose qui atteint notre serveur est le nom que vous saisissez en envoyant un score, avec ce score et la date — il est public dans le classement. Votre appareil conserve un identifiant anonyme pour que vous seul puissiez améliorer votre propre entrée, ainsi que vos réglages et meilleurs scores, le tout en stockage local. Effacez les données du navigateur et tout disparaît.' },
     de: { name: 'Deutsch',
-      howto: 'Halten zum Steigen, loslassen zum Sinken.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>♪ Jede Öffnung ist eine Saite: Flieg genau durch eine Markierung, um sie klingen zu lassen — je näher an der Wand, desto mehr Punkte; der weiße Ring ist die Melodie des Tages ♪. 🔔 Glöckchen erhöhen den Multiplikator · 🔴 rote Dämpfer mit der Bremse abwarten!<br><b>Heute spielt die ganze Welt denselben Kurs und dieselbe Melodie.</b>',
+      howto: 'Halten zum Steigen, loslassen zum Sinken. 🔴 Ein gesenkter roter Dämpfer ist ein Crash — bremsen und vorbei, solange er oben ist.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>♪ Jede Öffnung ist eine Saite: Flieg durch eine Markierung, um sie klingen zu lassen. ● Mitte = Oktave (sicher, hält deine Kette) · ◆ Quinte · ■ Doppeloktave · ★ Gold (RUN 3). Je näher an der Wand, desto mehr Punkte und Kette; triffst du keine, kostet das Kette.<br>◯ Eine umkreiste Markierung ist ein Ton der heutigen Melodie — lass alle klingen, um sie ganz zu spielen.<br>×5 RINGING: Saiten klingen länger · ×10 SYMPATHY: angeschlagene Saiten klingen im Takt erneut, und du überstehst einen Crash, bezahlt mit Kette.<br><b>Drei Läufe pro Tag; deine Tageswertung ist die Summe deiner Bestwerte aus jedem Lauf. Die ganze Welt hat dieselben drei Kurse und dieselbe Melodie.</b>',
       howToBtn: 'Spielanleitung ▾',
       todayCourse: 'Heutiger Kurs', dailyCourse: 'Tageskurs', best: 'Tagesbestwert',
       start: 'HEUTIGEN KURS SPIELEN', over: 'GAME OVER', share: '↗ Score teilen', retry: 'Nochmal',
       copied: 'Score kopiert — fordere einen Freund heraus! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} Pkt. · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ Heutige Melodie {n}/{m}',
+      playHarp: '♪ Meine Harfe anhören', soundOn: '🔊 Am besten mit Ton — tippen zum Einschalten',
       lbTitle: '🏆 Globale Top 10', yourName: 'Dein Name', submit: 'Senden', saved: 'Gespeichert!', loading: 'Laden…', lbError: 'Rangliste offline',
       newBest: '🏆 NEUER REKORD!', rankIn: '🔥 Das ist ein globaler TOP-10-Score — einreichen!', rankNeed: 'Noch {n} Punkte bis zu den globalen TOP 10', streak: '🔥 {n}-Tage-Serie!',
       revive: '🚀 WEITER (gratis ×1)', skipRevive: 'Nein danke', reached: 'Tor {n} erreicht',
-      rotate: '📱 Handy quer drehen!', nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!' },
+      rotate: '📱 Handy quer drehen!', nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!',
+      install: '📲 Als App installieren',
+      cleared: '🏁 RUN {n} GESCHAFFT!', clearTime: '⏱ Zeit {t} s',
+      runTag1: 'Aufwärmen · Linien', runTag2: 'Hauptlauf · Technik', runTag3: 'Finale',
+      dayTotal: 'Heute gesamt', startRun: '▶ RUN {n} SPIELEN', startImprove: '▶ EINEN LAUF VERBESSERN',
+      backToRuns: 'Heutige Läufe', retryRun: 'RUN {n} nochmal',
+      lockedRow: 'Erst RUN {n} schaffen', unlockedMsg: '🔓 RUN {n} freigeschaltet!',
+      dayDoneMsg: '🏆 Heute alle drei Läufe geschafft!', dayTotalLine: 'Tagessumme {s}',
+      dayTopLine: '👑 Heutige Nr. 1: {s}', dayTopNone: '👑 Heute noch kein Score — sei der Erste',
+      reachedOf: 'Tor {n} / {m}', rankedScore: 'Wertungspunkte {s}',
+      overdriveLine: '⚡ Overdrive +{n} (nicht gewertet)',
+      medalLine: '{icon} {name}', nextMedal: 'Noch {n} Pkt. bis {name}',
+      m1: 'Bronze', m2: 'Silber', m3: 'Gold', m4: 'Platin',
+      clearStreak: '🏁 {n} Tage in Folge geschafft!', calLabel: 'LETZTE 14 TAGE',
+      privacy: 'Datenschutz', privacyClose: 'Schließen',
+      privacyText: 'Kein Konto, kein Tracking, keine Werbung. Unseren Server erreicht nur der Name, den du beim Einreichen eines Scores eingibst, zusammen mit diesem Score und dem Datum — er ist in der Rangliste öffentlich. Dein Gerät speichert eine anonyme ID, damit nur du deinen eigenen Eintrag verbessern kannst, dazu deine Einstellungen und Bestwerte, alles im lokalen Speicher. Lösche deine Browserdaten, und alles ist weg.' },
     ru: { name: 'Русский',
-      howto: 'Держите — подъём, отпустите — спуск.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>♪ Каждый проход — это струна: пролетите точно через метку, и она зазвучит — чем ближе к стене, тем больше очков; белое кольцо — мелодия дня ♪. 🔔 Колокольчики повышают множитель · 🔴 пережидайте красные демпферы на тормозе!<br><b>Сегодня весь мир играет на одной трассе под одну мелодию.</b>',
+      howto: 'Держите — подъём, отпустите — спуск. 🔴 Опущенный красный демпфер — это крушение: тормозите и пролетайте, пока он поднят.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>♪ Каждый проход — это струна: пролетите через метку, и она зазвучит. ● центр = октава (безопасно, цепочка сохраняется) · ◆ квинта · ■ две октавы · ★ золото (RUN 3). Чем ближе метка к стене, тем больше очков и длиннее цепочка; не задели ни одной — цепочка уменьшается.<br>◯ Метка в кольце — нота мелодии дня: заденьте их все, и прозвучит вся мелодия.<br>×5 RINGING: струны звучат дольше · ×10 SYMPATHY: задетые струны снова звучат в такт, и одно столкновение можно пережить ценой цепочки.<br><b>Три забега в день; очки дня — сумма лучших результатов в каждом. У всего мира одни и те же три трассы и одна мелодия.</b>',
       howToBtn: 'Как играть ▾',
       todayCourse: 'Трасса дня', dailyCourse: 'ежедневная трасса', best: 'Лучший за день',
       start: 'ИГРАТЬ ТРАССУ ДНЯ', over: 'GAME OVER', share: '↗ Поделиться счётом', retry: 'Ещё раз',
       copied: 'Счёт скопирован — вызовите друга! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} очк. · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ Мелодия дня {n}/{m}',
+      playHarp: '♪ Послушать мою арфу', soundOn: '🔊 Лучше со звуком — нажмите, чтобы включить',
       lbTitle: '🏆 Мировой Топ-10', yourName: 'Ваше имя', submit: 'Отправить', saved: 'Сохранено!', loading: 'Загрузка…', lbError: 'Рейтинг офлайн',
       newBest: '🏆 НОВЫЙ РЕКОРД!', rankIn: '🔥 Это результат мирового ТОП-10 — отправьте его!', rankNeed: '{n} очков до мирового ТОП-10', streak: '🔥 Серия: {n} дн.!',
       revive: '🚀 ПРОДОЛЖИТЬ (бесплатно ×1)', skipRevive: 'Нет, спасибо', reached: 'Достигнуты врата {n}',
-      rotate: '📱 Поверните телефон горизонтально!', nextCourse: '🌍 Новая трасса через {t}', yRank: '🏅 Вчера: #{n} в мире!' }
+      rotate: '📱 Поверните телефон горизонтально!', nextCourse: '🌍 Новая трасса через {t}', yRank: '🏅 Вчера: #{n} в мире!',
+      install: '📲 Установить как приложение',
+      cleared: '🏁 RUN {n} ПРОЙДЕН!', clearTime: '⏱ Время {t} с',
+      runTag1: 'Разминка · линии', runTag2: 'Основной · техника', runTag3: 'Кульминация',
+      dayTotal: 'Итого за сегодня', startRun: '▶ ИГРАТЬ RUN {n}', startImprove: '▶ УЛУЧШИТЬ ЗАБЕГ',
+      backToRuns: 'Забеги дня', retryRun: 'Повторить RUN {n}',
+      lockedRow: 'Сначала пройдите RUN {n}', unlockedMsg: '🔓 RUN {n} открыт!',
+      dayDoneMsg: '🏆 Все три забега дня пройдены!', dayTotalLine: 'Итог дня {s}',
+      dayTopLine: '👑 №1 сегодня: {s}', dayTopNone: '👑 Сегодня ещё нет результатов — будьте первым',
+      reachedOf: 'Врата {n} / {m}', rankedScore: 'Очки в рейтинге {s}',
+      overdriveLine: '⚡ Овердрайв +{n} (вне рейтинга)',
+      medalLine: '{icon} {name}', nextMedal: 'До медали «{name}» — {n} очк.',
+      m1: 'Бронза', m2: 'Серебро', m3: 'Золото', m4: 'Платина',
+      clearStreak: '🏁 Пройдено {n} дн. подряд!', calLabel: 'ПОСЛЕДНИЕ 14 ДНЕЙ',
+      privacy: 'Конфиденциальность', privacyClose: 'Закрыть',
+      privacyText: 'Без аккаунта, без слежки, без рекламы. На наш сервер попадает только имя, которое вы вводите при отправке результата, вместе с этим результатом и датой, — оно публично в таблице лидеров. На устройстве хранится анонимный идентификатор, чтобы только вы могли улучшать свою запись, а также ваши настройки и лучшие результаты — всё в локальном хранилище. Очистите данные браузера, и всё это исчезнет.' }
   };
   let lang = localStorage.getItem('ng-lang');
   if (!lang || !I18N[lang]) {
@@ -847,10 +974,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     voffY = (cssH - VH * vscale) / 2;
     document.body.classList.toggle('landscape', cssW > cssH * 1.15);   // 게임오버 2단 분할 여부
     // 낮은 화면 압축(CSS body.short · body.mid). 미디어 쿼리는 회전 전의 화면을 보므로 게임 화면 높이(cssH)로 직접 건다.
-    // short(<560): 돌린 폰·작은 임베드 iframe(약 900×506) — 전부 압축. mid(560..699): 1024×600 같은 낮은 창 —
-    // 설명문만 접고 간격을 줄인다. 그대로 두면 시작 버튼이 화면 아래로 밀려 스크롤해야 보였다.
+    // short(<560): 돌린 폰·작은 임베드 iframe(약 900×506) — 전부 압축. mid(560..899): 1280×720·1024×600 같은
+    // 보통 노트북 창 — 설명문만 '플레이 방법'으로 접고 간격을 줄인다. 설명문을 펼친 시작 화면은 언어에 따라
+    // 840~880px라(ja가 가장 길다), 예전 기준(700)에선 1280×720에서 소리 버튼·개인정보 링크가 화면 아래로 밀렸다.
     document.body.classList.toggle('short', cssH < 560);
-    document.body.classList.toggle('mid', cssH >= 560 && cssH < 700);
+    document.body.classList.toggle('mid', cssH >= 560 && cssH < 900);
     const vs = Math.max(vscale, 0.05);                 // 크기 0인 순간(숨은 iframe 등)에도 나눗셈이 터지지 않게
     MK = Math.min(1.5, Math.max(1, 0.75 / vs));
     STR_LW = Math.max(1.5, 1.3 / vs);
@@ -982,7 +1110,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let reviveUsed = false, reviveTimer = null;
   let lastRun = null, yRankIdx = -1;       // 언어 재적용용 마지막 게임오버 데이터
   let submitScore = 0;                     // 리더보드에 올라가는 공식 점수 (피니시 라인 기준)
-  // 하루 단위 키에는 -wb- 를 붙인다 — 같은 날짜의 NEON GLIDE 기록이 섞여 들지 않게
+  // 하루 단위 키에는 -wb- 를 붙인다 — 같은 날짜의 전작 기록이 섞여 들지 않게
   const BESTG_KEY = 'neonglide-bestg-wb-' + dateStr;
   let bestG = +(localStorage.getItem(BESTG_KEY) || 0);   // 오늘 최고 도달 게이트
   function throttleNow() {
@@ -1451,7 +1579,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function loadDays() { try { return JSON.parse(localStorage.getItem(DAY_KEY) || '{}'); } catch (_) { return {}; } }
   function saveDay(rec) {
     const d = loadDays(), prev = d[dateStr];
-    // ng-days는 NEON GLIDE 시절의 달력·완주 스트릭을 이어 가려고 키를 그대로 쓴다. 그래서 같은 날짜에
+    // ng-days는 전작 시절의 달력·완주 스트릭을 이어 가려고 키를 그대로 쓴다. 그래서 같은 날짜에
     // 옛 게임 기록이 있을 수 있는데(출시 당일), 점수 단위가 달라 크기를 비교할 수 없다 — wb 표시가 없는 기록은 덮어쓴다.
     if (prev && prev.wb && prev.s >= rec.s) return;
     rec.wb = 1;
@@ -1950,7 +2078,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
 
   // ---------- 글로벌 리더보드 (Firebase Realtime DB REST) ----------
-  // LB_URL이 비어 있으면 리더보드 UI는 숨겨진다. 예: 'https://xxxx-default-rtdb.firebaseio.com/neonglide'
+  // LB_URL이 비어 있으면 리더보드 UI는 숨겨진다. 예: 'https://xxxx-default-rtdb.firebaseio.com/<경로>'
+  // 프로젝트 id와 경로는 전작 때 만든 그대로 둔다 — 이 게임은 그 아래 wb1 노드만 쓴다. 이 줄은 Arcade 빌드 스크립트가
+  // 글자 그대로 찾아 바꾸므로, 주소를 옮기면 scripts/make-arcade-build.ps1도 함께 고쳐야 한다.
   const LB_URL = 'https://neon-glide-6e378-default-rtdb.firebaseio.com/neonglide';
   // 익명 인증: 사용자는 아무것도 하지 않지만 기기마다 고유 신원이 생겨
   // 이름 도용과 가짜 점수 주입을 막는다 (웹 API 키는 공개용 식별자이며 보안은 DB 규칙이 담당)
@@ -2004,7 +2134,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
   // 전 세계 전체 순위 리스트 (해당 UTC 날짜, 이름별 최고 기록, 내림차순)
   async function lbAll(date) {
-    // WIREBELL 전용 노드(wb1)만 읽는다. 옛 /scores와 v3는 NEON GLIDE 점수라 다른 게임이다.
+    // WIREBELL 전용 노드(wb1)만 읽는다. 옛 /scores와 v3는 전작의 점수라 다른 게임이다.
     // 아직 아무도 등록하지 않은 날은 200 + null이 온다 — 그건 '빈 보드'이지 오프라인이 아니다.
     const res = await fetch(`${LB_URL}/wb1/${date}.json`);
     if (!res.ok) throw new Error('lb fetch failed');
@@ -3767,7 +3897,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 실행 주소를 쓰면 포털 도메인이나 옛 주소가 퍼진다.
     const st = shareStrips();
     const text = T('shareText').replace('{date}', dateStr).replace('{score}', submitScore)
-      .replace('{tune}', st.tune).replace('{strips}', st.lines).replace('{url}', 'https://neon.habitschool.kr/')
+      .replace('{tune}', st.tune).replace('{strips}', st.lines).replace('{url}', SITE_URL)
       .replace(/\n{2,}/g, '\n');          // 저장된 띠가 없으면 빈 줄이 남지 않게
     try {
       if (navigator.share) {

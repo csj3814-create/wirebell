@@ -1,7 +1,7 @@
 {
-  "name": "NEON GLIDE — Daily Challenge",
-  "short_name": "NEON GLIDE",
-  "description": "One-button neon glider. The whole world flies the same daily course — climb the global Top 10.",
+  "name": "WIREBELL — Daily Harmonic Flight",
+  "short_name": "WIREBELL",
+  "description": "One-button flight through singing strings. Ring the harmonics, play today's tune — the same course for everyone in the world.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -14,9 +14,9 @@
   "dir": "ltr",
   "categories": ["games", "entertainment"],
   "screenshots": [
-    { "src": "screenshot-1.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Boosting through a gate for a bonus" },
-    { "src": "screenshot-3.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "A deep run at full multiplier, trailing rainbow light" },
-    { "src": "screenshot-2.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Collecting stars between numbered gates" }
+    { "src": "screenshot-1.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "A string ringing at its fifth as the plectrum flies through the gap" },
+    { "src": "screenshot-3.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "×10 SYMPATHY — the string that just rang rings again on the beat" },
+    { "src": "screenshot-2.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "A three-string gate, one marker circled as a note of today's tune" }
   ],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

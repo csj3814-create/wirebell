@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>WIREBELL icon</title>
+<!--
+  WIREBELL 앱 아이콘 원판. make-icons.mjs가 헤드리스 크롬으로 열어 캔버스를 그대로 찍는다.
+    icon.html?s=512&m=any       둥근 사각형 (모서리는 투명) — icon-192 / icon-512
+    icon.html?s=512&m=maskable  가장자리까지 꽉 채움, 모티프는 가운데 80% 안 — icon-maskable-512
+    icon.html?s=512&m=store     가장자리까지 꽉 채움 (Play가 모서리를 직접 깎는다) — android/twa/store_icon.png
+  그림: 어두운 나무 바탕, 황동 기둥 두 개 끝의 조율 핀 사이에 상아색 줄 하나가 2배음(옥타브)으로 떨린다 —
+  고리 두 개(글로우 + 코어), 가운데 마디에 금색 노드. 게임 속 '● 가운데 = 옥타브'와 같은 그림이다. 글자는 없다.
+  좌표는 512 기준으로 쓰고 ctx.scale로 줄인다 — 192도 벡터로 다시 그려 흐려지지 않는다.
+-->
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const S = +(q.get('s') || 512);
+  const mode = q.get('m') || 'any';
+  const PAL = {
+    bg0: '#2a1b10', bg1: '#1a110a', bg2: '#0d0805',
+    grain: '#4a311c', halo: '#ffd9a0',
+    brass: '#b8893e', brassDk: '#7a5a26', brassHi: '#e7c27a',
+    ivory: '#f4ead2', core: '#fff7e6', gold: '#ffd24a', dark: '#140c06',
+  };
+  const cv = document.getElementById('c');
+  cv.width = S; cv.height = S;
+  cv.style.width = S + 'px'; cv.style.height = S + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.scale(S / 512, S / 512);
+
+  // 모양: any = 둥근 사각형, 나머지는 꽉 찬 사각형
+  const rounded = mode === 'any';
+  // 모티프 크기 — maskable은 원형 마스크(반지름 40%) 안에 핀·고리·노드가 다 들어오도록 줄인다
+  const k = mode === 'maskable' ? 0.84 : 1;
+  const CX = 256, CY = 256;
+  const half = 168 * k;                  // 가운데에서 핀까지
+  const yT = CY - half, yB = CY + half;  // 위·아래 핀
+  const A = 90 * k;                      // 고리의 반폭 (2배음 배의 최대 변위) — 48px에서도 고리 두 개가 읽히게 넉넉히
+
+  function shape() {
+    ctx.beginPath();
+    if (rounded) ctx.roundRect(0, 0, 512, 512, 108);
+    else ctx.rect(0, 0, 512, 512);
+  }
+
+  // ---- 바탕: 따뜻한 어두운 나무 ----
+  shape();
+  ctx.save();
+  ctx.clip();
+  let g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, PAL.bg0); g.addColorStop(0.55, PAL.bg1); g.addColorStop(1, PAL.bg2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+
+  // 나뭇결: 넓고 옅은 띠 몇 줄 (가로로 살짝 물결) — 게임 배경의 결과 같은 결
+  ctx.strokeStyle = PAL.grain;
+  ctx.lineCap = 'round';
+  const grain = [[58, 9, 0.9, 18, 0.30], [112, 14, 2.1, 10, 0.22], [176, 7, 4.0, 22, 0.26], [238, 12, 1.3, 8, 0.18],
+    [300, 10, 5.2, 16, 0.24], [356, 13, 0.4, 24, 0.28], [418, 8, 3.1, 12, 0.22], [470, 11, 2.6, 20, 0.30]];
+  for (const [y, amp, ph, w, a] of grain) {
+    ctx.globalAlpha = a; ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(-20, y + Math.sin(ph) * amp);
+    for (let x = 0; x <= 540; x += 18) ctx.lineTo(x, y + Math.sin(ph + x / 95) * amp + Math.sin(ph * 2 + x / 37) * amp * 0.25);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // 줄 뒤의 따뜻한 빛과 가장자리 비네트
+  g = ctx.createRadialGradient(CX, CY, 10, CX, CY, 250);
+  g.addColorStop(0, 'rgba(255,217,160,0.20)'); g.addColorStop(0.45, 'rgba(255,190,120,0.07)'); g.addColorStop(1, 'rgba(255,190,120,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+  g = ctx.createRadialGradient(CX, CY, 180, CX, CY, 380);
+  g.addColorStop(0, 'rgba(5,3,2,0)'); g.addColorStop(1, 'rgba(5,3,2,0.55)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+
+  // ---- any: 안쪽에 가는 황동 상감 테 (오르골 뚜껑의 테두리). 기둥이 그 위로 지나가게 먼저 그린다 ----
+  if (rounded) {
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = PAL.brassDk; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.roundRect(14, 14, 484, 484, 96); ctx.stroke();
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = PAL.brassHi; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(16, 16, 480, 480, 94); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- 황동 기둥: 핀에서 가장자리까지 (게이트 벽의 토막) ----
+  function post(y0, y1) {
+    const w = 34 * k, x0 = CX - w / 2;
+    const pg = ctx.createLinearGradient(x0, 0, x0 + w, 0);
+    pg.addColorStop(0, PAL.brassDk); pg.addColorStop(0.32, PAL.brass); pg.addColorStop(0.45, PAL.brassHi);
+    pg.addColorStop(0.6, PAL.brass); pg.addColorStop(1, PAL.brassDk);
+    // 그림자 한 겹
+    ctx.globalAlpha = 0.45; ctx.fillStyle = '#050302';
+    ctx.beginPath(); ctx.roundRect(x0 - 5, Math.min(y0, y1), w + 10, Math.abs(y1 - y0), w / 2 + 5); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.roundRect(x0, Math.min(y0, y1), w, Math.abs(y1 - y0), w / 2); ctx.fill();
+  }
+  post(-40, yT + 6);
+  post(yB - 6, 552);
+
+  // ---- 줄 ----
+  // 2배음: 변위 = A·sin(2πs). +쪽과 -쪽 두 극단을 함께 그리면 고리 두 개(배 두 개)와 가운데 마디가 된다
+  function curve(sign, amp) {
+    ctx.beginPath();
+    ctx.moveTo(CX, yT);
+    for (let i = 1; i <= 64; i++) {
+      const s = i / 64;
+      ctx.lineTo(CX + sign * amp * Math.sin(2 * Math.PI * s), yT + (yB - yT) * s);
+    }
+  }
+  // 고리 안쪽을 아주 옅게 채워 떨림의 '부피'를 준다 (작은 크기에서 모양이 읽히게)
+  ctx.globalAlpha = 0.10; ctx.fillStyle = PAL.halo;
+  ctx.beginPath();
+  ctx.moveTo(CX, yT);
+  for (let i = 1; i <= 64; i++) { const s = i / 64; ctx.lineTo(CX + A * Math.sin(2 * Math.PI * s), yT + (yB - yT) * s); }
+  for (let i = 63; i >= 0; i--) { const s = i / 64; ctx.lineTo(CX - A * Math.sin(2 * Math.PI * s), yT + (yB - yT) * s); }
+  ctx.fill();
+  // 쉬는 자리의 곧은 줄 (희미하게)
+  ctx.globalAlpha = 0.35; ctx.strokeStyle = PAL.ivory; ctx.lineWidth = 4 * k;
+  ctx.beginPath(); ctx.moveTo(CX, yT); ctx.lineTo(CX, yB); ctx.stroke();
+  // 중간 위치의 잔상 — 떨리고 있다는 느낌
+  ctx.globalAlpha = 0.28; ctx.lineWidth = 4 * k;
+  curve(1, A * 0.5); ctx.stroke(); curve(-1, A * 0.5); ctx.stroke();
+  // 글로우 (넓게 → 좁게) + 코어
+  ctx.lineJoin = 'round';
+  ctx.filter = `blur(${10 * k * S / 512}px)`;
+  ctx.globalAlpha = 0.55; ctx.strokeStyle = PAL.halo; ctx.lineWidth = 30 * k;
+  curve(1, A); ctx.stroke(); curve(-1, A); ctx.stroke();
+  ctx.filter = 'none';
+  ctx.globalAlpha = 0.35; ctx.strokeStyle = PAL.halo; ctx.lineWidth = 22 * k;
+  curve(1, A); ctx.stroke(); curve(-1, A); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.strokeStyle = PAL.ivory; ctx.lineWidth = 15 * k;
+  curve(1, A); ctx.stroke(); curve(-1, A); ctx.stroke();
+  ctx.strokeStyle = PAL.core; ctx.lineWidth = 6 * k;
+  curve(1, A); ctx.stroke(); curve(-1, A); ctx.stroke();
+
+  // ---- 조율 핀 (황동 원 + 밝은 테 + 가운데 점) ----
+  for (const y of [yT, yB]) {
+    const r = 24 * k;
+    const pgr = ctx.createRadialGradient(CX - r * 0.35, y - r * 0.35, r * 0.1, CX, y, r);
+    pgr.addColorStop(0, PAL.brassHi); pgr.addColorStop(0.6, PAL.brass); pgr.addColorStop(1, PAL.brassDk);
+    ctx.fillStyle = pgr;
+    ctx.beginPath(); ctx.arc(CX, y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = PAL.dark; ctx.globalAlpha = 0.8; ctx.lineWidth = 3 * k;
+    ctx.beginPath(); ctx.arc(CX, y, r + 1.5 * k, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = PAL.dark;
+    ctx.beginPath(); ctx.arc(CX, y, 7 * k, 0, 7); ctx.fill();
+  }
+
+  // ---- 가운데 마디: 금색 노드 ----
+  g = ctx.createRadialGradient(CX, CY, 0, CX, CY, 72 * k);
+  g.addColorStop(0, 'rgba(255,210,74,0.55)'); g.addColorStop(0.4, 'rgba(255,210,74,0.16)'); g.addColorStop(1, 'rgba(255,210,74,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, 72 * k, 0, 7); ctx.fill();
+  const nr = 28 * k;
+  ctx.fillStyle = PAL.dark; ctx.beginPath(); ctx.arc(CX, CY, nr + 5 * k, 0, 7); ctx.fill();
+  const ng = ctx.createRadialGradient(CX - nr * 0.3, CY - nr * 0.35, 1, CX, CY, nr);
+  ng.addColorStop(0, '#fff1b8'); ng.addColorStop(0.5, PAL.gold); ng.addColorStop(1, '#d9a62a');
+  ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(CX, CY, nr, 0, 7); ctx.fill();
+
+  ctx.restore();
+  window.done = true;
+})();
+</script>
+</body>
+</html>

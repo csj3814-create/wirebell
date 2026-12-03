@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>WIREBELL card</title>
+<!--
+  WIREBELL 홍보 이미지 원판 (소셜 카드 · Play 기능 그래픽 · 카탈로그 썸네일). make-cards.mjs가 크기·배치를
+  쿼리로 넘겨 헤드리스 크롬으로 연 뒤 그대로 찍는다.
+    w, h        이미지 크기
+    layout      bottom = 플레이 화면을 꽉 채우고 아래에 워드마크 · split = 왼쪽 나무 판 + 오른쪽 플레이 화면
+    src         배경 스크린샷 URL (1280x720)
+    sx, sy, ss  스크린샷에서 보여 줄 부분: 원본 좌표 (sx, sy)가 화면의 왼쪽 위(split은 판 경계)에 오고 ss배로 키운다
+    panel       split일 때 나무 판의 폭 (비율)
+    tag         0이면 태그라인을 생략 (아주 작은 썸네일)
+  글자는 게임의 h1과 같은 모양: Georgia 굵게, 자간 0.16em, 황동 광택 그라디언트(#f6e7c1 → #e0b55c → #f6e7c1).
+-->
+<style>
+  :root {
+    --ivory: #f1e6cf;
+    --brass: #b8893e; --brass-dk: #7a5a26; --brass-hi: #e7c27a;
+    --wood: #130d08;
+  }
+  html, body { margin: 0; padding: 0; background: var(--wood); overflow: hidden; }
+  #card { position: relative; overflow: hidden; background: var(--wood); }
+  #shot { position: absolute; display: block; max-width: none; }
+  #wood { position: absolute; left: 0; top: 0; }
+  .scrim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  #text { position: absolute; }
+  .wm {
+    display: inline-block;               /* 그라디언트가 글자 폭에 맞게 */
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    line-height: 1;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #f6e7c1, #e0b55c, #f6e7c1);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 14px rgba(224, 181, 92, 0.35)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+    /* 자간이 마지막 글자 뒤에도 붙으므로 그만큼 당겨 가운데·오른쪽 정렬이 맞게 한다 */
+    margin-right: -0.16em;
+  }
+  .rule {
+    height: 2px;
+    background: linear-gradient(90deg, rgba(224, 181, 92, 0), rgba(224, 181, 92, 0.85) 18%, rgba(231, 194, 122, 0.85) 82%, rgba(224, 181, 92, 0));
+  }
+  .rule.left { background: linear-gradient(90deg, rgba(224, 181, 92, 0.9), rgba(231, 194, 122, 0.7) 70%, rgba(224, 181, 92, 0)); }
+  .tag {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    color: var(--ivory);
+    line-height: 1.32;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 18px rgba(0, 0, 0, 0.6);
+  }
+  .tag b { font-weight: 400; color: #ffe3a3; }
+</style>
+</head>
+<body>
+<div id="card">
+  <img id="shot" alt="">
+  <canvas id="wood"></canvas>
+  <div class="scrim" id="scrim"></div>
+  <div id="text">
+    <div class="wm" id="wm">WIREBELL</div>
+    <div class="rule" id="rule"></div>
+    <div class="tag" id="tag"><span>One finger, singing strings.</span><br><b>The whole world plays the same tune today.</b></div>
+  </div>
+</div>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const W = +q.get('w'), H = +q.get('h');
+  const layout = q.get('layout') || 'bottom';
+  const sx = +(q.get('sx') || 0), sy = +(q.get('sy') || 0), ss = +(q.get('ss') || 1);
+  const showTag = q.get('tag') !== '0';
+  const card = document.getElementById('card');
+  card.style.width = W + 'px'; card.style.height = H + 'px';
+  const shot = document.getElementById('shot');
+  const scrim = document.getElementById('scrim');
+  const text = document.getElementById('text');
+  const wm = document.getElementById('wm'), rule = document.getElementById('rule'), tag = document.getElementById('tag');
+  if (!showTag) tag.style.display = 'none';
+
+  shot.src = q.get('src');
+  await shot.decode();
+  shot.style.width = shot.naturalWidth * ss + 'px';
+
+  // 나무 판: 게임 배경과 같은 결 (위→아래 그라디언트 + 옅은 띠 몇 줄 + 안쪽 황동 상감 줄)
+  function wood(cv, w, h) {
+    cv.width = w; cv.height = h;
+    const c = cv.getContext('2d');
+    let g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1f150d'); g.addColorStop(0.55, '#140d08'); g.addColorStop(1, '#0b0705');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#4a311c'; c.lineCap = 'round';
+    const n = Math.max(5, Math.round(h / 52));
+    for (let i = 0; i < n; i++) {
+      const y = (i + 0.5) * h / n + Math.sin(i * 2.3) * h / n * 0.25, amp = 4 + (i * 7) % 9, ph = i * 1.7;
+      c.globalAlpha = 0.16 + ((i * 5) % 4) * 0.04; c.lineWidth = 6 + (i * 11) % 14;
+      c.beginPath(); c.moveTo(-20, y);
+      for (let x = 0; x <= w + 20; x += 16) c.lineTo(x, y + Math.sin(ph + x / 90) * amp + Math.sin(ph * 2 + x / 33) * amp * 0.25);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    g = c.createRadialGradient(w * 0.45, h * 0.45, 10, w * 0.45, h * 0.45, Math.max(w, h) * 0.7);
+    g.addColorStop(0, 'rgba(255,217,160,0.10)'); g.addColorStop(1, 'rgba(255,217,160,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+  }
+
+  const fs = (px) => Math.round(px) + 'px';
+  if (layout === 'split') {
+    const P = Math.round(W * +(q.get('panel') || 0.42));
+    // 스크린샷: 원본 (sx, sy)가 판 경계 바로 왼쪽에 오게. 경계는 나무 → 화면으로 부드럽게 이어진다
+    shot.style.left = fs(P - 24 - sx * ss); shot.style.top = fs(-sy * ss);
+    const cv = document.getElementById('wood');
+    wood(cv, P + 90, H);
+    // 나무 판의 오른쪽 끝을 투명하게 깎아 화면과 섞는다
+    const c = cv.getContext('2d');
+    c.globalCompositeOperation = 'destination-out';
+    const fg = c.createLinearGradient(P - 70, 0, P + 90, 0);
+    fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = fg; c.fillRect(P - 70, 0, 160, H);
+    // 화면 쪽 가장자리를 살짝 어둡게 (위·아래·오른쪽)
+    scrim.style.background = `linear-gradient(180deg, rgba(10,6,3,0.45), rgba(10,6,3,0) 22%, rgba(10,6,3,0) 78%, rgba(10,6,3,0.5)),
+      linear-gradient(270deg, rgba(10,6,3,0.35), rgba(10,6,3,0) 12%)`;
+    // 글자: 판 안, 세로 가운데보다 조금 위 (Play가 아래쪽에 이름을 겹쳐 그리는 경우가 있다)
+    const pad = Math.round(W * 0.05);
+    const wmPx = Math.min((P - pad * 1.2) / 5.9, H * 0.2);
+    wm.style.fontSize = fs(wmPx);
+    tag.style.fontSize = fs(Math.max(11, wmPx * 0.3));
+    rule.className = 'rule left';
+    rule.style.width = fs(wmPx * 3.2); rule.style.margin = `${fs(wmPx * 0.26)} 0 ${fs(wmPx * 0.24)}`;
+    text.style.left = fs(pad); text.style.width = fs(P - pad);
+    await document.fonts.ready;
+    text.style.top = fs(H * 0.46 - text.offsetHeight / 2);
+  } else {
+    // 꽉 채운 화면 + 아래쪽 스크림 위 가운데 정렬 워드마크
+    shot.style.left = fs(-sx * ss); shot.style.top = fs(-sy * ss);
+    document.getElementById('wood').style.display = 'none';
+    scrim.style.background = `linear-gradient(180deg, rgba(10,6,3,0.35), rgba(10,6,3,0) 16%, rgba(10,6,3,0) 50%, rgba(10,6,3,0.82) 68%, rgba(10,6,3,0.95)),
+      radial-gradient(ellipse at 50% 100%, rgba(10,6,3,0.5), rgba(10,6,3,0) 60%)`;
+    const wmPx = Math.min(W / 10.8, H * 0.16);
+    wm.style.fontSize = fs(wmPx);
+    tag.style.fontSize = fs(Math.max(11, wmPx * 0.27));
+    rule.style.width = fs(wmPx * 4.6); rule.style.margin = `${fs(wmPx * 0.22)} auto ${fs(wmPx * 0.2)}`;
+    text.style.left = '0'; text.style.width = W + 'px'; text.style.textAlign = 'center';
+    await document.fonts.ready;
+    text.style.top = fs(H - text.offsetHeight - H * 0.05);
+  }
+  window.done = true;
+})().catch(e => { window.failed = String(e); });
+</script>
+</body>
+</html>
