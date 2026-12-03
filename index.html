@@ -18,7 +18,7 @@
 <link rel="canonical" href="https://neon.habitschool.kr/">
 <!-- PWA: 홈화면 설치 · 오프라인 플레이 -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#05010f">
+<meta name="theme-color" content="#0f0a06">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -29,7 +29,7 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body {
     width: 100%; height: 100%;
-    background: #05010f;
+    background: #0f0a06;
     overflow: hidden;
     font-family: 'Segoe UI', -apple-system, sans-serif;
     touch-action: none;
@@ -42,11 +42,14 @@
   .overlay {
     position: fixed; inset: 0;
     display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
+    align-items: center;
+    /* 'safe' — 내용이 화면보다 길면 가운데 정렬을 버리고 위에서부터 쌓는다. 그냥 center면 넘친 윗부분이
+       스크롤로도 닿지 않는 음수 영역으로 밀려나 제목이 영영 안 보였다. 모르는 브라우저는 윗줄(center)을 쓴다 */
+    justify-content: center; justify-content: safe center;
     gap: 13px;
-    background: rgba(5, 1, 15, 0.72);
+    background: rgba(15, 10, 6, 0.74);
     backdrop-filter: blur(6px);
-    color: #e8e6ff;
+    color: #f1e6cf;
     text-align: center;
     z-index: 10;
     padding: 24px;
@@ -55,81 +58,97 @@
     overscroll-behavior: contain;
   }
   .overlay.hidden { display: none; }
+  /* 오르골 팔레트: 어두운 나무 · 황동 · 상아 · 녹청. 네온 색은 하나도 남기지 않는다 —
+     같은 장르의 데일리 게임이 전부 마젠타·시안이라, 썸네일만 봐도 다른 게임이어야 한다 */
   h1 {
     font-size: clamp(38px, 9vw, 72px);
+    font-family: Georgia, "Times New Roman", serif;
     font-weight: 800;
-    letter-spacing: 0.12em;
-    background: linear-gradient(90deg, #00f0ff, #ff2df7, #ffe14d);
+    letter-spacing: 0.16em;
+    background: linear-gradient(90deg, #f6e7c1, #e0b55c, #f6e7c1);
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 18px rgba(255, 45, 247, 0.45));
+    filter: drop-shadow(0 0 14px rgba(224, 181, 92, 0.35));
   }
   .sub { font-size: 15px; opacity: 0.85; line-height: 1.6; }
   .seed-tag {
     font-size: 13px;
     padding: 6px 14px;
-    border: 1px solid rgba(0, 240, 255, 0.5);
+    border: 1px solid rgba(224, 181, 92, 0.5);
     border-radius: 999px;
-    color: #7ff5ff;
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.25) inset, 0 0 10px rgba(0, 240, 255, 0.2);
+    color: #e9d3a1;
+    background: rgba(28, 18, 10, 0.55);
+    box-shadow: 0 0 10px rgba(224, 181, 92, 0.12) inset;
   }
   .big-score {
     font-size: clamp(52px, 12vw, 96px);
     font-weight: 800;
-    color: #fff;
-    text-shadow: 0 0 24px #00f0ff, 0 0 60px rgba(0,240,255,.5);
+    color: #fff7e6;
+    text-shadow: 0 0 22px rgba(240, 190, 100, 0.55), 0 0 56px rgba(224, 140, 60, 0.3);
   }
-  .best { font-size: 14px; color: #ffe14d; text-shadow: 0 0 10px rgba(255,225,77,.6); }
+  .best { font-size: 14px; color: #ffd24a; text-shadow: 0 0 10px rgba(255, 210, 74, 0.45); }
   button {
     font-size: 17px; font-weight: 700;
     padding: 14px 34px;
     border: none; border-radius: 14px;
     cursor: pointer;
-    color: #05010f;
-    background: linear-gradient(90deg, #00f0ff, #6a5bff);
-    box-shadow: 0 0 24px rgba(0, 240, 255, 0.55);
+    color: #1a120a;
+    background: linear-gradient(180deg, #f0cf83, #c99a45);
+    box-shadow: 0 2px 0 #7a5a24, 0 0 18px rgba(240, 200, 120, 0.22);
     transition: transform .12s ease;
   }
   button:active { transform: scale(0.94); }
   button.ghost {
     background: transparent;
-    color: #ff8df9;
-    border: 1.5px solid #ff2df7;
-    box-shadow: 0 0 16px rgba(255, 45, 247, 0.35);
+    color: #e9d3a1;
+    border: 1.5px solid rgba(224, 181, 92, 0.7);
+    box-shadow: none;
   }
   #hud {
     position: fixed; top: 16px; left: 0; right: 0;
     display: flex; justify-content: center;
     pointer-events: none; z-index: 5;
   }
+  /* HUD 글자에는 짙은 테두리(3px)를 먼저 깐다 — 기둥이 HUD 뒤로 지나가도 숫자가 금속에 묻히지 않게 */
   #hud span {
-    font-size: 34px; font-weight: 800; color: #fff;
-    text-shadow: 0 0 16px #00f0ff;
+    font-size: 34px; font-weight: 800; color: #fff7e6;
+    text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(224, 160, 70, 0.55), 0 1px 0 rgba(0, 0, 0, 0.6);
   }
   #mult-badge {
     font-size: 20px !important;
-    color: #ffe14d !important;
-    text-shadow: 0 0 12px rgba(255, 225, 77, 0.9) !important;
     margin-left: 10px;
     align-self: flex-start;
   }
-  #mult-badge.fever {
-    color: #ffc93c !important;
-    text-shadow: 0 0 16px rgba(255, 201, 60, 0.95) !important;
+  /* 색은 !important 없이 #hud 아래로 특정도를 올려 '#hud span'을 이긴다 —
+     !important를 쓰면 키프레임 애니메이션의 색이 그 밑에 깔려 ×10 색 순환이 멈춘다 */
+  /* ×2~×4는 황동 하이라이트, ×5부터 금 — 순금(#ffd24a)은 골드 배음·메달 몫으로 아껴 둔다 */
+  #hud #mult-badge {
+    color: #e7c27a;
+    text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 12px rgba(231, 194, 122, 0.6);
+  }
+  #hud #mult-badge.fever {
+    color: #ffc54a;
+    text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 16px rgba(255, 190, 70, 0.85);
     animation: feverPulse 0.5s infinite alternate;
   }
-  /* ×10 = 방패 보유. 꼬리와 같은 무지개로 묶어 둔다 */
-  #mult-badge.max {
-    color: #ff2df7 !important;
-    text-shadow: 0 0 18px #ff2df7 !important;
-    animation: maxHue 0.9s linear infinite;
+  /* ×10 = 방패 보유. 꼬리가 박마다 배음 색을 바꾸듯 배지도 녹청 → 산호 → 금 → 상아를 돈다 */
+  #hud #mult-badge.max {
+    color: #6fd3bd;
+    text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(111, 211, 189, 0.7);
+    animation: maxCycle 0.9s linear infinite;
   }
-  @keyframes maxHue { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+  @keyframes maxCycle {
+    0% { color: #6fd3bd; text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(111, 211, 189, 0.7); }
+    25% { color: #ef8f5f; text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(239, 143, 95, 0.7); }
+    50% { color: #ffd24a; text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(255, 210, 74, 0.7); }
+    75% { color: #f4ead2; text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(244, 234, 210, 0.6); }
+    100% { color: #6fd3bd; text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(111, 211, 189, 0.7); }
+  }
   #gate-badge {
     font-size: 22px !important;
     font-weight: 800;
-    color: #7ff5ff !important;
-    text-shadow: 0 0 10px rgba(0, 240, 255, 0.9) !important;
+    color: #e9d3a1 !important;
+    text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 10px rgba(224, 181, 92, 0.45) !important;
     margin-left: 12px;
     align-self: center;
   }
@@ -140,34 +159,51 @@
   }
   #new-best.hidden, #rank-hint.hidden, #btn-install.hidden, #privacy-box.hidden, #harp-line.hidden,
   #btn-harp.hidden, #btn-sound.hidden { display: none; }
-  /* 소리 켜기 안내 — 시작 버튼의 시선을 뺏지 않게 한 단계 작게 (소리가 꺼져 있을 때만 보인다) */
-  #btn-sound { font-size: 13px; padding: 8px 18px; }
-  /* 이번 런의 하프 띠 — 게이트마다 한 글자. 긴 런도 화면 밖으로 밀리지 않게 줄바꿈한다 */
-  #harp-line { white-space: pre-line; word-break: break-all; max-width: min(560px, 90vw); letter-spacing: 1px; }
+  /* 소리 켜기 안내·앱 설치 — 시작 버튼의 시선을 뺏지 않게 한 단계 작게 (둘 다 조건이 맞을 때만 보인다) */
+  #btn-sound, #btn-install { font-size: 13px; padding: 8px 18px; }
+  /* 컬러 이모지(파란 🔇·📅·📲 등)가 오르골 팔레트에 차가운 색을 끌고 들어오지 않게 세피아로 눌러 둔다 */
+  #mute, #pause-btn, .seed-tag, #btn-sound, #btn-install { filter: sepia(0.8) saturate(0.75); }
+  /* 이번 런의 하프 띠 — 게이트마다 막대 하나(HUD 띠와 같은 높이·색). 글자(▄ ▂)는 글꼴에 따라 빈 네모처럼
+     보여서 화면에서는 막대로 그리고, 글자는 공유 문구에만 쓴다. 30칸을 넘으면 묶어서 줄바꿈 없이 한 줄로 */
+  #harp-line { max-width: min(560px, 90vw); opacity: 1; }
+  #harp-glyphs {
+    display: flex; align-items: flex-end; justify-content: center; gap: 3px;
+    width: max-content; max-width: 100%; height: 36px; margin: 0 auto 4px; padding: 0 4px;
+    border-bottom: 1px solid rgba(244, 234, 210, 0.18);
+  }
+  #harp-glyphs i { display: block; position: relative; flex: 0 0 8px; width: 8px; border-radius: 1.5px 1.5px 0 0; }
+  /* 오늘의 곡을 울린 칸: 막대 위 작은 상아색 점 */
+  #harp-glyphs i.mel::after {
+    content: ''; position: absolute; left: 2px; top: -6px;
+    width: 4px; height: 4px; border-radius: 50%; background: #f4ead2;
+  }
+  #harp-tune { display: block; margin-top: 2px; color: #ffd24a; font-weight: 700; letter-spacing: 0.04em; }
+  /* 낮은 화면에서는 '플레이 방법'을 접어 둔다 — 9.5px 다섯 줄은 아무도 읽지 못하고 시작 버튼만 밀어낸다 */
+  #btn-howto { display: none; margin-top: 0; }
   /* 개인정보 안내는 항상 보이되, 시작 버튼의 시선을 뺏지 않도록 작고 조용하게 */
   .linky {
     background: none; border: none; box-shadow: none;
-    color: rgba(150, 165, 205, 0.75);
+    color: rgba(214, 190, 150, 0.75);
     font-size: 12px; letter-spacing: 0.04em;
     text-decoration: underline; text-underline-offset: 3px;
     padding: 6px 10px; margin-top: 10px; cursor: pointer;
   }
-  .linky:hover { color: #cfe3ff; }
+  .linky:hover { color: #f1e6cf; }
   .legal {
     max-width: 560px; margin: 8px auto 0;
     font-size: 12px; line-height: 1.6;
-    color: rgba(178, 190, 224, 0.92);
-    background: rgba(10, 6, 30, 0.72);
-    border: 1px solid rgba(120, 100, 200, 0.35);
+    color: rgba(233, 215, 180, 0.92);
+    background: rgba(28, 18, 10, 0.78);
+    border: 1px solid rgba(224, 181, 92, 0.32);
     border-radius: 10px; padding: 12px 16px; text-align: left;
   }
   /* 오늘 세계 1위 — 닿을 수 있는 목표선 */
   #day-top {
-    font-size: 13px; color: #ffd166;
-    text-shadow: 0 0 10px rgba(255, 209, 102, 0.45);
+    font-size: 13px; color: #ffd24a;
+    text-shadow: 0 0 10px rgba(255, 210, 74, 0.35);
     margin-top: -4px; min-height: 16px;
   }
-  #day-top.lead { color: #39ff88; text-shadow: 0 0 10px rgba(57, 255, 136, 0.5); }
+  #day-top.lead { color: #6fd3bd; text-shadow: 0 0 10px rgba(111, 211, 189, 0.45); }
   /* 플레이 중에는 화면 구석 버튼들이 클릭을 먹지 않도록 비운다 (일시정지하면 돌아온다) */
   body.playing #lang,
   body.playing #fs-btn,
@@ -176,9 +212,9 @@
   #toast {
     position: fixed; bottom: 34px; left: 50%;
     transform: translateX(-50%) translateY(20px);
-    background: rgba(0, 240, 255, 0.14);
-    border: 1px solid rgba(0, 240, 255, 0.6);
-    color: #bffaff;
+    background: rgba(28, 18, 10, 0.9);
+    border: 1px solid rgba(224, 181, 92, 0.6);
+    color: #f6e7c1;
     padding: 10px 22px; border-radius: 999px;
     font-size: 14px;
     opacity: 0; transition: all .3s ease;
@@ -197,9 +233,9 @@
   #pause-btn:hover { opacity: 1; }
   #lang {
     position: fixed; top: 16px; left: 16px; z-index: 15;
-    background: rgba(10, 5, 30, 0.85);
-    color: #bffaff;
-    border: 1px solid rgba(0, 240, 255, 0.4);
+    background: rgba(28, 18, 10, 0.85);
+    color: #e9d3a1;
+    border: 1px solid rgba(224, 181, 92, 0.45);
     border-radius: 8px;
     padding: 5px 8px;
     font-size: 13px;
@@ -208,75 +244,77 @@
   }
   #lb-box {
     width: min(340px, 86vw);
-    background: rgba(10, 5, 30, 0.65);
-    border: 1px solid rgba(0, 240, 255, 0.35);
+    background: rgba(28, 18, 10, 0.65);
+    border: 1px solid rgba(224, 181, 92, 0.35);
     border-radius: 14px;
     padding: 14px 16px;
     font-size: 14px;
   }
   #lb-box.hidden { display: none; }
-  .lb-title { font-weight: 700; color: #7ff5ff; margin-bottom: 8px; }
+  .lb-title { font-weight: 700; color: #e7c27a; margin-bottom: 8px; }
   #lb-list { text-align: left; line-height: 1.75; min-height: 20px; }
   #lb-list { max-height: 232px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   #lb-list::-webkit-scrollbar { display: none; }
+  /* 내 줄: 배음 색(녹청 → 산호 → 금 → 상아)을 돈다 */
   @keyframes meFlash {
-    0% { color: #ff2df7; text-shadow: 0 0 10px #ff2df7; }
-    25% { color: #ffe14d; text-shadow: 0 0 10px #ffe14d; }
-    50% { color: #39ff88; text-shadow: 0 0 10px #39ff88; }
-    75% { color: #00f0ff; text-shadow: 0 0 10px #00f0ff; }
-    100% { color: #ff2df7; text-shadow: 0 0 10px #ff2df7; }
+    0% { color: #6fd3bd; text-shadow: 0 0 10px rgba(111, 211, 189, 0.6); }
+    25% { color: #ef8f5f; text-shadow: 0 0 10px rgba(239, 143, 95, 0.6); }
+    50% { color: #ffd24a; text-shadow: 0 0 10px rgba(255, 210, 74, 0.6); }
+    75% { color: #f4ead2; text-shadow: 0 0 10px rgba(244, 234, 210, 0.5); }
+    100% { color: #6fd3bd; text-shadow: 0 0 10px rgba(111, 211, 189, 0.6); }
   }
   #lb-list .me { font-weight: 800; animation: meFlash 1.1s linear infinite; }
   #lb-list .rank { display: inline-block; width: 26px; opacity: .65; }
   #lb-list .sc { float: right; font-weight: 700; }
-  #lb-list .r1 { color: #ffd700; text-shadow: 0 0 8px rgba(255, 215, 0, 0.6); }
-  #lb-list .r2 { color: #d8dee8; }
+  #lb-list .r1 { color: #ffd24a; text-shadow: 0 0 8px rgba(255, 210, 74, 0.5); }
+  #lb-list .r2 { color: #d8d4c8; }
   #lb-list .r3 { color: #e8a06a; }
   #lb-nav {
     display: flex; align-items: center; justify-content: center;
-    gap: 10px; margin-bottom: 6px; font-size: 13px; color: #7ff5ff;
+    gap: 10px; margin-bottom: 6px; font-size: 13px; color: #e9d3a1;
   }
   #lb-nav button {
-    background: transparent; border: 1px solid rgba(0, 240, 255, 0.35);
-    color: #7ff5ff; box-shadow: none;
+    background: rgba(28, 18, 10, 0.6); border: 1px solid rgba(224, 181, 92, 0.45);
+    color: #e7c27a; box-shadow: none;
     padding: 2px 10px; font-size: 13px; border-radius: 8px;
   }
   #lb-nav button:disabled { opacity: 0.25; cursor: default; }
-  #next-course { font-size: 13px; color: #9f97ff; }
+  #next-course { font-size: 13px; color: #c9b48c; }
   #cal-wrap { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  #cal-label { font-size: 11px; letter-spacing: .08em; color: rgba(160,175,215,.8); }
+  #cal-label { font-size: 11px; letter-spacing: .08em; color: rgba(214, 190, 150, .8); }
   #cal { display: flex; gap: 4px; }
   #cal .d {
     width: 15px; height: 15px; border-radius: 4px; font-size: 9px; line-height: 15px;
-    text-align: center; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08);
+    text-align: center; background: rgba(244, 234, 210, .07); border: 1px solid rgba(224, 181, 92, .15);
   }
   #cal .d.m1 { background: #7a4a22; border-color: #c07b38; }
   #cal .d.m2 { background: #6b7076; border-color: #cfd6de; }
-  #cal .d.m3 { background: #8a6a12; border-color: #ffd700; }
-  #cal .d.m4 { background: #1d6f75; border-color: #7ff5ff; }
-  #cal .d.today { outline: 1.5px solid #ff2df7; outline-offset: 1px; }
+  #cal .d.m3 { background: #8a6a12; border-color: #ffd24a; }
+  #cal .d.m4 { background: #1f5a52; border-color: #6fd3bd; }
+  #cal .d.today { outline: 1.5px solid #ef8f5f; outline-offset: 1px; }
   /* 런 선택: 오늘의 세 코스를 한눈에 — 이름 / 성격 / 메달 / 내 최고점 */
   #run-list { display: flex; flex-direction: column; gap: 6px; width: min(380px, 86vw); }
   .run-row {
     display: grid; grid-template-columns: 54px 1fr auto auto; align-items: center;
     gap: 8px; width: 100%; padding: 9px 12px; margin: 0;
     font-family: inherit; text-align: left; cursor: pointer;
-    color: #dff6ff; background: rgba(10, 5, 30, 0.6);
-    border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 11px;
+    color: #f1e6cf; background: rgba(28, 18, 10, 0.62);
+    border: 1px solid rgba(224, 181, 92, 0.35); border-radius: 11px;
+    box-shadow: none;
   }
-  .run-row .rn { font-size: 13px; font-weight: 800; letter-spacing: .04em; color: #7ff5ff; }
-  .run-row .rl { font-size: 12px; color: rgba(190, 205, 240, .85); }
+  .run-row .rn { font-size: 13px; font-weight: 800; letter-spacing: .04em; color: #e7c27a; }
+  .run-row .rl { font-size: 12px; color: rgba(233, 215, 180, .82); }
   .run-row .rm { font-size: 15px; min-width: 18px; text-align: center; }
   .run-row .rs { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; }
-  .run-row.done { border-color: rgba(57, 255, 136, 0.45); }
-  .run-row.locked { cursor: default; opacity: .45; border-color: rgba(255, 255, 255, 0.12); }
-  .run-row.next { border-color: #ff2df7; box-shadow: 0 0 12px rgba(255, 45, 247, 0.3); }
-  #day-total { font-size: 15px; font-weight: 700; color: #ffe14d; }
-  #day-total .dim { font-weight: 400; color: rgba(160,175,215,.8); }
-  #medal-line { font-size: 19px; font-weight: 800; color: #ffe14d; }
+  .run-row.done { border-color: rgba(111, 211, 189, 0.55); }
+  .run-row.locked { cursor: default; opacity: .45; border-color: rgba(244, 234, 210, 0.12); }
+  .run-row.next { border-color: #ef8f5f; box-shadow: 0 0 12px rgba(239, 143, 95, 0.28); }
+  #day-total { font-size: 15px; font-weight: 700; color: #ffd24a; }
+  #day-total .dim { font-weight: 400; color: rgba(214, 190, 150, .8); }
+  #medal-line { font-size: 19px; font-weight: 800; color: #ffd24a; }
   #medal-line.hidden, #overdrive-line.hidden { display: none; }
-  #overdrive-line { color: #ff8df9; }
-  #ybadge { font-size: 14px; color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+  #overdrive-line { color: #ef8f5f; }
+  #ybadge { font-size: 14px; color: #ffd24a; text-shadow: 0 0 10px rgba(255, 210, 74, 0.4); }
   /* 회전 컨테이너: 세로로 들면 게임 전체를 가로로 회전시켜 화면을 꽉 채움 */
   #rotator { position: fixed; inset: 0; overflow: hidden; }
   #rotator.rot {
@@ -289,18 +327,20 @@
     position: fixed; right: 14px; bottom: 14px; z-index: 15;
     width: 46px; height: 46px; padding: 0;
     font-size: 22px; line-height: 46px; text-align: center;
-    color: #bffaff;
-    background: rgba(10, 5, 30, 0.7);
-    border: 1px solid rgba(0, 240, 255, 0.5);
+    color: #e9d3a1;
+    background: rgba(28, 18, 10, 0.7);
+    border: 1px solid rgba(224, 181, 92, 0.5);
     border-radius: 12px;
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+    box-shadow: 0 0 10px rgba(224, 181, 92, 0.15);
   }
 
   /* 모바일 / 낮은 화면: 게임오버·시작 화면이 스크롤 없이 한 번에 보이도록 압축 */
   @media (max-width: 680px), (max-height: 560px) {
-    .overlay { gap: 7px; padding: 12px; justify-content: center; }
+    .overlay { gap: 7px; padding: 12px; }
     h1 { font-size: clamp(30px, 12vw, 52px); }
-    .big-score { font-size: clamp(38px, 15vw, 60px); text-shadow: 0 0 16px #00f0ff; }
+    .big-score { font-size: clamp(38px, 15vw, 60px); text-shadow: 0 0 16px rgba(240, 190, 100, 0.55); }
+    #harp-glyphs { gap: 2px; height: 33px; }
+    #harp-glyphs i { flex-basis: 7px; width: 7px; }
     .sub { font-size: 12.5px; line-height: 1.45; }
     .best { font-size: 12.5px; }
     #new-best, #ybadge { font-size: 15px; }
@@ -318,40 +358,70 @@
     #pause-btn { font-size: 19px; top: 8px; right: 46px; }
     #lang { top: 8px; left: 8px; font-size: 12px; padding: 3px 5px; }
   }
-  /* 아주 낮은 가로 화면(모바일 landscape)에서 리더보드 더 축소 */
-  @media (max-height: 430px) {
-    .overlay { gap: 4px; padding: 8px; }
-    .big-score { font-size: clamp(30px, 11vh, 44px); }
-    #lb-list { max-height: 64px; }
-    .sub, .best { font-size: 11px; }
-    /* 메달 달력은 낮은 화면에서 라벨을 접고 칸을 줄여 시작 버튼을 밀어내지 않게 한다 */
-    #cal-label { display: none; }
-    #cal .d { width: 11px; height: 11px; line-height: 11px; font-size: 7px; border-radius: 3px; }
-    #run-list { gap: 3px; width: min(330px, 84vw); }
-    .run-row { padding: 4px 9px; grid-template-columns: 44px 1fr auto auto; }
-    .run-row .rn, .run-row .rl, .run-row .rs { font-size: 10.5px; }
-    .run-row .rm { font-size: 12px; }
-    #day-total { font-size: 12px; }
-    #medal-line { font-size: 15px; }
-    /* 런 목록이 주 UI가 됐으므로 설명문·부가 줄을 먼저 줄인다 */
-    #start-screen h1 { font-size: clamp(20px, 6vh, 28px); letter-spacing: .14em; }
-    #start-screen #howto { font-size: 9.5px; line-height: 1.32; max-width: min(560px, 92vw); }
-    #start-screen .seed-tag { font-size: 9.5px; padding: 2px 7px; }
-    #start-screen #next-course { font-size: 9.5px; }
-    #start-screen #streak { font-size: 10px; }
-    #start-screen #btn-start { padding: 7px 20px; font-size: 14px; }
-    #start-screen #btn-sound { padding: 4px 12px; font-size: 10.5px; }
-    #start-screen .linky { font-size: 10px; }
+  /* 아주 낮은 가로 화면(모바일 landscape)에서 리더보드 더 축소.
+     미디어 쿼리(max-height: 430px)가 아니라 resize()가 붙이는 body.short로 건다 — 세로로 든 폰은 게임을
+     90° 돌려 그리므로 게임 화면의 높이는 390인데, 미디어 쿼리는 돌리기 전의 390×844를 보고 '높다'고 판단해
+     이 압축이 한 번도 걸리지 않았다 (시작·게임오버 화면이 넘쳐 제목과 버튼이 잘렸다). */
+  body.short .overlay { gap: 4px; padding: 8px; }
+  /* vh는 돌리기 전 화면 기준이라 회전한 폰에서 엉뚱해진다 — 고정값으로 */
+  body.short .big-score { font-size: 40px; }
+  body.short #lb-list { max-height: 64px; }
+  body.short .sub, body.short .best { font-size: 11px; }
+  /* 메달 달력은 낮은 화면에서 라벨을 접고 칸을 줄여 시작 버튼을 밀어내지 않게 한다 */
+  body.short #cal-label { display: none; }
+  body.short #cal .d { width: 11px; height: 11px; line-height: 11px; font-size: 7px; border-radius: 3px; }
+  body.short #run-list { gap: 3px; width: min(330px, 84vw); }
+  body.short .run-row { padding: 4px 9px; grid-template-columns: 44px 1fr auto auto; }
+  body.short .run-row .rn, body.short .run-row .rl, body.short .run-row .rs { font-size: 10.5px; }
+  body.short .run-row .rm { font-size: 12px; }
+  body.short #day-total { font-size: 12px; }
+  body.short #medal-line { font-size: 15px; }
+  /* 런 목록이 주 UI가 됐으므로 설명문·부가 줄을 먼저 줄인다 — 설명문은 아예 접고 '플레이 방법'으로 연다 */
+  body.short #start-screen h1 { font-size: 26px; letter-spacing: .14em; }
+  body.short #btn-howto { display: inline-block; }
+  body.short #start-screen #howto { display: none; font-size: 11.5px; line-height: 1.4; max-width: min(600px, 92vw); }
+  body.short #start-screen #howto.open { display: block; }
+  body.short #start-screen .seed-tag { font-size: 9.5px; padding: 2px 7px; }
+  body.short #start-screen #next-course { font-size: 9.5px; }
+  body.short #start-screen #streak { font-size: 10px; }
+  body.short #start-screen #btn-start { padding: 7px 20px; font-size: 14px; }
+  body.short #start-screen #btn-sound, body.short #start-screen #btn-install { padding: 4px 12px; font-size: 10.5px; }
+  body.short #start-screen .linky { font-size: 10px; margin-top: 0; padding: 3px 8px; }
+  /* 게임오버 왼쪽 열: 데일리 코스 날짜는 오른쪽 리더보드 칸에도 있으니 낮은 화면에선 접고, 큰 점수의 줄 높이와
+     버튼·간격을 줄여 '다시 하기 · 오늘의 런'까지 한 화면에 들어오게 한다 (390px 높이에서 452px였다) */
+  body.short #over-screen #over-left { gap: 4px; }   /* 아래 body.landscape #over-left(9px)보다 우선 */
+  body.short #over-left .big-score { line-height: 1.05; }
+  body.short #seed-tag-over { display: none; }
+  body.short #over-left > button { padding: 4px 16px; font-size: 13px; min-width: 200px; }
+  body.short #harp-glyphs { height: 30px; }
+  body.short #harp-tune { margin-top: 0; }
+  /* 중간 높이(560..699, 예: 1024×600): 글자 크기는 그대로 두고 설명문을 '플레이 방법'으로 접고 간격만 줄인다 */
+  body.mid .overlay { gap: 8px; padding: 14px; }
+  body.mid #start-screen h1 { font-size: 54px; }
+  body.mid #cal-label { display: none; }
+  body.mid #btn-howto { display: inline-block; }
+  body.mid #start-screen #howto { display: none; max-width: min(820px, 92vw); }
+  body.mid #start-screen #howto.open { display: block; }
+  body.mid #over-screen #over-left { gap: 6px; }
+  body.mid #over-left .big-score { line-height: 1.05; }
+  body.mid #seed-tag-over { display: none; }
+  body.mid #over-left > button { padding: 9px 22px; }
+  /* 비어 있는 줄(연속 기록·어제 순위가 없을 때)은 자리도 간격도 차지하지 않게 */
+  #streak:empty, #ybadge:empty { display: none; }
+  /* 그래도 넘치면 잘라내지 말고 스크롤 — 시작 버튼이 사라지는 것이 최악이다.
+     시작 화면의 막은 조금 얇게: 6px 흐림 + 0.74 어둠 아래에선 뒤에서 울리는 하프가 아예 사라졌다 */
+  #start-screen {
+    overflow-y: auto; overscroll-behavior: contain;
+    background: rgba(15, 10, 6, 0.68);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
   }
-  /* 그래도 넘치면 잘라내지 말고 스크롤 — 시작 버튼이 사라지는 것이 최악이다 */
-  #start-screen { overflow-y: auto; overscroll-behavior: contain; }
   #lb-submit-row { display: flex; gap: 8px; margin-top: 10px; }
   #lb-name {
     flex: 1; min-width: 0;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(0, 240, 255, 0.35);
+    background: rgba(20, 12, 6, 0.6);
+    border: 1px solid rgba(224, 181, 92, 0.4);
     border-radius: 8px;
-    color: #fff;
+    color: #f4ead2;
     padding: 8px 10px;
     font-size: 14px;
     outline: none;
@@ -360,9 +430,12 @@
 
   /* 게임오버: 기본은 세로 스택 */
   #over-left { display: flex; flex-direction: column; align-items: center; gap: 13px; }
-  /* 가로 화면(모바일은 항상 가로): 좌=정보 · 우=리더보드 2단 분할 */
+  /* 버튼 넷의 폭을 맞춰 세로 줄이 들쭉날쭉하지 않게 */
+  #over-left > button { min-width: 230px; }
+  /* 가로 화면(모바일은 항상 가로): 좌=정보 · 우=리더보드 2단 분할.
+     세로 정렬도 'safe' — 넘치면 위에서부터 (그냥 center면 GAME OVER 제목이 위로 잘려 나갔다) */
   body.landscape #over-screen {
-    flex-direction: row; align-items: center; justify-content: center;
+    flex-direction: row; align-items: center; align-items: safe center; justify-content: center;
     gap: 5vw; flex-wrap: nowrap;
   }
   body.landscape #over-left { gap: 9px; }
@@ -383,6 +456,7 @@
   <h1>NEON GLIDE</h1>
   <div class="seed-tag" id="seed-tag-start"></div>
   <div id="next-course"></div>
+  <button class="linky" id="btn-howto"></button>
   <p class="sub" id="howto"></p>
   <div class="best" id="streak"></div>
   <div id="cal-wrap"><div id="cal-label"></div><div id="cal"></div></div>
@@ -410,7 +484,7 @@
     <div class="big-score" id="final-score">0</div>
     <div class="best" id="best-over"></div>
     <div class="sub" id="reached-line"></div>
-    <div class="sub hidden" id="harp-line"></div>
+    <div class="sub hidden" id="harp-line"><span id="harp-glyphs"></span><span id="harp-tune"></span></div>
     <div id="medal-line"></div>
     <div class="sub" id="overdrive-line"></div>
     <div class="sub" id="rank-line"></div>
@@ -497,13 +571,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // ---------- 다국어 ----------
   const I18N = {
     en: { name: 'English',
-      howto: 'Hold to rise, release to dive.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>🏁 <b>Three runs a day — warm-up, main, climax.</b> Clear one to unlock the next; your daily score is the sum of your best on each.<br>🎐 Every gap is a string: fly through a marker to ring it. ● octave · ◆ fifth · ■ double octave · ★ gold — nearer the wall scores more; the white ring is today\'s tune ♪. A fifth or higher, a tune note, a threaded laser or a boost pass builds your ★ chain (+2, star +1); ringing nothing costs 1 (3 points = 1 level). ×5 RINGING · ×10 SYMPATHY: rainbow tail and 🛡 — one crash is survivable, paid for in ★.<br><b>The same three courses and the same tune for everyone in the world today.</b>',
+      howto: 'Hold to rise, release to dive.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>🏁 <b>Three runs a day — warm-up, main, climax.</b> Clear one to unlock the next; your daily score is the sum of your best on each.<br>♪ Every gap is a string: fly through a marker to ring it. ● octave · ◆ fifth · ■ double octave · ★ gold — nearer the wall scores more; the white ring is today\'s tune ♪. A fifth or higher, a tune note, slipping past a lifted red damper or a boost pass builds your ★ chain (+2, bell +1); ringing nothing costs 1 (3 points = 1 level). ×5 RINGING · ×10 SYMPATHY: the tail takes the harmonic colours and you carry a 🛡 — one crash is survivable, paid for in ★.<br><b>The same three courses and the same tune for everyone in the world today.</b>',
+      howToBtn: 'How to play ▾',
       todayCourse: "Today's course", dailyCourse: 'daily course', best: "Today's best",
-      start: "START TODAY'S RUN", over: 'GAME OVER', share: '📤 Share score', retry: 'Retry',
+      start: "START TODAY'S RUN", over: 'GAME OVER', share: '↗ Share score', retry: 'Retry',
       copied: 'Score copied — challenge a friend! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
       tuneLine: "♪ Today's tune {n}/{m}",
-      playHarp: '🎐 Play my harp', soundOn: '🔊 Best with sound — tap to turn on',
+      playHarp: '♪ Play my harp', soundOn: '🔊 Best with sound — tap to turn on',
       lbTitle: '🏆 Global Top 10', yourName: 'Your name', submit: 'Submit', saved: 'Saved!', loading: 'Loading…', lbError: 'Leaderboard offline',
       newBest: '🏆 NEW BEST!', rankIn: '🔥 That is a global TOP 10 score — submit it!', rankNeed: '{n} pts to the global TOP 10', streak: '🔥 {n}-day streak!',
       revive: '🚀 CONTINUE (free ×1)', skipRevive: 'No thanks', reached: 'Reached gate {n}',
@@ -524,13 +599,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
-      howto: '누르고 있으면 상승, 떼면 하강.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>🏁 <b>하루에 세 코스 — 워밍업·본편·클라이맥스.</b> 하나를 완주하면 다음이 열리고, 오늘 점수는 세 코스 최고점의 합입니다.<br>🎐 통로마다 줄이 걸려 있고, 표식을 정확히 지나면 줄이 울립니다. ● 옥타브 · ◆ 5도 · ■ 두 옥타브 · ★ 골드 — 벽에 가까울수록 점수가 크고, 흰 고리는 오늘의 곡 ♪입니다. 5도 이상·곡 노드·레이저 관통·부스트 통과는 ★ 체인 +2 (별 +1), 아무 줄도 못 울리면 −1 (3점마다 한 단계). ×5 RINGING · ×10 SYMPATHY — 꼬리가 무지개가 되고 🛡가 생겨 한 번은 ★를 치르고 살아납니다.<br><b>오늘은 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
+      howto: '누르고 있으면 상승, 떼면 하강.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>🏁 <b>하루에 세 코스 — 워밍업·본편·클라이맥스.</b> 하나를 완주하면 다음이 열리고, 오늘 점수는 세 코스 최고점의 합입니다.<br>♪ 통로마다 줄이 걸려 있고, 표식을 정확히 지나면 줄이 울립니다. ● 옥타브 · ◆ 5도 · ■ 두 옥타브 · ★ 골드 — 벽에 가까울수록 점수가 크고, 흰 고리는 오늘의 곡 ♪입니다. 5도 이상·곡 노드·붉은 댐퍼가 들린 틈 통과·부스트 통과는 ★ 체인 +2 (종 +1), 아무 줄도 못 울리면 −1 (3점마다 한 단계). ×5 RINGING · ×10 SYMPATHY — 꼬리가 배음 색을 띠고 🛡가 생겨 한 번은 ★를 치르고 살아납니다.<br><b>오늘은 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
+      howToBtn: '플레이 방법 ▾',
       todayCourse: '오늘의 코스', dailyCourse: '데일리 코스', best: '오늘의 최고 기록',
-      start: '오늘의 코스 시작', over: 'GAME OVER', share: '📤 점수 공유하기', retry: '다시 도전',
+      start: '오늘의 코스 시작', over: 'GAME OVER', share: '↗ 점수 공유하기', retry: '다시 도전',
       copied: '점수가 복사됐어요 — 친구에게 도전장을! 📋',
       shareText: '🎐 와이어벨 {date}\n{score}점 · ♪ {tune}\n{strips}\n{url}',
       tuneLine: '♪ 오늘의 곡 {n}/{m}',
-      playHarp: '🎐 내 연주 듣기', soundOn: '🔊 소리를 켜면 훨씬 좋아요 — 눌러서 켜기',
+      playHarp: '♪ 내 연주 듣기', soundOn: '🔊 소리를 켜면 훨씬 좋아요 — 눌러서 켜기',
       lbTitle: '🏆 글로벌 Top 10', yourName: '이름', submit: '등록', saved: '저장 완료!', loading: '불러오는 중…', lbError: '리더보드 오프라인',
       newBest: '🏆 신기록!', rankIn: '🔥 글로벌 TOP 10 진입 점수예요 — 등록하세요!', rankNeed: '글로벌 TOP 10까지 {n}점', streak: '🔥 {n}일 연속 플레이!',
       revive: '🚀 이어하기 (무료 1회)', skipRevive: '괜찮아요', reached: '게이트 {n}번까지 도달',
@@ -551,9 +627,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
-      howto: '押すと上昇、離すと下降。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>🎐 通路はどれも弦。目印をぴったり通ると弦が鳴る — 壁に近い目印ほど高得点、白い輪は今日の曲 ♪。⭐ 星は倍率アップ · 🔴 レーザーはブレーキで待とう!<br><b>今日のコースと曲は世界中みんな同じ。</b>',
+      howto: '押すと上昇、離すと下降。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>♪ 通路はどれも弦。目印をぴったり通ると弦が鳴る — 壁に近い目印ほど高得点、白い輪は今日の曲 ♪。🔔 ベルは倍率アップ · 🔴 赤いダンパーはブレーキで待とう!<br><b>今日のコースと曲は世界中みんな同じ。</b>',
+      howToBtn: '遊び方 ▾',
       todayCourse: '今日のコース', dailyCourse: 'デイリーコース', best: '今日のベスト',
-      start: '今日のコースをプレイ', over: 'GAME OVER', share: '📤 スコアをシェア', retry: 'リトライ',
+      start: '今日のコースをプレイ', over: 'GAME OVER', share: '↗ スコアをシェア', retry: 'リトライ',
       copied: 'スコアをコピーしました — 友達に挑戦状を! 📋',
       shareText: '🎐 WIREBELL {date}\n{score}点 · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 世界Top 10', yourName: '名前', submit: '登録', saved: '保存しました!', loading: '読み込み中…', lbError: 'ランキングはオフライン',
@@ -561,9 +638,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       revive: '🚀 コンティニュー(無料1回)', skipRevive: 'やめる', reached: 'ゲート{n}まで到達',
       rotate: '📱 スマホを横向きにしてください!', nextCourse: '🌍 次のコースまで {t}', yRank: '🏅 昨日: 世界{n}位!' },
     zh: { name: '中文',
-      howto: '按住上升，松开下降。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>🎐 每个通道都是一根弦。精准穿过标记就能拨响它 — 越靠近墙壁分数越高，白圈是今日之曲 ♪。⭐ 星星提升倍率 · 🔴 用刹车等激光熄灭!<br><b>今天全世界玩的是同一条赛道、同一首曲子。</b>',
+      howto: '按住上升，松开下降。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>♪ 每个通道都是一根弦。精准穿过标记就能拨响它 — 越靠近墙壁分数越高，白圈是今日之曲 ♪。🔔 铃铛提升倍率 · 🔴 用刹车等红色制音器抬起!<br><b>今天全世界玩的是同一条赛道、同一首曲子。</b>',
+      howToBtn: '玩法说明 ▾',
       todayCourse: '今日赛道', dailyCourse: '每日赛道', best: '今日最佳',
-      start: '开始今日挑战', over: 'GAME OVER', share: '📤 分享成绩', retry: '再试一次',
+      start: '开始今日挑战', over: 'GAME OVER', share: '↗ 分享成绩', retry: '再试一次',
       copied: '成绩已复制 — 向朋友发起挑战! 📋',
       shareText: '🎐 WIREBELL {date}\n{score}分 · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 全球Top 10', yourName: '你的名字', submit: '提交', saved: '已保存!', loading: '加载中…', lbError: '排行榜离线',
@@ -571,9 +649,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       revive: '🚀 继续 (免费1次)', skipRevive: '放弃', reached: '到达第{n}道门',
       rotate: '📱 请把手机横过来!', nextCourse: '🌍 距新赛道 {t}', yRank: '🏅 昨天: 世界第{n}名!' },
     es: { name: 'Español',
-      howto: 'Mantén pulsado para subir, suelta para bajar.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>🎐 Cada hueco es una cuerda: pasa justo por una marca para hacerla sonar — cuanto más cerca del muro, más puntos; el anillo blanco es la melodía de hoy ♪. ⭐ Las estrellas suben el multiplicador · 🔴 ¡espera los láseres frenando!<br><b>Hoy todo el mundo juega el mismo recorrido y la misma melodía.</b>',
+      howto: 'Mantén pulsado para subir, suelta para bajar.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>♪ Cada hueco es una cuerda: pasa justo por una marca para hacerla sonar — cuanto más cerca del muro, más puntos; el anillo blanco es la melodía de hoy ♪. 🔔 Las campanillas suben el multiplicador · 🔴 ¡espera a que se levanten los apagadores rojos frenando!<br><b>Hoy todo el mundo juega el mismo recorrido y la misma melodía.</b>',
+      howToBtn: 'Cómo jugar ▾',
       todayCourse: 'Recorrido de hoy', dailyCourse: 'recorrido diario', best: 'Mejor de hoy',
-      start: 'JUGAR EL RECORRIDO DE HOY', over: 'GAME OVER', share: '📤 Compartir puntuación', retry: 'Reintentar',
+      start: 'JUGAR EL RECORRIDO DE HOY', over: 'GAME OVER', share: '↗ Compartir puntuación', retry: 'Reintentar',
       copied: '¡Puntuación copiada — reta a un amigo! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Top 10 Global', yourName: 'Tu nombre', submit: 'Enviar', saved: '¡Guardado!', loading: 'Cargando…', lbError: 'Ranking sin conexión',
@@ -581,9 +660,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       revive: '🚀 CONTINUAR (gratis ×1)', skipRevive: 'No, gracias', reached: 'Llegaste a la puerta {n}',
       rotate: '📱 ¡Gira tu móvil!', nextCourse: '🌍 Nuevo recorrido en {t}', yRank: '🏅 Ayer: ¡#{n} del mundo!' },
     pt: { name: 'Português',
-      howto: 'Segure para subir, solte para descer.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>🎐 Cada abertura é uma corda: passe bem em cima de uma marca para fazê-la soar — quanto mais perto do muro, mais pontos; o anel branco é a melodia de hoje ♪. ⭐ Estrelas aumentam o multiplicador · 🔴 espere os lasers freando!<br><b>Hoje o mundo inteiro joga o mesmo percurso e a mesma melodia.</b>',
+      howto: 'Segure para subir, solte para descer.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>♪ Cada abertura é uma corda: passe bem em cima de uma marca para fazê-la soar — quanto mais perto do muro, mais pontos; o anel branco é a melodia de hoje ♪. 🔔 Sininhos aumentam o multiplicador · 🔴 espere os abafadores vermelhos subirem freando!<br><b>Hoje o mundo inteiro joga o mesmo percurso e a mesma melodia.</b>',
+      howToBtn: 'Como jogar ▾',
       todayCourse: 'Percurso de hoje', dailyCourse: 'percurso diário', best: 'Melhor de hoje',
-      start: 'JOGAR O PERCURSO DE HOJE', over: 'GAME OVER', share: '📤 Compartilhar pontuação', retry: 'Tentar de novo',
+      start: 'JOGAR O PERCURSO DE HOJE', over: 'GAME OVER', share: '↗ Compartilhar pontuação', retry: 'Tentar de novo',
       copied: 'Pontuação copiada — desafie um amigo! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Top 10 Global', yourName: 'Seu nome', submit: 'Enviar', saved: 'Salvo!', loading: 'Carregando…', lbError: 'Ranking offline',
@@ -591,9 +671,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       revive: '🚀 CONTINUAR (grátis ×1)', skipRevive: 'Não, obrigado', reached: 'Chegou ao portão {n}',
       rotate: '📱 Vire o celular de lado!', nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!' },
     fr: { name: 'Français',
-      howto: 'Maintenez pour monter, relâchez pour descendre.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>🎐 Chaque passage est une corde : passez pile sur un repère pour la faire sonner — plus il est près du mur, plus il rapporte ; l\'anneau blanc est la mélodie du jour ♪. ⭐ Les étoiles montent le multiplicateur · 🔴 attendez les lasers en freinant !<br><b>Aujourd\'hui, le monde entier joue le même parcours et la même mélodie.</b>',
+      howto: 'Maintenez pour monter, relâchez pour descendre.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>♪ Chaque passage est une corde : passez pile sur un repère pour la faire sonner — plus il est près du mur, plus il rapporte ; l\'anneau blanc est la mélodie du jour ♪. 🔔 Les clochettes montent le multiplicateur · 🔴 attendez que les étouffoirs rouges se lèvent en freinant !<br><b>Aujourd\'hui, le monde entier joue le même parcours et la même mélodie.</b>',
+      howToBtn: 'Comment jouer ▾',
       todayCourse: "Parcours du jour", dailyCourse: 'parcours quotidien', best: "Record du jour",
-      start: 'JOUER LE PARCOURS DU JOUR', over: 'GAME OVER', share: '📤 Partager le score', retry: 'Réessayer',
+      start: 'JOUER LE PARCOURS DU JOUR', over: 'GAME OVER', share: '↗ Partager le score', retry: 'Réessayer',
       copied: 'Score copié — défiez un ami ! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Top 10 Mondial', yourName: 'Votre nom', submit: 'Envoyer', saved: 'Enregistré !', loading: 'Chargement…', lbError: 'Classement hors ligne',
@@ -601,9 +682,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       revive: '🚀 CONTINUER (gratuit ×1)', skipRevive: 'Non merci', reached: 'Porte {n} atteinte',
       rotate: '📱 Tournez votre téléphone !', nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !' },
     de: { name: 'Deutsch',
-      howto: 'Halten zum Steigen, loslassen zum Sinken.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>🎐 Jede Öffnung ist eine Saite: Flieg genau durch eine Markierung, um sie klingen zu lassen — je näher an der Wand, desto mehr Punkte; der weiße Ring ist die Melodie des Tages ♪. ⭐ Sterne erhöhen den Multiplikator · 🔴 Laser mit der Bremse abwarten!<br><b>Heute spielt die ganze Welt denselben Kurs und dieselbe Melodie.</b>',
+      howto: 'Halten zum Steigen, loslassen zum Sinken.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>♪ Jede Öffnung ist eine Saite: Flieg genau durch eine Markierung, um sie klingen zu lassen — je näher an der Wand, desto mehr Punkte; der weiße Ring ist die Melodie des Tages ♪. 🔔 Glöckchen erhöhen den Multiplikator · 🔴 rote Dämpfer mit der Bremse abwarten!<br><b>Heute spielt die ganze Welt denselben Kurs und dieselbe Melodie.</b>',
+      howToBtn: 'Spielanleitung ▾',
       todayCourse: 'Heutiger Kurs', dailyCourse: 'Tageskurs', best: 'Tagesbestwert',
-      start: 'HEUTIGEN KURS SPIELEN', over: 'GAME OVER', share: '📤 Score teilen', retry: 'Nochmal',
+      start: 'HEUTIGEN KURS SPIELEN', over: 'GAME OVER', share: '↗ Score teilen', retry: 'Nochmal',
       copied: 'Score kopiert — fordere einen Freund heraus! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} Pkt. · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Globale Top 10', yourName: 'Dein Name', submit: 'Senden', saved: 'Gespeichert!', loading: 'Laden…', lbError: 'Rangliste offline',
@@ -611,9 +693,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       revive: '🚀 WEITER (gratis ×1)', skipRevive: 'Nein danke', reached: 'Tor {n} erreicht',
       rotate: '📱 Handy quer drehen!', nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!' },
     ru: { name: 'Русский',
-      howto: 'Держите — подъём, отпустите — спуск.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>🎐 Каждый проход — это струна: пролетите точно через метку, и она зазвучит — чем ближе к стене, тем больше очков; белое кольцо — мелодия дня ♪. ⭐ Звёзды повышают множитель · 🔴 пережидайте лазеры на тормозе!<br><b>Сегодня весь мир играет на одной трассе под одну мелодию.</b>',
+      howto: 'Держите — подъём, отпустите — спуск.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>♪ Каждый проход — это струна: пролетите точно через метку, и она зазвучит — чем ближе к стене, тем больше очков; белое кольцо — мелодия дня ♪. 🔔 Колокольчики повышают множитель · 🔴 пережидайте красные демпферы на тормозе!<br><b>Сегодня весь мир играет на одной трассе под одну мелодию.</b>',
+      howToBtn: 'Как играть ▾',
       todayCourse: 'Трасса дня', dailyCourse: 'ежедневная трасса', best: 'Лучший за день',
-      start: 'ИГРАТЬ ТРАССУ ДНЯ', over: 'GAME OVER', share: '📤 Поделиться счётом', retry: 'Ещё раз',
+      start: 'ИГРАТЬ ТРАССУ ДНЯ', over: 'GAME OVER', share: '↗ Поделиться счётом', retry: 'Ещё раз',
       copied: 'Счёт скопирован — вызовите друга! 📋',
       shareText: '🎐 WIREBELL {date}\n{score} очк. · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Мировой Топ-10', yourName: 'Ваше имя', submit: 'Отправить', saved: 'Сохранено!', loading: 'Загрузка…', lbError: 'Рейтинг офлайн',
@@ -645,6 +728,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
   function applyLang() {
     document.getElementById('howto').innerHTML = T('howto');
+    document.getElementById('btn-howto').textContent =
+      document.getElementById('howto').classList.contains('open') ? T('privacyClose') : T('howToBtn');
     document.getElementById('seed-tag-start').textContent = `📅 ${T('todayCourse')} · ${dateStr} (UTC)`;
     document.getElementById('seed-tag-over').textContent = `📅 ${dateStr} (UTC) ${T('dailyCourse')}`;
     document.getElementById('btn-start').textContent = T('start');
@@ -686,9 +771,36 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     localStorage.setItem('ng-streak', JSON.stringify({ last: dateStr, n: streakN }));
   } catch (_) {}
 
+  // ---------- 팔레트: 해 질 녘의 오르골 ----------
+  // 어두운 나무, 황동 기둥, 상아와 녹청. 화면에서 가장 밝은 건 줄과 그 배음이어야 한다.
+  // resize()가 배경을 미리 구울 때 이 색을 읽으므로 캔버스보다 먼저 둔다.
+  const PAL = {
+    string: '#f4ead2',                      // 쉬는 줄
+    h: ['#8d877a', '#b8b2a3', '#f4ead2', '#6fd3bd', '#ef8f5f', '#ffd24a'],
+         // 차수별: 0 빈 통과, 1 버즈, 2 옥타브, 3 5도, 4 두 옥타브, 5 골드
+    mel: '#ffffff',
+    bg0: '#1c130c', bg1: '#130d08', bg2: '#0b0705',   // 배경 위 → 가운데 → 아래
+    grain: '#4a311c',                       // 나뭇결 (넓고 옅은 띠로 칠한다)
+    dust: '#e8c58a',                        // 떠다니는 먼지
+    brass: '#b8893e', brassDk: '#7a5a26', brassHi: '#e7c27a',
+    ivory: '#f4ead2', verd: '#6fd3bd', coral: '#ef8f5f', gold: '#ffd24a',
+    // 댐퍼(예전 레이저). 밝은 쪽을 한 단계 올렸다 — 어두운 나무 위, 특히 폰에서 켜진 패드가 묻혔다
+    felt: '#8e2b36', feltHi: '#d6505d',
+    danger: '#e0484f',                      // 충돌·에너지 부족
+    shadow: '#050302',                      // 기둥 그림자
+    numeral: '#e9d3a1', pill: 'rgba(18,11,6,0.72)',
+    halo: '#ffd9a0',                        // 피크 주위의 따뜻한 빛
+    mute: '#a8987f',                        // 배율이 내려갈 때 같은 가라앉은 알림
+    dark: '#140c06',                        // 노드 표식 테두리 · 조율 핀 가운데 점
+    speed: '#f1dfb8', brakeLine: '#8fb3a8',
+  };
+
   // ---------- 캔버스 ----------
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
+  // 배경(세로 그라데이션 + 비네트)을 화면 크기 그대로 한 장에 구워 둔다 — 매 프레임 그라데이션 채우기 두 번
+  // (기기 전체 + 플레이 필드)과 원형 그라데이션 한 번 대신 변환 없는 이미지 한 장을 붙인다. resize()에서만 다시 굽는다.
+  const bgCan = document.createElement('canvas'), bgCtx = bgCan.getContext('2d');
   // 가상 해상도(플레이 필드)를 고정 → 세로·가로·어떤 화면이든 난이도 동일
   const VW = 1280, VH = 720;
   let W = VW, H = VH, DPR = 1;
@@ -696,6 +808,29 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let rotated = false;                                  // 세로 화면에서 게임을 90° 회전해 가로로 표시
   const isTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
   const rotatorEl = document.getElementById('rotator');
+  // 화면 크기에 따라 resize()에서만 다시 정하는 값들 (그리기는 읽기만 한다)
+  //  MK: 노드 표식·곡 고리 배율 — 폰(vscale≈0.54)에서 표식이 점처럼 보여 CSS 기준 크기를 지켜 준다 (데스크톱은 1)
+  //  STR_LW: 쉬는 줄 굵기 — 가상 1.5px는 폰에서 0.8 CSS px라 흐릿한 얼룩이 됐다. 최소 1.3 CSS px
+  //  HUD_HALF: 화면 위 DOM HUD(점수·배율·게이트)가 덮는 가운데 폭의 절반 (가상 좌표) — 그 아래로는 게이트 번호를 쓰지 않는다
+  //  FONT_POP / FONT_BANNER: 점수 팝업·×5/×10 배너 글꼴 — 폰에서도 CSS 기준 16px 안팎이 되게
+  let MK = 1, STR_LW = 1.5, HUD_HALF = 200, FONT_POP = '800 19px "Segoe UI", sans-serif', FONT_BANNER = '700 40px Georgia, serif';
+  // 부드러운 빛 무리 스프라이트 — 피크와 종 뒤의 후광. 예전엔 납작한 원판이라 가장자리가 딱 끊겨 '버튼'처럼 보였다.
+  // 크기와 무관하므로 시작할 때 한 번만 굽고(그라데이션도 이때 한 번), 그릴 때는 drawImage로 붙이기만 한다.
+  const GLOW_SZ = 64;
+  function makeGlow(r, g, b) {
+    const c = document.createElement('canvas');
+    c.width = c.height = GLOW_SZ;
+    const x = c.getContext('2d'), h = GLOW_SZ / 2;
+    const rg = x.createRadialGradient(h, h, 0, h, h, h);
+    rg.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
+    rg.addColorStop(0.35, 'rgba(' + r + ',' + g + ',' + b + ',0.45)');
+    rg.addColorStop(0.7, 'rgba(' + r + ',' + g + ',' + b + ',0.12)');
+    rg.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+    x.fillStyle = rg;
+    x.fillRect(0, 0, GLOW_SZ, GLOW_SZ);
+    return c;
+  }
+  const GLOW_WARM = makeGlow(255, 217, 160), GLOW_RED = makeGlow(224, 72, 79), GLOW_BRASS = makeGlow(231, 194, 122);
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 1.25);   // 픽셀 수를 줄여 렌더 부담 완화
     // 터치 기기 + 세로 화면이면 회전 (전체화면 가로 잠금이 걸리면 화면이 가로가 되어 자동 해제)
@@ -711,36 +846,72 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     voffX = (cssW - VW * vscale) / 2;
     voffY = (cssH - VH * vscale) / 2;
     document.body.classList.toggle('landscape', cssW > cssH * 1.15);   // 게임오버 2단 분할 여부
-    // 그라데이션 캐싱 (매 프레임 재생성 방지)
-    bgGradDev = ctx.createLinearGradient(0, 0, 0, cssH);
-    bgGradDev.addColorStop(0, '#0a0220'); bgGradDev.addColorStop(0.6, '#05010f'); bgGradDev.addColorStop(1, '#120432');
-    bgGradField = ctx.createLinearGradient(0, 0, 0, H);
-    bgGradField.addColorStop(0, '#0a0220'); bgGradField.addColorStop(0.6, '#05010f'); bgGradField.addColorStop(1, '#120432');
+    // 낮은 화면 압축(CSS body.short · body.mid). 미디어 쿼리는 회전 전의 화면을 보므로 게임 화면 높이(cssH)로 직접 건다.
+    // short(<560): 돌린 폰·작은 임베드 iframe(약 900×506) — 전부 압축. mid(560..699): 1024×600 같은 낮은 창 —
+    // 설명문만 접고 간격을 줄인다. 그대로 두면 시작 버튼이 화면 아래로 밀려 스크롤해야 보였다.
+    document.body.classList.toggle('short', cssH < 560);
+    document.body.classList.toggle('mid', cssH >= 560 && cssH < 700);
+    const vs = Math.max(vscale, 0.05);                 // 크기 0인 순간(숨은 iframe 등)에도 나눗셈이 터지지 않게
+    MK = Math.min(1.5, Math.max(1, 0.75 / vs));
+    STR_LW = Math.max(1.5, 1.3 / vs);
+    FONT_POP = '800 ' + Math.round(19 / Math.max(vs, 0.65)) + 'px "Segoe UI", sans-serif';
+    FONT_BANNER = '700 ' + Math.round(40 / Math.max(vs, 0.8)) + 'px Georgia, "Times New Roman", serif';
+    // HUD는 가운데 정렬된 글자 셋이다. 가장 길 때(5자리 점수 · 🛡 ×10 · R2 50 / 50)의 폭을 글자 크기에서 어림한다 —
+    // 달리는 도중에 DOM 크기를 읽으면 강제 레이아웃이 생기므로 여기서 한 번만.
+    const hudEl = document.getElementById('score-live');
+    const hudFs = (hudEl && parseFloat(getComputedStyle(hudEl).fontSize)) || 34;
+    HUD_HALF = (hudFs * 5.4 + 28) / vs;
+    // 배경 굽기: 따뜻한 나무색 세로 그라데이션 위에 가장자리를 눌러 주는 비네트.
+    // 기기 전체 크기로 구워서 레터박스와 플레이 필드 사이에 이음매가 생기지 않는다.
+    // 크기 0인 캔버스를 drawImage하면 예외가 나서 게임 루프가 통째로 멈춘다 — 최소 1px로 굽는다.
+    const bw = Math.max(1, canvas.width), bh = Math.max(1, canvas.height);
+    bgCan.width = bw; bgCan.height = bh;
+    const lg = bgCtx.createLinearGradient(0, 0, 0, bh);
+    lg.addColorStop(0, PAL.bg0); lg.addColorStop(0.55, PAL.bg1); lg.addColorStop(1, PAL.bg2);
+    bgCtx.fillStyle = lg;
+    bgCtx.fillRect(0, 0, bw, bh);
+    // 가운데 위쪽에 등잔불 같은 아주 옅은 온기, 바깥으로 갈수록 어둡게
+    const vg = bgCtx.createRadialGradient(bw * 0.5, bh * 0.42, Math.min(bw, bh) * 0.1, bw * 0.5, bh * 0.5, Math.hypot(bw, bh) * 0.62);
+    vg.addColorStop(0, 'rgba(92,58,28,0.20)');
+    vg.addColorStop(0.45, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(3,2,1,0.62)');
+    bgCtx.fillStyle = vg;
+    bgCtx.fillRect(0, 0, bw, bh);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  let bgGradDev = null, bgGradField = null;
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 100));
   resize();
 
   // ---------- 상태 ----------
-  const NEONS = ['#00f0ff', '#ff2df7', '#ffe14d', '#39ff88', '#6a5bff'];
-  // WIREBELL 팔레트 — 줄·노드·울림·하프 띠는 전부 여기서 색을 꺼낸다 (아트 패스가 이 표만 고치면 되게)
-  const PAL = {
-    string: '#f4ead2',                      // 쉬는 줄
-    h: ['#8d877a', '#b8b2a3', '#f4ead2', '#6fd3bd', '#ef8f5f', '#ffd24a'],
-         // 차수별: 0 빈 통과, 1 버즈, 2 옥타브, 3 5도, 4 두 옥타브, 5 골드
-    mel: '#ffffff',
-  };
+  // 게이트 기둥의 금속: 황동 · 청동 · 구리 · 따뜻한 백랍 · 묵은 금.
+  // 게이트 스펙이 r()로 이 표에서 한 번 뽑는다 — 값만 바꾸고 길이(5)는 그대로 둬야 난수 호출 수와 코스가 변하지 않는다.
+  // 예전 값보다 30%쯤 어둡다. 16px 기둥이 1px 줄과 같은 밝기라 화면에서 가장 밝은 게 줄이 아니라 기둥이었다 —
+  // 금속은 한 발 물러서고, 빛은 왼쪽 하이라이트 줄기 하나가 맡는다. 차가운 니켈은 따뜻한 백랍으로.
+  const METALS = ['#8a6630', '#74502c', '#87492e', '#7f7d76', '#917330'];
   const HARM_COL = PAL.h;
   const HARM_LABEL = ['', '', 'OCTAVE', 'FIFTH', '2× OCTAVE', 'GOLD'];
   // 하프 띠: 게임오버·공유용 글자와 HUD 막대 높이 (코드 0 빈 통과 · 1 버즈 · 2..5 차수)
   const HARP_GLYPH = ['·', '▁', '▂', '▄', '▆', '█'];
-  const HARP_BAR_H = [2, 4, 8, 13, 18, 24];
+  const HARP_BAR_H = [3, 5, 10, 16, 22, 28];
   // 점수 체계가 바뀌어 옛 기록과 자릿수가 다르므로 키를 분리한다
   let state = 'idle';            // idle | play | over
   let gates = [], particles = [], coins = [], popups = [];
+  // 떠다니는 먼지 (예전의 별 배열과 같은 모양) — 런마다 그 런의 시드로 다시 뿌린다
   let stars = seededStars(mulberry32(hashStr('STARS:' + dateStr)));
+  // 나뭇결: 길고 옅은 물결선 12개. 날짜 시드로 시작할 때 한 번만 정해 두고, 그릴 때는 이 숫자만 읽는다.
+  // 한 줄에 [y, 진폭, 시작 x, 길이] — 코스 스크롤의 1/4로 흘러가며 화면 밖으로 나가면 반대편에서 다시 나온다.
+  const GRAIN_N = 12, GRAIN = new Float64Array(GRAIN_N * 4);
+  {
+    const rg = mulberry32(hashStr('GRAIN:' + dateStr));
+    for (let i = 0; i < GRAIN_N; i++) {
+      GRAIN[i * 4] = 30 + (i + rg() * 0.8) * (VH - 60) / GRAIN_N;      // 위아래로 고르게 흩되 살짝 흔든다
+      GRAIN[i * 4 + 1] = (8 + rg() * 14) * (rg() < 0.5 ? -1 : 1);     // 물결의 크기와 방향 (2차 곡선이라 실제로 휘는 건 이 값의 절반)
+      GRAIN[i * 4 + 2] = rg() * 2000;                                  // 위상(시작 위치)
+      GRAIN[i * 4 + 3] = 520 + rg() * 640;                             // 결 하나의 길이
+    }
+  }
+  let lastN = 2;                 // 마지막으로 깨끗이 울린 배음 차수 — 꼬리 색 (아직 없으면 상아 = 옥타브 색)
   let player, speed, score, dist, holding, elapsed;
   // 상승 반응. 예전엔 누르든 떼든 같은 계수(3.6)를 써서, 전속 하강 중에 누르면
   // 하강이 멈추기까지만 193ms가 걸렸다 — 150ms짜리 짧은 탭은 끝까지 떨어지기만 해서
@@ -773,7 +944,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const CHAIN_PER_LEVEL = 3, CHAIN_PENALTY = 1, CHAIN_SKILL = 2;
   function multOf(c) { return 1 + Math.min(9, (c / CHAIN_PER_LEVEL) | 0); }
   let chain = 0;                           // 연속 실력 플레이 카운터 (= 배율의 원천)
-  // ×10에 올라서면 잠깐은 무지개를 붙잡아 둔다. 예전엔 체인 27에서 ×10이 켜지고
+  // ×10에 올라서면 잠깐은 공명을 붙잡아 둔다. 예전엔 체인 27에서 ×10이 켜지고
   // 바로 다음 평범한 통과에 26 → ×9가 되어 꼬리·오라·방패가 한꺼번에 꺼졌다 —
   // 보상이 켜졌다는 걸 알아차릴 시간조차 없었고, 벽에 닿을 때쯤엔 방패도 이미 없었다.
   const MAX_HOLD = 6;
@@ -801,8 +972,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     chain = Math.max(SHIELD_FLOOR, chain - cost * CHAIN_PER_LEVEL);
     mult = multOf(chain);
     updateHud();
-    popup(player.x + 22, player.y - 42, '🛡 −' + cost + '★', '#ffe14d');
-    burst(player.x, player.y, '#ffe14d', 18);
+    popup(player.x + 22, player.y - 42, '🛡 −' + cost + '★', PAL.gold);
+    burst(player.x, player.y, PAL.gold, 18);
     invulnT = cost >= 10 ? 1.1 : 0.8;
     shakeT = 0.22;
     return true;
@@ -832,17 +1003,24 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       : (gatesPassed > 0 ? 'R' + (runIdx + 1) + '  ' + gatesPassed + ' / ' + CUR.len : '');
   }
   function popup(x, y, txt, color) {
-    popups.push({ x, y, txt, color, life: 0.9 });
+    popups.push({ x, y, txt, color, life: 0.9, big: 0 });
+  }
+  // ×5 RINGING · ×10 SYMPATHY — 배음 아이디어의 절정이라 기체 옆 점수 팝업 더미에 묻히지 않게
+  // 화면 위쪽 가운데에 크게 띄운다 (점수 팝업은 그대로 기체 옆).
+  function banner(txt, color) {
+    popups.push({ x: W / 2, y: H * 0.24, txt, color, life: 1.4, big: 1 });
   }
 
+  // 먼지 알갱이 40개. depth가 작을수록 멀리 있어 느리게 흐르고 느리게 떠오른다.
+  // (속성 이름은 예전 별 배열 그대로 — tw는 떠오르는 속도의 개인차로 쓴다)
   function seededStars(seedRng) {
     const arr = [];
-    for (let i = 0; i < 58; i++) {
+    for (let i = 0; i < 40; i++) {
       arr.push({
         x: seedRng() * 1.2, y: seedRng(),
-        r: 0.6 + seedRng() * 1.6,
-        depth: 0.15 + seedRng() * 0.55,
-        tw: seedRng() * Math.PI * 2
+        r: 0.7 + seedRng() * 1.5,
+        depth: 0.06 + seedRng() * 0.22,
+        tw: 0.6 + seedRng() * 0.8
       });
     }
     return arr;
@@ -1014,7 +1192,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const gaps = centers.map(cy => ({ cy, half: baseHalf * (0.88 + r() * 0.24), laser: null, segTop: r() < 0.5 }));
     const spec = {
       idx: i, dx, gaps,
-      color: NEONS[(r() * NEONS.length) | 0],
+      color: METALS[(r() * METALS.length) | 0],
       amp: 0, phase: r() * Math.PI * 2,
       pulseAmp: 0, pulse: r() * Math.PI * 2,
       coins: []
@@ -1124,17 +1302,24 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
 
   // 그리기용 재사용 버퍼 — 매 프레임 배열·객체를 새로 만들면 GC가 주기적으로 프레임을 끊는다
-  const GAP_TOP = new Float64Array(16), GAP_BOT = new Float64Array(16), GAP_HALF = new Float64Array(16);
+  const GAP_TOP = new Float64Array(16), GAP_BOT = new Float64Array(16);
   const CAPS = new Float64Array(1024);
+  // 기둥 토막 [x, 위, 아래, 금속 번호] — 그림자 한 번, 금속마다 한 번, 하이라이트 줄 한 번으로 몰아 그리려고 모은다
+  const SEG_MAX = 256, SEG = new Float64Array(SEG_MAX * 4);
+  // 댐퍼 예고 점선. 상수 배열을 넘겨 매 프레임 []를 만들지 않는다
+  const DASH = [5, 4], NO_DASH = [];
   let LS_A = 0, LS_B = 0;        // laserSegTo의 결과
   // 화면 위 줄(통로) 목록 — 쉬는 줄·울림·노드를 각각 한 번에 모아 그리려고 프레임마다 여기에 적는다
   const STR_MAX = 64;
   const STR_X = new Float64Array(STR_MAX), STR_T = new Float64Array(STR_MAX), STR_B = new Float64Array(STR_MAX);
   const STR_K = new Int8Array(STR_MAX), STR_W = new Uint8Array(STR_MAX);   // 게이트 안 통로 번호 · 울림 파형으로 그릴지
+  // 켜진 댐퍼 패드가 덮은 구간 [LA, LB] (없으면 빈 구간) — 그 안의 노드 표식은 그리지 않는다
+  const STR_LA = new Float64Array(STR_MAX), STR_LB = new Float64Array(STR_MAX);
   const STR_GP = new Array(STR_MAX).fill(null), STR_G = new Array(STR_MAX).fill(null);
   function spawnGate(spec, x) {
     const g = makeGate(spec, x);
-    g.sorted = g.gaps.slice().sort((a, b) => a.cy - b.cy);   // 통로는 겹치지 않아 위→아래 순서가 고정
+    // 그리기용 위→아래 순서 (가운데 높이 기준). 다중 통로는 서로 겹칠 수 있다 — 겹치면 그 사이는 하나로 이어진 빈 통로다
+    g.sorted = g.gaps.slice().sort((a, b) => a.cy - b.cy);
     return g;
   }
   function makeGate(spec, x) {
@@ -1148,6 +1333,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         ring: { on: false, n: 1, kind: 0, amp: 0, t0: 0, flash: 0, hz: 0 }
       })),
       color: spec.color, passed: false,
+      mi: Math.max(0, METALS.indexOf(spec.color)),   // 금속 번호 — 같은 금속 기둥을 한 번에 칠하려고
       pulse: spec.pulse, amp: spec.amp, phase: spec.phase, pulseAmp: spec.pulseAmp,
       finish: spec.idx === CUR.len,
       numStr: '' + spec.idx,
@@ -1157,6 +1343,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       // bk 종류 0 빈/1 버즈/2 깨끗 · bn 차수 · bm 곡 노드 · bv 점수(−1 = 아직 통로 안에서 잰 적 없음) · bg 통로 · bi 노드
       bk: 0, bn: 0, bm: 0, bv: -1, bg: -1, bi: -1,
       thr: false, bst: false,               // 꺼진 레이저 구간 관통 · 부스트 상태로 통과
+      crash: false,                         // 방패로 벽·댐퍼를 뚫고 살아남았다 — 이 게이트는 빈 통과로 친다
       rung: false, hz: 0                    // 기체 중심을 지나며 울렸나 · 그때 낸 음(Hz) — 하프 기록이 이 값을 쓴다
     };
   }
@@ -1307,7 +1494,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     overAnchor = H / 2;
     overSpecs = [];
     harpLog.fill(0); harpHz.fill(0);
-    harpN = 0; tuneHits = 0; beatIdx = -1;
+    harpN = 0; tuneHits = 0; beatIdx = -1; lastN = 2;
     stars = seededStars(mulberry32(hashStr('STARS:' + dateStr + ':' + CUR.key)));
     gates = [];
     particles = [];
@@ -1366,7 +1553,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 레이저 관통·부스트는 꼬리(px−12)까지 계속 본다.
   // 기체가 있는 통로의 노드마다 거리를 재서 깨끗(clean)·버즈(buzz)·빈 통과로 나누고,
   // 창 전체에서 가장 좋은 결과 하나만 게이트의 스칼라 필드에 남긴다 — 객체를 만들지 않는다.
+  // 다중 통로는 겹칠 수 있다(겹친 구간은 하나로 이어진 빈 통로). 예전엔 기체를 품은 첫 통로만 재고 멈춰서,
+  // 겹친 구간 안에 그려진 뒤 통로의 표식(가끔은 오늘의 곡 노드)은 아무리 정확히 지나도 울지 않았다.
+  // 이제 기체를 품은 통로를 모두 재고, 그중 가장 좋은 결과를 남긴다.
   function sampleGate(g, withNodes) {
+    if (g.crash) return;                 // 방패로 뚫고 나온 게이트는 빈 통과 — 판정은 충돌 때 이미 굳었다
     const dy = gateDY(g), y = player.y;
     for (let k = 0; k < g.gaps.length; k++) {
       const gp2 = g.gaps[k], half = gapHalf(g, gp2), c = gp2.cy + dy;
@@ -1397,7 +1588,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       }
       // 레이저 구간 안에 있었다 = 꺼진 틈을 뚫었다 (켜진 레이저는 이보다 먼저 죽인다)
       if (gp2.laser) { laserSegTo(gp2, c, half); if (y > LS_A && y < LS_B) g.thr = true; }
-      break;
     }
     if (speedF > 1.25) g.bst = true;
   }
@@ -1424,7 +1614,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const ring = gp.ring;
     ring.on = true; ring.n = rn; ring.kind = kind; ring.amp = 1; ring.t0 = elapsed; ring.flash = 0; ring.hz = hz;
     stringSfx(hz, kind, rn);
-    if (kind === 2) { try { if (isTouch && navigator.vibrate) navigator.vibrate(g.bn >= 4 ? 14 : 8); } catch (_) {} }
+    if (kind === 2) {
+      lastN = g.bn;                         // 꼬리가 방금 울린 배음의 색을 띤다
+      try { if (isTouch && navigator.vibrate) navigator.vibrate(g.bn >= 4 ? 14 : 8); } catch (_) {}
+    }
     burst(px, player.y, HARM_COL[kind === 2 ? g.bn : kind], 14);
   }
 
@@ -1619,6 +1812,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       // 박 시계는 이것 하나다 — ×10 공명 재타격과 노드 표식의 맥박이 이 킥에 맞춰진다.
       // (게임 시간 elapsed로 박을 세면 런마다·일시정지마다 킥과 0~0.5초씩 어긋났다)
       beatWall = performance.now() / 1000;
+      beatNo = musicStep >> 2;              // 시작 화면의 하프가 몇 번째 줄을 칠지 이 박 번호로 센다
       if (state === 'play' && mult >= 10) sympathyStrike();
     }
     if (tier >= 3 && s % 8 === 6) tone(150, 0.08, 'sine', 0.2, OPT_KICK3);
@@ -1647,7 +1841,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
   // 음악 박 시계가 살아 있나 — 소리가 꺼져 있으면 musicTick이 돌지 않으므로 게임 시간으로 박을 센다.
   // beatWall은 마지막 킥의 시각(performance.now 기준 초). 두 박 넘게 소식이 없으면(탭이 잠깐 멈춤 등) 죽은 것으로 본다.
-  let beatWall = -1;
+  let beatWall = -1, beatNo = 0;
   function musicLive(now) { return !!(ac && soundOn && musicTimer) && now - beatWall < BEAT * 2; }
   // 공명(×10) 한 박: 화면에 남은 깨끗한 울림을 다시 치고(눈), 최근에 깨끗이 울린 줄 셋을 다시 울린다(귀).
   // 소리는 화면 위 줄이 아니라 하프 기록에서 꺼낸다 — 지나온 줄은 400px만 가면 사라져 화면엔 한 줄 남짓뿐이라,
@@ -2051,12 +2245,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     else if (e.code === 'KeyA' || e.code === 'ArrowDown' || e.code === 'KeyD' || e.code === 'ArrowUp') keyThrottle = 0;
   });
 
-  // 색 문자열 표 — 꼬리·오라·스파클 색을 매 프레임 새 문자열로 만들지 않게
-  const HUE66 = [], HUE65 = [], GOLD = [], LOW_E = [];
-  for (let h = 0; h < 360; h++) { HUE66.push(`hsl(${h}, 100%, 66%)`); HUE65.push(`hsl(${h},100%,65%)`); }
-  for (let h = 0; h <= 24; h++) GOLD.push(`hsl(${32 + h}, 100%, 62%)`);
-  for (let i = 0; i <= 16; i++) { const f = i / 16; LOW_E.push(`rgb(255,${Math.round(215 - 120 * f)},${Math.round(220 - 150 * f)})`); }
-  const hueIdx = (x) => ((Math.floor(x) % 360) + 360) % 360;
+  // 색 문자열 표 — 꼬리·피크 색을 매 프레임 새 문자열로 만들지 않게.
+  // GOLD: ×5~×9 꼬리의 일렁이는 금빛 (짙은 호박색 → 밝은 금), LOW_E: 에너지 부족 점멸 (상아 → 위험색)
+  const GOLD = [], LOW_E = [];
+  for (let h = 0; h <= 24; h++) { const f = h / 24; GOLD.push(`rgb(${Math.round(236 + 19 * f)},${Math.round(164 + 62 * f)},${Math.round(64 + 70 * f)})`); }
+  for (let i = 0; i <= 16; i++) { const f = i / 16; LOW_E.push(`rgb(${Math.round(244 - 20 * f)},${Math.round(234 - 162 * f)},${Math.round(210 - 131 * f)})`); }
 
   // ---------- 게임 루프 ----------
   let lastT = 0;
@@ -2085,16 +2278,23 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     dtDebt -= pay;
     return Math.min(dt + pay, 0.033);
   }
+  // 한 프레임이 예외로 끊겨도 다음 프레임 예약은 반드시 한다 — 예전엔 draw()의 예외 한 번(예: 숨은 iframe에서
+  // 크기 0인 캔버스)으로 requestAnimationFrame까지 가지 못해, 화면이 다시 커져도 게임이 영영 멈춰 있었다.
   function loop(t) {
+    try { frame(t); } finally { requestAnimationFrame(loop); }
+  }
+  function frame(t) {
     const dt = smoothDt((t - lastT) / 1000);
     lastT = t;
     if (chromeOff !== (state === 'play')) {
       chromeOff = state === 'play';
       document.body.classList.toggle('playing', chromeOff);
     }
+    // 죽은 뒤에도 흔들림과 파편은 마저 가라앉힌다 — update()가 멈춰 shakeT가 0.35에 굳으면 게임오버 화면 뒤에서
+    // 필드가 끝없이 떨렸다. 일시정지는 그대로 얼려 둔다.
+    if (state === 'over' || state === 'idle') stepFx(dt);
     if (state === 'play') update(dt);
     draw(t / 1000);
-    requestAnimationFrame(loop);
   }
 
   function update(dt) {
@@ -2123,15 +2323,20 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const trailMax = mult >= 10 ? 46 : (mult >= 5 ? 30 : 22);   // MAX 모드에서 꼬리가 확 길어짐
     // 꼬리 점 객체는 재사용한다 (끝에서 빼서 앞에 붙임) — 프레임마다 새 객체를 만들지 않게
     while (player.trail.length > trailMax) player.trail.pop();
-    const tp = player.trail.length === trailMax ? player.trail.pop() : { x: 0, y: 0 };
+    const tp = player.trail.length === trailMax ? player.trail.pop() : { x: 0, y: 0, c: 2 };
     tp.x = px; tp.y = player.y;
+    // ×10 꼬리 색: 박마다 배음 하나(녹청 → 산호 → 금 → 상아). 점마다 태어난 박의 색을 지니고 흘러가므로
+    // 꼬리에는 한두 색의 긴 띠만 보인다 — 예전처럼 네 색이 4점마다 줄무늬로 돌면 네온 장르의 무지개 꼬리가 됐다.
+    // 박 시계는 노드 맥박·공명 재타격과 같은 것 (소리가 켜져 있으면 배경 음악의 킥)
+    tp.c = 2 + (((musicLive(performance.now() / 1000) ? beatNo : Math.floor(elapsed / BEAT)) + 1) & 3);
     player.trail.unshift(tp);
     for (let i = 0; i < player.trail.length; i++) player.trail[i].x -= spd * dt;
-    // MAX 모드(×10): 반짝이 스파클을 흩뿌림 (개수 상한으로 과부하 방지). 파티클 객체는 풀에서 꺼내 쓴다
+    // MAX 모드(×10): 반짝이 스파클을 흩뿌림 (개수 상한으로 과부하 방지). 파티클 객체는 풀에서 꺼내 쓴다.
+    // 색은 지금 박의 배음 색 — 꼬리와 같은 색으로 흩어진다
     if (mult >= 10 && particles.length < 90 && Math.random() < 0.35) {
       const a = Math.random() * Math.PI * 2;
       spawnParticle(px - 8, player.y, -spd * 0.3 + Math.cos(a) * 40, Math.sin(a) * 40,
-        0.4 + Math.random() * 0.4, HUE65[hueIdx(elapsed * 300 + Math.random() * 80)]);
+        0.4 + Math.random() * 0.4, HARM_COL[tp.c]);
     }
 
     if (invulnT > 0) { invulnT -= dt; player.y = Math.max(20, Math.min(H - 20, player.y)); }
@@ -2143,7 +2348,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         const nm = multOf(chain);
         if (nm !== mult) {
           mult = nm;
-          popup(px, player.y - 86, '×' + mult, '#8f9ac4');
+          popup(px, player.y - 86, '×' + mult, PAL.mute);
           updateHud();
         }
       }
@@ -2166,23 +2371,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       if (invulnT <= 0 && Math.abs(g.x - px) < gateW / 2 + 12) {
         const dy = gateDY(g);
         // 매 프레임 도는 구간이라 결과를 객체가 아닌 스칼라로 받는다
-        let igp = null, ic = 0, ihalf = 0;
+        let igp = null, ic = 0, ihalf = 0, ik = -1;
         for (let k = 0; k < g.gaps.length; k++) {
           const gp2 = g.gaps[k], half = gapHalf(g, gp2), c = gp2.cy + dy;
-          if (player.y > c - half + 10 && player.y < c + half - 10) { igp = gp2; ic = c; ihalf = half; break; }
+          if (player.y > c - half + 10 && player.y < c + half - 10) { igp = gp2; ic = c; ihalf = half; ik = k; break; }
         }
+        // 방패로 살아남은 게이트는 빈 통과다(체인 −1, 회색 울림). 예전엔 방패가 기체를 통로 한가운데(= 옥타브 노드)로
+        // 옮긴 다음 판정이 시작돼, 벽에 박고도 깨끗한 OCTAVE를, 켜진 댐퍼에 박고도 THREAD를 받았다.
         if (!igp) {
           // 벽 충돌: MAX면 −10★ 하고 가장 가까운 통로로 이동해 생존
           if (maxShield(10)) {
-            let best = g.gaps[0], bd = Infinity;
-            for (let k = 0; k < g.gaps.length; k++) { const gp2 = g.gaps[k], d = Math.abs((gp2.cy + dy) - player.y); if (d < bd) { bd = d; best = gp2; } }
+            let best = g.gaps[0], bd = Infinity, bk2 = 0;
+            for (let k = 0; k < g.gaps.length; k++) { const gp2 = g.gaps[k], d = Math.abs((gp2.cy + dy) - player.y); if (d < bd) { bd = d; best = gp2; bk2 = k; } }
             player.y = best.cy + dy; player.vy = 0;
+            shieldCrash(g, bk2);
           } else return die();
         } else if (igp.laser && laserOn(igp.laser)) {
           laserSegTo(igp, ic, ihalf);
           if (player.y > LS_A && player.y < LS_B) {
             // 레이저 충돌: MAX면 −5★ 하고 통로 반대편으로 밀려나며 생존
-            if (maxShield(5)) { player.y = igp.segTop ? (ic + ihalf - 14) : (ic - ihalf + 14); player.vy = 0; }
+            if (maxShield(5)) { player.y = igp.segTop ? (ic + ihalf - 14) : (ic - ihalf + 14); player.vy = 0; shieldCrash(g, ik); }
             else return die();
           }
         }
@@ -2215,7 +2423,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
           cleanGates++;
         } else if (kind === 0) {
           // 줄을 하나도 못 울리고 지나가면 체인이 깎인다 — ×10을 유지하려면 계속 노드를 노려야 한다
-          if (chain > 0 && mult > 1) popup(px + 24, player.y - 46, 'CHAIN −', '#8f9ac4');
+          if (chain > 0 && mult > 1) popup(px + 24, player.y - 46, 'CHAIN −', PAL.mute);
           chain = Math.max(0, chain - CHAIN_PENALTY);
         }
         if (label) popup(px + 24, player.y - 46, label + ' +' + gain, col);
@@ -2232,13 +2440,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         if (nm !== mult) {
           const up = nm > mult, was = mult;
           mult = nm;
-          popup(px, player.y - 86, mult >= 10 ? 'SYMPATHY ×10' : (up && mult >= 5 && was < 5 ? 'RINGING ×' + mult : '×' + mult),
-            mult >= 10 ? '#ff2df7' : (up ? '#ffe14d' : '#8f9ac4'));
-          if (up) { multSfx(); if (mult >= 10) burst(px, player.y, '#ff2df7', 24); }
+          multPopup(px, player.y - 86, up, was);
+          if (up) { multSfx(); if (mult >= 10) { burst(px, player.y, PAL.verd, 12); burst(px, player.y, PAL.coral, 12); } }
         }
         if (g.finish) onFinish();
         else if (g.idx % 10 === 0 && g.idx < CUR.len) {
-          popup(W * 0.5, H * 0.3, '🚩 ' + g.idx + ' / ' + CUR.len, '#ffe14d');
+          popup(W * 0.5, H * 0.3, '🚩 ' + g.idx + ' / ' + CUR.len, PAL.brassHi);
           multSfx();
         }
         updateHud();
@@ -2259,7 +2466,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       for (let k = 0; k < gs.length; k++) {
         const r = gs[k].ring;
         if (!r.on) continue;
-        const tau = r.kind === 2 ? (mult >= 5 ? 3.6 : 1.8) : (r.kind === 1 ? 0.8 : 0.4);
+        // 댐퍼가 내려와 있으면 줄이 곧바로 먹먹해진다 — 댐퍼는 줄을 막는 물건이다 (그리기만 바뀐다)
+        const tau = gs[k].laser && laserOn(gs[k].laser) ? 0.08
+          : (r.kind === 2 ? (mult >= 5 ? 3.6 : 1.8) : (r.kind === 1 ? 0.8 : 0.4));
         r.amp *= Math.exp(-dt / tau);
         r.on = r.amp > 0.02;
         r.flash = Math.max(0, r.flash - dt * 4);
@@ -2274,23 +2483,35 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         c.taken = true;
         const gain = SC_STAR * mult;
         score += gain;
-        popup(c.x, c.y - 22, '★ +' + gain, '#ffe14d');
+        popup(c.x, c.y - 22, '★ +' + gain, PAL.brassHi);
         chain++;                              // 별도 체인을 이어준다
         const nm = syncMult();
         if (nm !== mult) {
           const was = mult;
           mult = nm;
-          popup(c.x, c.y - 52, mult >= 10 ? 'SYMPATHY ×10' : (mult >= 5 && was < 5 ? 'RINGING ×' + mult : '×' + mult),
-            mult >= 10 ? '#ff2df7' : '#ffe14d');
-          if (mult >= 10) burst(c.x, c.y, '#ff2df7', 24);
+          multPopup(c.x, c.y - 52, true, was);
+          if (mult >= 10) { burst(c.x, c.y, PAL.verd, 12); burst(c.x, c.y, PAL.coral, 12); }
         }
         coinSfx();
-        burst(c.x, c.y, '#ffe14d', 12);
+        burst(c.x, c.y, PAL.brassHi, 12);
         updateHud();
       }
     }
     while (coins.length && coins[0].x < -40) coins.shift();
 
+    stepFx(dt);
+  }
+
+  // 배율이 바뀌었을 때의 알림. ×5에 처음 닿으면 RINGING, ×10이면 SYMPATHY를 화면 위 배너로,
+  // 그 밖의 ×n은 기체 옆 작은 팝업으로 (오를 땐 황동, 내려갈 땐 가라앉은 색).
+  function multPopup(x, y, up, was) {
+    if (mult >= 10) banner('SYMPATHY ×10', PAL.gold);
+    else if (up && mult >= 5 && was < 5) banner('RINGING ×' + mult, PAL.gold);
+    else popup(x, y, '×' + mult, up ? PAL.brassHi : PAL.mute);
+  }
+
+  // 파티클·팝업·화면 흔들림을 한 프레임 진행한다. 달리는 중엔 update()가, 죽은 뒤·시작 화면에선 frame()이 부른다.
+  function stepFx(dt) {
     // 파티클 — 다 탄 것은 맨 뒤 원소로 자리를 메우고(splice는 지울 때마다 배열을 하나 만든다) 객체는 풀로 돌려준다.
     // 뒤에서부터 도므로 옮겨 오는 맨 뒤 원소는 이번 프레임에 이미 움직인 것이다. 그리는 순서는 상관없다.
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -2302,16 +2523,27 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         partPool.push(p);
       }
     }
-    // 점수 팝업 (같은 방식으로 지운다)
+    // 점수 팝업 (같은 방식으로 지운다). 배너는 화면 가운데에 머물며 천천히 떠오른다
     for (let i = popups.length - 1; i >= 0; i--) {
       const p = popups[i];
-      p.y -= 65 * dt; p.x -= speed * speedF * dt * 0.25; p.life -= dt;
+      if (p.big) p.y -= 14 * dt;
+      else { p.y -= 65 * dt; p.x -= speed * speedF * dt * 0.25; }
+      p.life -= dt;
       if (p.life <= 0) {
         const last = popups.pop();
         if (last !== p) popups[i] = last;
       }
     }
     if (shakeT > 0) shakeT -= dt;
+  }
+
+  // 방패(×10)로 벽·켜진 댐퍼를 뚫고 살아남은 게이트: 그때까지 잰 결과를 버리고 가장 가까운 통로의 빈 통과로 굳힌다.
+  // sampleGate는 이 표시를 보면 더 재지 않는다 — 점수는 기본 통과뿐, 체인 −1, 줄은 회색으로 운다.
+  function shieldCrash(g, k) {
+    g.crash = true;
+    g.bk = 0; g.bv = 0; g.bn = 0; g.bm = 0; g.bi = -1; g.bg = k;
+    g.thr = false; g.bst = false;
+    g.hz = g.gaps[k].f0;                   // 이미 울린 뒤라면 하프 기록에 남을 음도 빈 통과의 기음으로
   }
 
   // 피니시 라인 통과 — 여기서 공식 기록이 확정되고, 이후는 오버드라이브 보너스 구간
@@ -2322,10 +2554,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const fin = 1000 + timeBonus;
     score += fin;
     officialScore = score;
-    popup(W * 0.5, H * 0.28, '🏁 COURSE CLEAR  +' + fin, '#ffe14d');
-    if (timeBonus > 0) popup(W * 0.5, H * 0.38, '⏱ ' + clearTime.toFixed(1) + 's  +' + timeBonus, '#39ff88');
-    burst(player.x, player.y, '#ffe14d', 40);
-    burst(player.x, player.y, '#00f0ff', 26);
+    popup(W * 0.5, H * 0.28, '🏁 COURSE CLEAR  +' + fin, PAL.gold);
+    if (timeBonus > 0) popup(W * 0.5, H * 0.38, '⏱ ' + clearTime.toFixed(1) + 's  +' + timeBonus, PAL.verd);
+    burst(player.x, player.y, PAL.gold, 40);
+    burst(player.x, player.y, PAL.ivory, 26);
     shakeT = 0.3;
     multSfx();
     try { if (window.CrazyGames) CrazyGames.SDK.game.happytime(); } catch (_) {}
@@ -2349,7 +2581,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     state = 'over';
     dieSfx();
     shakeT = 0.35;
-    burst(player.x, player.y, '#ff2d55', 40);
+    burst(player.x, player.y, PAL.danger, 40);
     document.getElementById('score-live').textContent = '';
     document.getElementById('mult-badge').textContent = '';
     document.getElementById('gate-badge').textContent = '';
@@ -2401,7 +2633,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
 
   // 최근 14일 메달 달력 — 돌아올 이유를 눈에 보이게 남긴다
-  // 오늘의 세 코스를 한 줄씩. 잠긴 런은 눌리지 않고, 다음에 달릴 런만 분홍 테두리.
+  // 오늘의 세 코스를 한 줄씩. 잠긴 런은 눌리지 않고, 다음에 달릴 런만 산호색 테두리.
   function renderRuns() {
     const box = document.getElementById('run-list');
     if (!box || !courses.length) return;
@@ -2485,10 +2717,23 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       ml.classList.add('hidden');
       ml.textContent = '';
     }
-    // 이번 런의 하프 띠와 오늘의 곡 적중 수
-    const hl = document.getElementById('harp-line');
-    hl.classList.toggle('hidden', !r.harp);
-    hl.textContent = r.harp ? r.harp + '\n' + T('tuneLine').replace('{n}', r.tune).replace('{m}', r.tuneOf) : '';
+    // 이번 런의 하프 띠와 오늘의 곡 적중 수.
+    // 띠는 막대로 그린다 — HUD 띠와 같은 높이(HARP_BAR_H)·같은 배음 색, 오늘의 곡을 울린 칸엔 상아색 점.
+    // 글자(▄ ▂ ·)는 공유 문구에만 남기고, 읽기 보조로 title에 둔다.
+    document.getElementById('harp-line').classList.toggle('hidden', !r.harp);
+    const hg = document.getElementById('harp-glyphs');
+    hg.textContent = '';
+    hg.title = r.harp || '';
+    if (r.bars) {
+      for (let i = 0; i < r.bars.length; i++) {
+        const c = r.bars[i], el = document.createElement('i');
+        el.style.height = HARP_BAR_H[c & 7] + 'px';
+        el.style.background = HARM_COL[c & 7];
+        if (c & 8) el.className = 'mel';
+        hg.appendChild(el);
+      }
+    }
+    document.getElementById('harp-tune').textContent = r.harp ? T('tuneLine').replace('{n}', r.tune).replace('{m}', r.tuneOf) : '';
     // 다시 들을 연주가 없으면(첫 게이트 전에 끝난 런) 버튼도 숨긴다
     document.getElementById('btn-harp').classList.toggle('hidden', !r.harp);
     const ol = document.getElementById('overdrive-line');
@@ -2553,12 +2798,20 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       harpGlyphs += HARP_GLYPH[harpLog[i] & 7];
       harpCodes += harpLog[i].toString(14);
     }
+    // 화면용 막대: 공유 문구처럼 30칸 이하로 묶는다 (묶음마다 가장 높은 배음, 그 안에 오늘의 곡이 있으면 점)
+    const harpBars = [];
+    const hb = Math.max(1, Math.ceil(harpN / 30));
+    for (let j = 0; j < harpN; j += hb) {
+      let best = 0, mel = 0;
+      for (let q = j; q < Math.min(harpN, j + hb); q++) { best = Math.max(best, harpLog[q] & 7); mel |= harpLog[q] & 8; }
+      harpBars.push(best | mel);
+    }
     if (isNewBest) {
       try { localStorage.setItem(harpKey(runIdx), JSON.stringify({ h: harpCodes, u: tuneHits, m: harpN })); } catch (_) {}
     }
     lastRun = { best, gatesPassed, isNewBest, official, overdrive, medal, nextCut, finished, clearTime,
                 run: runIdx, len: CUR.len, justUnlocked, dayDone, total: submitScore,
-                harp: harpGlyphs, tune: tuneHits, tuneOf: harpN };
+                harp: harpGlyphs, bars: harpBars, tune: tuneHits, tuneOf: harpN };
     renderOverTexts();
     document.getElementById('new-best').classList.toggle('hidden', !isNewBest);
     document.getElementById('rank-hint').textContent = '';
@@ -2578,62 +2831,88 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
 
   // ---------- 렌더 ----------
+  // 글꼴 문자열은 상수로 — 매 프레임 같은 문자열을 새로 만들지 않게
+  const FONT_NUM = '700 24px Georgia, "Times New Roman", serif';
+  const FONT_FLAG = '800 16px "Segoe UI", sans-serif', FONT_FIN = '800 20px "Segoe UI", sans-serif';
+  const FONT_NOTE = '700 16px Georgia, "Times New Roman", serif';   // FONT_POP·FONT_BANNER는 resize()가 화면에 맞춰 정한다
+  const FONT_PAUSE = '700 42px Georgia, "Times New Roman", serif', FONT_PAUSE2 = '600 18px "Segoe UI", sans-serif';
+  // BEST·FINISH 표지의 높이 — DOM HUD(점수·배율·게이트) 바로 아래. 예전 자리(y 56)는 HUD와 겹쳐 '×3'+'4'가 '×34'로 읽혔다
+  const FLAG_Y = 92;
   function draw(t) {
-    // 1) 디바이스 전체를 그라데이션 + 앰비언트 별로 채워 레터박스(검은 여백)를 자연스럽게
+    // 1) 구워 둔 배경(나무색 그라데이션 + 비네트)을 기기 픽셀 그대로 한 장 붙인다 — 레터박스까지 이음매 없이
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(bgCan, 0, 0);            // resize()가 최소 1×1로 굽는다 — 크기 0 캔버스 예외가 나지 않게
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.fillStyle = bgGradDev;
-    ctx.fillRect(0, 0, cssW, cssH);
-    const scroll0 = state === 'play' ? dist : t * 40;
-    ctx.fillStyle = '#cfeaff';
-    ctx.globalAlpha = 0.4 + 0.12 * Math.sin(t * 1.5);   // 전체 은은한 반짝임 (한 번의 배칭 fill)
-    ctx.beginPath();
-    for (let i = 0; i < stars.length; i++) {
-      const s = stars[i];
-      const x = ((s.x * cssW - scroll0 * s.depth * 0.5) % (cssW * 1.2) + cssW * 1.2) % (cssW * 1.2) - cssW * 0.1;
-      ctx.moveTo(x + s.r, s.y * cssH);
-      ctx.arc(x, s.y * cssH, s.r * 0.8, 0, 7);
+    // 스크롤: 시작 화면에선 실시간으로 천천히, 그 밖에는 지나온 거리 — 멈춤·게임오버에서 배경이 혼자 흐르지 않게
+    const scroll = state === 'idle' ? t * 40 : dist;
+    // 박의 위상(0..1): 노드 표식의 맥박과 ×10 오라의 퍼지는 고리가 같이 쓴다.
+    // 소리가 켜져 있으면 배경 음악의 킥(beatWall)에, 아니면 게임 시간(멈춘 화면에선 실시간 t)에 맞춘다.
+    const beatPh = musicLive(t) ? (Math.max(0, t - beatWall) / BEAT) % 1
+      : ((state === 'play' || state === 'paused' ? elapsed : t) / BEAT) % 1;
+    const moteA = 0.42 + 0.14 * Math.sin(t * 1.3);        // 먼지 전체의 은은한 반짝임 (전역 사인 하나)
+    // 레터박스(플레이 필드 바깥 여백)의 먼지 — 필드 안은 아래 필드 패스가 그리므로 건너뛴다. 한 번의 fill.
+    const fx0 = voffX, fx1 = voffX + VW * vscale, fy0 = voffY, fy1 = voffY + VH * vscale;
+    if (fx0 > 1 || fy0 > 1) {
+      ctx.fillStyle = PAL.dust;
+      ctx.globalAlpha = moteA * 0.8;
+      ctx.beginPath();
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const x = ((s.x * cssW - scroll * s.depth * 0.5) % (cssW * 1.2) + cssW * 1.2) % (cssW * 1.2) - cssW * 0.1;
+        const y = ((s.y * cssH - t * (5 + 20 * s.depth) * s.tw) % cssH + cssH) % cssH;
+        if (x > fx0 && x < fx1 && y > fy0 && y < fy1) continue;
+        const r = s.r * 0.8;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, 7);
+      }
+      ctx.fill();
+      ctx.globalAlpha = 1;
     }
-    ctx.fill();
-    ctx.globalAlpha = 1;
 
     // 2) 가상 해상도 변환 적용 (플레이 필드를 화면 중앙에 스케일)
     ctx.setTransform(DPR * vscale, 0, 0, DPR * vscale, DPR * voffX, DPR * voffY);
     ctx.save();
     if (shakeT > 0) ctx.translate((Math.random() - .5) * shakeT * 30, (Math.random() - .5) * shakeT * 30);
 
-    // 배경 (플레이 필드)
-    ctx.fillStyle = bgGradField;
-    ctx.fillRect(-20, -20, W + 40, H + 40);
+    // 나뭇결: 길고 옅은 물결 12개를 한 번의 stroke로. 코스 스크롤의 1/4로 흘러가 멀리 있는 판처럼 보인다.
+    // 가는 선(2px)으로 그리면 끝이 뚝 끊긴 머리카락·긁힘처럼 보이고 폰에선 줄보다 굵었다 — 넓고 옅은 띠로,
+    // 끝은 둥글게 해서 결이 판 속으로 스며들게 한다.
+    ctx.strokeStyle = PAL.grain;
+    ctx.globalAlpha = 0.13;
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const gsc = scroll * 0.25;
+    for (let i = 0; i < GRAIN_N; i++) {
+      const y = GRAIN[i * 4], a = GRAIN[i * 4 + 1], len = GRAIN[i * 4 + 3], span = W + len;
+      const x = ((GRAIN[i * 4 + 2] - gsc) % span + span) % span - len;
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len * 0.25, y - a, x + len * 0.5, y);
+      ctx.quadraticCurveTo(x + len * 0.75, y + a, x + len, y);
+    }
+    ctx.stroke();
+    ctx.lineCap = 'butt';
 
-    // 별 (패럴랙스) — 한 번의 배칭 fill로 효율화
-    const scroll = state === 'play' ? dist : t * 40;
-    ctx.fillStyle = '#cfeaff';
-    ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t * 1.5);
+    // 먼지 (패럴랙스) — 천천히 왼쪽으로 흐르며 살짝 떠오른다. 한 번의 fill
+    ctx.fillStyle = PAL.dust;
+    ctx.globalAlpha = moteA;
     ctx.beginPath();
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       const x = ((s.x * W - scroll * s.depth) % (W * 1.2) + W * 1.2) % (W * 1.2) - W * 0.1;
-      ctx.moveTo(x + s.r, s.y * H);
-      ctx.arc(x, s.y * H, s.r, 0, 7);
+      const y = ((s.y * H - t * (5 + 20 * s.depth) * s.tw) % H + H) % H;
+      ctx.moveTo(x + s.r, y);
+      ctx.arc(x, y, s.r, 0, 7);
     }
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // 그리드 바닥 (신스웨이브 느낌) — 한 번의 stroke로 배칭
-    ctx.strokeStyle = 'rgba(106, 91, 255, 0.22)';
-    ctx.lineWidth = 1;
-    const gridOff = (scroll * 0.6) % 70;
-    ctx.beginPath();
-    for (let x = -gridOff; x < W; x += 70) { ctx.moveTo(x, H * 0.82); ctx.lineTo(x - 90, H); }
-    for (let i = 0; i < 5; i++) {
-      const y = H * 0.82 + (H * 0.18) * (i / 4) ** 1.6;
-      ctx.moveTo(0, y); ctx.lineTo(W, y);
-    }
-    ctx.stroke();
+    // 시작 화면: 흐린 막 너머의 작은 하프
+    if (state === 'idle') drawIdleHarp(t);
 
-    // 게이트 (글로우는 shadowBlur 대신 저비용 반투명 레이어)
+    // 게이트
     if (state !== 'idle') {
-      // 줄(현): 통로마다 위 캡에서 아래 캡까지. 기둥·레이저보다 먼저 깔아서 레이저가 줄 위에 보이게 한다.
+      // 줄(현): 통로마다 위 캡에서 아래 캡까지. 기둥·댐퍼보다 먼저 깔아서 댐퍼가 줄 위에 얹혀 보이게 한다.
       // 화면 안의 통로를 STR_*에 적어 두고 쉬는 줄·울림·노드 표식을 종류별로 몰아서 그린다.
       let nStr = 0, nRing = 0;
       for (let gi = 0; gi < gates.length; gi++) {
@@ -2647,141 +2926,203 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
           // 울림 파형은 프레임당 8줄까지 — 넘치는 건 쉬는 줄로 그려 사라지지 않게 한다
           STR_W[nStr] = gp2.ring.on && nRing < 8 ? 1 : 0;
           nRing += STR_W[nStr];
+          if (gp2.laser && laserOn(gp2.laser)) {
+            laserSegTo(gp2, gp2.cy + dy, half);
+            STR_LA[nStr] = LS_A; STR_LB[nStr] = LS_B;
+          } else { STR_LA[nStr] = 1; STR_LB[nStr] = 0; }
           nStr++;
         }
       }
-      // 쉬는 줄: 전부 한 번의 stroke
+      // 쉬는 줄: 화면에서 가장 밝은 것이어야 한다. 아직 울리지 않은 게이트의 줄(지금 겨누는 줄)은 0.8,
+      // 지나온 줄은 0.5. 굵기는 폰에서도 1.3 CSS px 이상 (STR_LW). 각각 한 번의 stroke
       ctx.strokeStyle = PAL.string;
-      ctx.lineWidth = 1.5;
-      ctx.globalAlpha = 0.55;
-      ctx.beginPath();
-      for (let i = 0; i < nStr; i++) {
-        if (STR_W[i]) continue;
-        ctx.moveTo(STR_X[i], STR_T[i] + 3); ctx.lineTo(STR_X[i], STR_B[i] - 3);
+      ctx.lineWidth = STR_LW;
+      for (let pass = 0; pass < 2; pass++) {
+        let any = false;
+        ctx.beginPath();
+        for (let i = 0; i < nStr; i++) {
+          if (STR_W[i] || (STR_G[i].rung ? 0 : 1) !== pass) continue;
+          ctx.moveTo(STR_X[i], STR_T[i] + 3); ctx.lineTo(STR_X[i], STR_B[i] - 3);
+          any = true;
+        }
+        if (any) { ctx.globalAlpha = pass ? 0.8 : 0.5; ctx.stroke(); }
       }
-      ctx.stroke();
       // 울리는 줄: n차 정상파 (양 끝은 캡에 묶여 있고 배가 n개). 글로우 한 번 + 코어 한 번.
       for (let i = 0; i < nStr; i++) {
         if (!STR_W[i]) continue;
         const r = STR_GP[i].ring;
-        const w = (r.kind === 2 ? 10 : 5) * r.amp * Math.cos(2 * Math.PI * 7 * (elapsed - r.t0));
-        const x0 = STR_X[i], y0 = STR_T[i] + 3, len = (STR_B[i] - 3) - y0;
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        for (let k = 1; k <= 20; k++) {
-          const s = k / 20;
-          ctx.lineTo(x0 + w * Math.sin(r.n * Math.PI * s), y0 + len * s);
-        }
+        ringPath(STR_X[i], STR_T[i] + 3, STR_B[i] - 3, r.n, (r.kind === 2 ? 10 : 5) * r.amp * Math.cos(2 * Math.PI * 7 * (elapsed - r.t0)));
         // 색은 팔레트의 뜻대로: 빈 통과 0 · 버즈 1 · 깨끗하면 그 차수 (모양의 차수 r.n과 따로 — 빈 통과는 n=1 기음 모양)
-        ctx.strokeStyle = HARM_COL[r.kind === 2 ? r.n : r.kind];
-        ctx.globalAlpha = 0.22 * r.amp;
-        ctx.lineWidth = 6 + 4 * r.flash;
-        ctx.stroke();
-        ctx.globalAlpha = 0.35 + 0.65 * r.amp;
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        ringStroke(HARM_COL[r.kind === 2 ? r.n : r.kind], r.amp, r.flash, Math.max(2, STR_LW), 6 + 4 * r.flash);
       }
       ctx.globalAlpha = 1;
 
-      let nCap = 0;            // 모든 게이트의 통로 끝 캡을 CAPS에 모아 한 번에 그린다
+      // 기둥: 화면 안 모든 게이트의 막힌 토막을 SEG에, 통로 끝(조율 핀 자리)을 CAPS에 모은다
+      let nSeg = 0, nCap = 0;
       for (let gi = 0; gi < gates.length; gi++) {
         const g = gates[gi];
         if (g.x < -40 || g.x > W + 40) continue;
         const dy = gateDY(g);
-        const pulse = 0.75 + 0.25 * Math.sin(t * 5 + g.pulse);
         // 통로(위→아래로 정렬돼 있음)의 위·아래 끝. 그 사이사이가 기둥(막힌) 구간이다
         const ng = Math.min(g.sorted.length, 16);
         for (let k = 0; k < ng; k++) {
           const gp2 = g.sorted[k], half = gapHalf(g, gp2);
-          GAP_TOP[k] = gp2.cy + dy - half; GAP_BOT[k] = gp2.cy + dy + half; GAP_HALF[k] = half;
+          GAP_TOP[k] = gp2.cy + dy - half; GAP_BOT[k] = gp2.cy + dy + half;
         }
-        ctx.fillStyle = g.color;
-        // 글로우 레이어 1회 + 코어 1회 = 게이트당 fill 2회로 배칭
-        for (let pass = 0; pass < 2; pass++) {
-          const hw = pass ? 8 : 13, rr = pass ? 8 : 10;
-          ctx.globalAlpha = pass ? 1 : 0.28 * pulse;
-          ctx.beginPath();
-          let cur = -10;
-          for (let k = 0; k <= ng; k++) {
-            const y1 = k < ng ? GAP_TOP[k] : H + 10;
-            if (y1 - cur > 0) ctx.roundRect(g.x - hw, cur, hw * 2, y1 - cur, rr);
-            if (k < ng) cur = GAP_BOT[k];
+        let cur = -10;
+        for (let k = 0; k <= ng; k++) {
+          const y1 = k < ng ? GAP_TOP[k] : H + 10;
+          if (y1 - cur > 0 && nSeg < SEG_MAX) {
+            const o = nSeg * 4;
+            SEG[o] = g.x; SEG[o + 1] = cur; SEG[o + 2] = y1; SEG[o + 3] = g.mi;
+            nSeg++;
           }
-          ctx.fill();
+          if (k < ng) cur = GAP_BOT[k];
         }
-        ctx.globalAlpha = 1;
-        // 통로 끝 캡은 전 게이트를 모아 마지막에 한 번에 그림
+        // 핀은 [x, 위, 아래, 숨김 비트]. 이웃 통로와 20px 넘게 겹치는 끝(비트 1 = 위, 2 = 아래)은 핀을 빼 둔다 —
+        // 그 구간은 하나로 이어진 빈 통로라 아무것도 막지 않는데, 핀이 떠 있으면 벽 끝처럼 읽혔다.
+        // (충돌은 통로 끝 10px 안쪽부터라 20px 미만으로 겹친 이음매는 실제로 막힌다 — 그런 곳의 핀은 남긴다.)
         for (let k = 0; k < ng && nCap <= CAPS.length - 4; k++) {
-          CAPS[nCap++] = g.x; CAPS[nCap++] = GAP_TOP[k]; CAPS[nCap++] = GAP_BOT[k]; CAPS[nCap++] = 5 * pulse + 2;
+          CAPS[nCap++] = g.x; CAPS[nCap++] = GAP_TOP[k]; CAPS[nCap++] = GAP_BOT[k];
+          CAPS[nCap++] = (k > 0 && GAP_BOT[k - 1] - GAP_TOP[k] >= 20 ? 1 : 0) | (k < ng - 1 && GAP_BOT[k] - GAP_TOP[k + 1] >= 20 ? 2 : 0);
         }
-        // 게이트 번호 (크고 잘 보이게) + BEST 깃발
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        // 번호 배경 알약
-        ctx.fillStyle = 'rgba(5,1,15,0.55)';
-        const numStr = g.numStr, numW = 20 + numStr.length * 15;
-        roundRect(g.x - numW / 2, 8, numW, 34, 10);
-        ctx.fillStyle = g.color;
-        ctx.font = '800 26px "Segoe UI", sans-serif';
-        ctx.fillText(numStr, g.x, 26);
-        if (bestG > 0 && g.idx === bestG + 1 && !g.finish) {
-          ctx.fillStyle = '#ffe14d';
-          ctx.font = '800 16px "Segoe UI", sans-serif';
-          ctx.fillText('★ BEST', g.x, 56);
+      }
+      // 그림자: 몸통보다 3px씩 큰 어두운 테두리 — 모든 기둥을 한 번의 fill로 (예전의 맥박 치는 글로우는 없앴다)
+      ctx.fillStyle = PAL.shadow;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      for (let i = 0; i < nSeg; i++) {
+        const o = i * 4;
+        ctx.roundRect(SEG[o] - 11, SEG[o + 1] - 2, 22, SEG[o + 2] - SEG[o + 1] + 4, 10);
+      }
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // 몸통: 금속마다 한 번의 fill (많아야 5번)
+      for (let m = 0; m < METALS.length; m++) {
+        let any = false;
+        ctx.beginPath();
+        for (let i = 0; i < nSeg; i++) {
+          const o = i * 4;
+          if (SEG[o + 3] !== m) continue;
+          ctx.roundRect(SEG[o] - 8, SEG[o + 1], 16, SEG[o + 2] - SEG[o + 1], 8);
+          any = true;
         }
-        if (g.finish) {
-          // 피니시 라인 — 체커 기둥 + 금색 표지 (shadowBlur 없이)
-          ctx.globalAlpha = 0.5;
-          for (let yy = 0; yy < H; yy += 24) {
-            ctx.fillStyle = ((yy / 24) | 0) % 2 ? '#ffffff' : '#1a1030';
-            ctx.fillRect(g.x - 20, yy, 7, 24);
-            ctx.fillRect(g.x + 13, yy, 7, 24);
-          }
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = '#ffe14d';
-          ctx.font = '800 20px "Segoe UI", sans-serif';
-          ctx.fillText('🏁 FINISH', g.x, 58);
-        }
-        ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
-        // 레이저: 켜지면 붉게, 켜지기 직전엔 흐릿한 예고
-        for (let k = 0; k < ng; k++) {
-          const gp2 = g.sorted[k];
+        if (any) { ctx.fillStyle = METALS[m]; ctx.fill(); }
+      }
+      // 하이라이트: 기둥마다 왼쪽(x−4)에 2px 빛줄기 하나 — 둥근 금속 막대로 읽히게. 전부 한 번의 stroke
+      ctx.strokeStyle = PAL.brassHi;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < nSeg; i++) {
+        const o = i * 4, y0 = SEG[o + 1] + 7, y1 = SEG[o + 2] - 7;
+        if (y1 - y0 < 2) continue;
+        ctx.moveTo(SEG[o] - 4, y0); ctx.lineTo(SEG[o] - 4, y1);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // 댐퍼(예전 레이저): 켜지면 줄을 누르는 펠트 패드, 켜지기 직전엔 패드 자리를 옅은 펠트 + 점선으로 예고
+      for (let gi = 0; gi < gates.length; gi++) {
+        const g = gates[gi];
+        if (g.x < -40 || g.x > W + 40) continue;
+        let dy = 0, dyDone = false;
+        for (let k = 0; k < g.gaps.length; k++) {
+          const gp2 = g.gaps[k];
           if (!gp2.laser) continue;
           const on = laserOn(gp2.laser), warn = laserWarn(gp2.laser);
           if (!on && !warn) continue;
-          laserSegTo(gp2, gp2.cy + dy, GAP_HALF[k]);
-          const a = LS_A, b = LS_B;
-          ctx.strokeStyle = '#ff2d55';
+          if (!dyDone) { dy = gateDY(g); dyDone = true; }
+          laserSegTo(gp2, gp2.cy + dy, gapHalf(g, gp2));
+          const a = LS_A + 2, b = LS_B - 2;
           if (on) {
-            const flick = 0.75 + 0.25 * Math.sin(t * 40);
-            ctx.globalAlpha = 0.25 * flick;
-            ctx.lineWidth = 11;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
-            ctx.globalAlpha = flick;
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
-            ctx.strokeStyle = '#ffd7de';
-            ctx.globalAlpha = 0.9;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
-            ctx.fillStyle = '#ff2d55';
-            ctx.beginPath(); ctx.arc(g.x, gp2.laser.full ? a : (gp2.segTop ? a : b), 6, 0, 7); ctx.fill();
-            ctx.fillStyle = '#fff';
+            // 깜빡이지 않는다 — 천천히 숨 쉬듯 0.9..1. 패드는 노드 표식보다 먼저 그리지만, 패드가 덮은 자리의
+            // 표식·곡 고리는 아예 그리지 않는다 (STR_LA/LB) — 죽는 자리에 '여기를 노려라'가 얹혀 있었다.
+            const br = 0.95 + 0.05 * Math.sin(t * 2.4 + gp2.laser.pulse * 4);
+            ctx.beginPath(); ctx.moveTo(g.x, a); ctx.lineTo(g.x, b);
+            ctx.globalAlpha = br;
+            ctx.strokeStyle = PAL.felt; ctx.lineWidth = 14; ctx.stroke();
+            ctx.strokeStyle = PAL.feltHi; ctx.lineWidth = 5; ctx.stroke();
+            ctx.globalAlpha = 0.35 * br;
+            ctx.strokeStyle = PAL.ivory; ctx.lineWidth = 1.5; ctx.stroke();
+            // 끝 표식: 벽 쪽 끝의 작은 펠트 원 (패드가 어느 벽에서 내려오는지)
+            ctx.globalAlpha = br;
+            ctx.fillStyle = PAL.felt;
+            ctx.beginPath(); ctx.arc(g.x, gp2.laser.full || gp2.segTop ? LS_A : LS_B, 8, 0, 7); ctx.fill();
           } else {
-            ctx.globalAlpha = 0.22;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
+            // 예고: 패드 자리를 옅은 펠트로 채우고 또렷한 점선 테두리 (예전 1.5px·0.35는 거의 안 보였다)
+            ctx.globalAlpha = 0.18;
+            ctx.fillStyle = PAL.felt;
+            ctx.fillRect(g.x - 7, a, 14, b - a);
+            ctx.globalAlpha = 0.75;
+            ctx.strokeStyle = PAL.feltHi; ctx.lineWidth = 2;
+            ctx.setLineDash(DASH);
+            ctx.strokeRect(g.x - 7, a, 14, b - a);
+            ctx.setLineDash(NO_DASH);
           }
           ctx.globalAlpha = 1;
         }
       }
 
+      // 게이트 번호: 알약은 전부 한 번의 fill, 숫자는 같은 글꼴로 이어서.
+      // 화면 위 가운데(DOM HUD 아래)를 지나는 동안은 쓰지 않는다 — 같은 상아·금 계열 숫자가 HUD와 겹쳐
+      // '×3' 뒤의 게이트 4가 '×34'로, 점수 1946 뒤의 12가 '11946'으로 읽혔다.
+      ctx.fillStyle = PAL.pill;
+      ctx.beginPath();
+      for (let gi = 0; gi < gates.length; gi++) {
+        const g = gates[gi];
+        if (g.x < -40 || g.x > W + 40 || Math.abs(g.x - W / 2) < HUD_HALF) continue;
+        const numW = 20 + g.numStr.length * 14;
+        ctx.roundRect(g.x - numW / 2, 8, numW, 34, 10);
+      }
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PAL.numeral;
+      ctx.font = FONT_NUM;
+      for (let gi = 0; gi < gates.length; gi++) {
+        const g = gates[gi];
+        if (g.x < -40 || g.x > W + 40 || Math.abs(g.x - W / 2) < HUD_HALF) continue;
+        ctx.fillText(g.numStr, g.x, 27);
+      }
+      // BEST 깃발 · 피니시 (게이트 한두 개뿐) — HUD 아래 높이(FLAG_Y)라 가운데를 지날 때도 겹치지 않는다
+      for (let gi = 0; gi < gates.length; gi++) {
+        const g = gates[gi];
+        if (g.x < -40 || g.x > W + 40) continue;
+        if (bestG > 0 && g.idx === bestG + 1 && !g.finish) {
+          ctx.fillStyle = PAL.brassHi;
+          ctx.font = FONT_FLAG;
+          ctx.fillText('★ BEST', g.x, FLAG_Y);
+        }
+        if (g.finish) {
+          // 피니시 라인 — 상아 / 황동 체커 기둥 두 줄 + 상아 표지. 색마다 한 번의 fill
+          // (짙은 나무 칸은 배경에 묻혀 흰 점선 차선처럼 보였다)
+          ctx.globalAlpha = 0.75;
+          for (let c = 0; c < 2; c++) {
+            ctx.fillStyle = c ? PAL.ivory : PAL.brass;
+            ctx.beginPath();
+            for (let yy = 0, j = 0; yy < H; yy += 24, j++) {
+              if ((j & 1) !== c) continue;
+              ctx.rect(g.x - 20, yy, 7, 24);
+              ctx.rect(g.x + 13, yy, 7, 24);
+            }
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = PAL.ivory;
+          ctx.font = FONT_FIN;
+          ctx.fillText('🏁 FINISH', g.x, FLAG_Y);
+        }
+      }
+      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+
       // 노드 표식: 아직 울리지 않은 게이트에만 (기체 중심을 지나 울리면 표식 대신 정상파가 그려진다).
-      // 차수마다 모양이 달라 색을 못 봐도 구분된다. 차수별로 한 번씩, 많아야 4번의 fill.
-      // 박에 맞춰 살짝 맥박친다 — 소리가 켜져 있으면 배경 음악의 킥(beatWall)에, 아니면 게임 시간(멈춘 화면에선 실시간 t)에.
-      const beatPh = musicLive(t) ? (Math.max(0, t - beatWall) / BEAT) % 1
-        : ((state === 'play' || state === 'paused' ? elapsed : t) / BEAT) % 1;
-      ctx.globalAlpha = 0.7 + 0.3 * Math.max(0, 1 - beatPh * 3);
+      // 차수마다 모양이 달라 색을 못 봐도 구분된다. 차수별로 fill 한 번 + 1.5px 테두리 stroke 한 번 —
+      // 테두리가 있어야 같은 상아색인 줄 위에서도, 어두운 배경 위에서도 표식이 또렷하다. 크기는 MK배(폰에서 커진다).
+      // 골드(★)만 테두리가 상아색 — 금빛과 상아를 함께 가진 유일한 물체라, 황동 핀·종과 헷갈리지 않는다.
+      // 박에 맞춰 살짝 맥박친다 (beatPh).
+      const nodeA = 0.7 + 0.3 * Math.max(0, 1 - beatPh * 3);
+      ctx.lineWidth = 1.5;
       for (let n = 2; n <= 5; n++) {
         let any = false;
         ctx.beginPath();
@@ -2791,13 +3132,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
           for (let ni = 0; ni < nodes.length; ni++) {
             if (nodes[ni].n !== n) continue;
             const y = top + nodes[ni].f * len;
+            if (y > STR_LA[i] && y < STR_LB[i]) continue;        // 켜진 댐퍼 패드 밑
             any = true;
-            if (n === 2) { ctx.moveTo(x + 4, y); ctx.arc(x, y, 4, 0, 7); }
-            else if (n === 3) { ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); }
-            else if (n === 4) ctx.rect(x - 4.5, y - 4.5, 9, 9);
+            if (n === 2) { const r = 5.5 * MK; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); }
+            else if (n === 3) { const r = 8 * MK; ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); }
+            else if (n === 4) { const r = 6 * MK; ctx.rect(x - r, y - r, 2 * r, 2 * r); }
             else {
               for (let q = 0; q < 10; q++) {
-                const rr = q & 1 ? 3.5 : 8, a = q * Math.PI / 5 - Math.PI / 2;
+                const rr = (q & 1 ? 4.5 : 11) * MK, a = q * Math.PI / 5 - Math.PI / 2;
                 if (q) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
                 else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
               }
@@ -2805,10 +3147,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
             }
           }
         }
-        if (any) { ctx.fillStyle = HARM_COL[n]; ctx.fill(); }
+        if (any) {
+          ctx.globalAlpha = nodeA; ctx.fillStyle = HARM_COL[n]; ctx.fill();
+          ctx.globalAlpha = 0.9; ctx.strokeStyle = n === 5 ? PAL.ivory : PAL.dark; ctx.stroke();
+        }
       }
       // 오늘의 곡 노드: 흰 고리 — 전부 한 번의 stroke
       let anyMel = false;
+      const melR = 13 * MK;
       ctx.beginPath();
       for (let i = 0; i < nStr; i++) {
         const g = STR_G[i];
@@ -2816,48 +3162,52 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         const nd = STR_GP[i].nodes[g.mn];
         if (!nd) continue;
         const y = STR_T[i] + nd.f * (STR_B[i] - STR_T[i]);
-        ctx.moveTo(STR_X[i] + 9.5, y); ctx.arc(STR_X[i], y, 9.5, 0, 7);
+        if (y > STR_LA[i] && y < STR_LB[i]) continue;
+        ctx.moveTo(STR_X[i] + melR, y); ctx.arc(STR_X[i], y, melR, 0, 7);
         anyMel = true;
       }
       if (anyMel) {
         ctx.strokeStyle = PAL.mel;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.8;
         ctx.globalAlpha = 0.85;
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
 
-      // 모든 게이트의 통로 끝 캡을 한 번의 fill로
-      if (nCap) {
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        for (let i = 0; i < nCap; i += 4) {
-          const x = CAPS[i], tp = CAPS[i + 1], bt = CAPS[i + 2], r = CAPS[i + 3];
-          ctx.moveTo(x + r, tp); ctx.arc(x, tp, r, 0, 7);
-          ctx.moveTo(x + r, bt); ctx.arc(x, bt, r, 0, 7);
-        }
-        ctx.fill();
-      }
+      // 통로 끝 캡 → 조율 핀: 황동 원 + 1px 하이라이트 테두리 + 가운데 작은 어두운 점. 전 게이트를 세 번에
+      if (nCap) pegs(nCap);
 
-      // 별
+      // 별 → 작은 황동 종. 후광은 종마다 빛 무리 스프라이트 한 장, 몸통 fill 한 번 + 테두리 stroke 한 번,
+      // 머리의 상아 하이라이트 stroke 한 번, 추 fill 한 번 — 종이 몇 개든 그 횟수 그대로
+      let nBell = 0;
+      ctx.globalAlpha = 0.5;
       for (let ci = 0; ci < coins.length; ci++) {
         const c = coins[ci];
         if (c.taken || c.x < -30 || c.x > W + 30) continue;
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.fillStyle = '#ffe14d';
-        ctx.globalAlpha = 0.2;
-        ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.rotate(t * 2 + c.spin);
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const r = i % 2 ? 4.5 : 10, a = i * Math.PI / 5 - Math.PI / 2;
-          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath(); ctx.fill();
-        ctx.restore();
+        ctx.drawImage(GLOW_BRASS, c.x - 24, c.y - 24, 48, 48);
+        nBell++;
       }
+      if (nBell) {
+        ctx.globalAlpha = 1;
+        // 종은 위쪽 고리를 축으로 ±0.25rad 흔들린다 (예전 별처럼 빙글빙글 돌지 않는다)
+        for (let pass = 0; pass < 3; pass++) {
+          ctx.beginPath();
+          for (let ci = 0; ci < coins.length; ci++) {
+            const c = coins[ci];
+            if (c.taken || c.x < -30 || c.x > W + 30) continue;
+            bellPath(c.x, c.y, 0.25 * Math.sin(t * 2.6 + c.spin), pass);
+          }
+          if (pass === 0) {
+            ctx.fillStyle = PAL.brassHi; ctx.fill();
+            ctx.strokeStyle = PAL.brassDk; ctx.lineWidth = 1.4; ctx.stroke();
+          } else if (pass === 1) {
+            ctx.fillStyle = PAL.brassDk; ctx.fill();
+          } else {
+            ctx.strokeStyle = PAL.ivory; ctx.lineWidth = 2; ctx.globalAlpha = 0.85; ctx.stroke();
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
     }
 
     // 파티클
@@ -2869,116 +3219,156 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
     ctx.globalAlpha = 1;
 
-    // 점수 팝업
+    // 점수 팝업 — 보통 팝업은 FONT_POP(폰에선 resize()가 키운다), ×5·×10 같은 큰 순간은 화면 위 가운데의 배너로.
+    // 배너는 어두운 테두리(strokeText)를 먼저 둘러 어느 배경 위에서도 읽힌다 — 예전엔 ×10이 팝업 더미에 묻혔다.
     if (popups.length) {
-      ctx.font = '800 19px "Segoe UI", sans-serif';
+      let nBig = 0;
+      ctx.font = FONT_POP;
       ctx.textAlign = 'center';
       for (let i = 0; i < popups.length; i++) {
         const p = popups[i];
+        if (p.big) { nBig++; continue; }
         ctx.globalAlpha = Math.min(1, p.life * 1.8);
         ctx.fillStyle = p.color;
         ctx.fillText(p.txt, p.x, p.y);
+      }
+      if (nBig) {
+        ctx.font = FONT_BANNER;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = PAL.dark;
+        for (let i = 0; i < popups.length; i++) {
+          const p = popups[i];
+          if (!p.big) continue;
+          ctx.globalAlpha = Math.min(1, p.life * 1.5);
+          ctx.strokeText(p.txt, p.x, p.y);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.txt, p.x, p.y);
+        }
+        ctx.lineJoin = 'miter';
       }
       ctx.globalAlpha = 1;
       ctx.textAlign = 'start';
     }
 
-    // 고스트 (내 베스트 · 월드 1위) — 코스가 거리 기준으로 고정이라 정확히 겹쳐 달린다
+    // 고스트 (내 베스트 = 녹청 · 월드 1위 = 금) — 코스가 거리 기준으로 고정이라 정확히 겹쳐 달린다
     if (state === 'play' || state === 'paused') {
-      drawGhost(ghostWorld, '#ffd700', 0.30);
-      drawGhost(ghostMine, '#7ff5ff', 0.36);
+      drawGhost(ghostWorld, PAL.gold, 0.30);
+      drawGhost(ghostMine, PAL.verd, 0.36);
     }
 
-    // 플레이어 + 트레일
+    // 플레이어(상아 피크) + 트레일
     if (state === 'play' || state === 'paused' || (state === 'over' && shakeT > 0)) {
       const fever = mult >= 5, maxMode = mult >= 10;
       const tlen = player.trail.length;
+      // 꼬리 색이 곧 '방패가 있나'를 말해야 한다. ×1~×4는 마지막으로 울린 배음의 색 한 가지,
+      // ×5~×9는 일렁이는 금빛, 방패가 있는 ×10에서만 배음 색이 꼬리에 실린다 — 점마다 태어난 박의 배음 색(p.c)을
+      // 지니고 흘러가므로 한두 개의 긴 색 띠가 된다 (예전처럼 점 4개마다 색을 돌리면 무지개 줄무늬로 읽혔다).
+      // 피크 바로 뒤(15px 안)는 비워 둔다 — 꼬리가 피크 모양을 덮어 뭉개지 않게.
+      const baseCol = HARM_COL[lastN];
       for (let i = tlen - 1; i > 0; i--) {
         const p = player.trail[i];
+        if (p.x > player.x - 15) continue;
         const f = 1 - i / tlen;
         ctx.globalAlpha = f * (maxMode ? 0.8 : 0.5);
-        // 꼬리 색이 곧 '방패가 있나'를 말해야 한다. 예전엔 ×5부터 이미 무지개라
-        // 방패 없는 ×5~×9와 방패 있는 ×10이 똑같아 보였고, 무지개를 달고도 한 방에 죽었다.
-        // 이제 ×5~×9는 금색 한 가지, 무지개는 ×10에서만 돈다.
-        ctx.fillStyle = maxMode ? HUE66[hueIdx(t * 400 + i * 26)]
-          : (fever ? GOLD[Math.round(12 + Math.sin(t * 3 + i * 0.25) * 12)] : '#00f0ff');
-        ctx.beginPath(); ctx.arc(p.x, p.y, (maxMode ? 12 : 8) * f + 1, 0, 7); ctx.fill();
+        ctx.fillStyle = maxMode ? HARM_COL[p.c]
+          : (fever ? GOLD[Math.round(12 + Math.sin(t * 3 + i * 0.25) * 12)] : baseCol);
+        ctx.beginPath(); ctx.arc(p.x, p.y, (maxMode ? 6 : 4.5) * f + 1, 0, 7); ctx.fill();
       }
       ctx.globalAlpha = 1;
       // 방패 발동 직후: 금색 보호막 링 점멸
       if (invulnT > 0 && state === 'play') {
         ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 25);
-        ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3;
+        ctx.strokeStyle = PAL.gold; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(player.x, player.y, 30, 0, 7); ctx.stroke();
         ctx.globalAlpha = 1;
       }
-      // MAX 모드: 기체 주변 무지개 오라
+      // MAX 모드(공명): 박마다 피크에서 퍼져 나가는 가는 고리 둘 (녹청 · 금, 반 박 어긋나게) — 줄이 울리듯.
+      // 예전의 굵은 세 겹 무지개 고리는 네온 오라처럼 보였다
       if (maxMode && (state === 'play' || state === 'paused')) {
-        for (let k = 0; k < 3; k++) {
-          ctx.globalAlpha = 0.18;
-          ctx.fillStyle = HUE65[hueIdx(t * 400 + k * 120)];
-          ctx.beginPath(); ctx.arc(player.x, player.y, 26 + k * 8 + Math.sin(t * 8 + k) * 4, 0, 7); ctx.fill();
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 2; k++) {
+          const ph = (beatPh + k * 0.5) % 1;
+          ctx.globalAlpha = 0.5 * (1 - ph);
+          ctx.strokeStyle = k ? PAL.gold : PAL.verd;
+          ctx.beginPath(); ctx.arc(player.x, player.y, 22 + 24 * ph, 0, 7); ctx.stroke();
         }
         ctx.globalAlpha = 1;
       }
       if (state === 'play' || state === 'paused') {
         const tilt = Math.max(-0.5, Math.min(0.5, player.vy / 700));
-        // 에너지 부족 시 기체가 빨갛게 점멸 (25% 이하)
+        // 에너지 부족 시 피크가 붉게 점멸 (25% 이하)
         const lowE = state === 'play' && energy < 25;
         const flash = lowE ? (0.5 + 0.5 * Math.sin(t * 18)) : 0;
-        const haloColor = lowE ? '#ff2d55' : '#00f0ff';
-        const bodyColor = lowE ? LOW_E[Math.max(0, Math.min(16, Math.round(flash * 16)))] : '#eafcff';
         ctx.save();
         ctx.translate(player.x, player.y);
         ctx.rotate(tilt);
-        ctx.fillStyle = haloColor;
-        ctx.globalAlpha = 0.2 + 0.25 * flash;
-        ctx.beginPath(); ctx.arc(0, 0, 22 + 6 * flash, 0, 7); ctx.fill();
-        ctx.globalAlpha = 0.4;
-        ctx.beginPath(); ctx.arc(2, 0, 13, 0, 7); ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = bodyColor;
-        ctx.beginPath();
-        ctx.moveTo(16, 0); ctx.lineTo(-12, -9); ctx.lineTo(-6, 0); ctx.lineTo(-12, 9);
-        ctx.closePath(); ctx.fill();
-        // 부스트 화염
+        // 후광: 가장자리가 부드럽게 사라지는 빛 무리 스프라이트 한 장 (예전 단색 원판은 딱딱한 테두리가 보였다)
+        const hr = 28 + 6 * flash;
+        ctx.globalAlpha = 0.45 + 0.4 * flash;
+        ctx.drawImage(lowE ? GLOW_RED : GLOW_WARM, -hr, -hr, 2 * hr, 2 * hr);
+        // 부스트: 피크 뒤로 짧은 금빛 불꽃 줄기 (피크보다 먼저 그려 뒤에 깔린다)
         if (speedF > 1.15) {
-          const fl = 16 + Math.random() * 12;
-          ctx.fillStyle = '#39ff88';
+          const fl = 12 + Math.random() * 12;
+          ctx.fillStyle = PAL.gold;
           ctx.globalAlpha = 0.85;
           ctx.beginPath();
-          ctx.moveTo(-11, -5); ctx.lineTo(-11 - fl, 0); ctx.lineTo(-11, 5);
+          ctx.moveTo(-10, -3.5); ctx.lineTo(-10 - fl, 0); ctx.lineTo(-10, 3.5);
           ctx.closePath(); ctx.fill();
-          ctx.globalAlpha = 1;
+          ctx.fillStyle = PAL.ivory;
+          ctx.beginPath();
+          const sx = -14 - Math.random() * fl, sy = (Math.random() - 0.5) * 10;
+          ctx.moveTo(sx + 1.5, sy); ctx.arc(sx, sy, 1.5, 0, 7);
+          ctx.fill();
         }
+        ctx.globalAlpha = 1;
+        // 상아 피크: 오른쪽을 가리키는 둥근 삼각형 (약 30 × 22). 꼭짓점 (17, 0) · (−13, ∓13.5)에서 모서리를 깎고
+        // 그 꼭짓점을 조절점으로 한 2차 곡선으로 둥글린다 — 끝은 작게(4.5), 등 쪽은 크게. 등은 볼록하게 (기타 피크처럼).
+        ctx.fillStyle = lowE ? LOW_E[Math.max(0, Math.min(16, Math.round(flash * 16)))] : PAL.ivory;
+        ctx.beginPath();
+        ctx.moveTo(12.85, -1.73);
+        ctx.lineTo(-6.08, -9.62);
+        ctx.quadraticCurveTo(-13, -13.5, -13, -5);
+        ctx.quadraticCurveTo(-19, 0, -13, 5);
+        ctx.quadraticCurveTo(-13, 13.5, -6.08, 9.62);
+        ctx.lineTo(12.85, 1.73);
+        ctx.quadraticCurveTo(17, 0, 12.85, -1.73);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = PAL.brass;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
         ctx.restore();
       }
     }
     ctx.restore();
 
-    // 에너지 바 + 하프 띠 (예전 비행거리 자리)
+    // 에너지 바 + 하프 띠 (화면 아래 가운데)
     if (state === 'play' || state === 'paused') {
       const bw = 200, bx = (W - bw) / 2, by = H - 30;
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillStyle = 'rgba(244,234,210,0.12)';
       ctx.fillRect(bx, by, bw, 8);
-      ctx.fillStyle = energy < 25 ? '#ff2d55' : (speedF > 1.15 ? '#39ff88' : '#00f0ff');
+      ctx.fillStyle = energy < 25 ? PAL.danger : (speedF > 1.15 ? PAL.gold : PAL.ivory);
       ctx.fillRect(bx, by, bw * (energy / 100), 8);
       ctx.textAlign = 'center';
-      ctx.font = '700 13px "Segoe UI", sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.fillText('⚡', bx - 14, by + 8);
+      ctx.font = FONT_NOTE;
+      ctx.fillStyle = 'rgba(244,234,210,0.75)';
+      ctx.fillText('♪', bx - 14, by + 9);
       ctx.textAlign = 'start';
-      // 최근 16게이트의 연주를 막대로 — 높을수록 높은 배음. 색마다 한 번의 fill.
-      const nb = Math.min(16, harpN);
+      // 최근 16게이트의 연주를 에너지 바 바로 위 한 줄로 — 높을수록 높은 배음. 자리는 16칸 고정,
+      // 왼쪽부터 차고 다 차면 한 칸씩 밀린다 (가운데 정렬이면 게이트마다 줄 전체가 옆으로 흔들린다). 색마다 한 번의 fill.
+      const nb = Math.min(16, harpN), base = by - 8, sx0 = W / 2 - (16 * 14 - 4) / 2;
+      ctx.fillStyle = 'rgba(244,234,210,0.16)';
+      ctx.fillRect(sx0, base + 1, 16 * 14 - 4, 1);       // 띠의 바닥선 — 비어 있어도 자리가 보이게
       if (nb > 0) {
-        const i0 = harpN - nb, x0 = W / 2 - (nb * 11 - 3) / 2;
+        const i0 = harpN - nb;
         for (let ci = 0; ci < 6; ci++) {
           let any = false;
           ctx.beginPath();
           for (let j = 0; j < nb; j++) {
             const c = harpLog[i0 + j] & 7;
             if (c !== ci) continue;
-            ctx.rect(x0 + j * 11, 70 - HARP_BAR_H[c], 8, HARP_BAR_H[c]);
+            ctx.rect(sx0 + j * 14, base - HARP_BAR_H[c], 10, HARP_BAR_H[c]);
             any = true;
           }
           if (any) { ctx.fillStyle = HARM_COL[ci]; ctx.fill(); }
@@ -2989,7 +3379,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         for (let j = 0; j < nb; j++) {
           const c = harpLog[i0 + j];
           if (!(c & 8)) continue;
-          const cx = x0 + j * 11 + 4, cy = 70 - HARP_BAR_H[c & 7] - 4;
+          const cx = sx0 + j * 14 + 5, cy = base - HARP_BAR_H[c & 7] - 4;
           ctx.moveTo(cx + 2, cy); ctx.arc(cx, cy, 2, 0, 7);
           anyDot = true;
         }
@@ -2998,14 +3388,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
     // 일시정지 오버레이
     if (state === 'paused') {
-      ctx.fillStyle = 'rgba(5,1,15,0.55)';
+      ctx.fillStyle = 'rgba(15,10,6,0.6)';
       ctx.fillRect(-4000, -4000, W + 8000, H + 8000);
       ctx.textAlign = 'center';
-      ctx.font = '800 42px "Segoe UI", sans-serif';
-      ctx.fillStyle = '#bffaff';
+      ctx.font = FONT_PAUSE;
+      ctx.fillStyle = PAL.ivory;
       ctx.fillText('⏸ PAUSED', W / 2, H / 2);
-      ctx.font = '600 18px "Segoe UI", sans-serif';
-      ctx.fillStyle = '#7ff5ff';
+      ctx.font = FONT_PAUSE2;
+      ctx.fillStyle = PAL.brassHi;
       ctx.fillText('▶ tap to resume', W / 2, H / 2 + 38);
       ctx.textAlign = 'start';
     }
@@ -3015,9 +3405,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       const boost = speedF > 1.12, brake = speedF < 0.9;
       const nLines = boost ? 16 : (brake ? 3 : 7);
-      ctx.strokeStyle = boost ? '#5bff9d' : (brake ? '#6f9dff' : '#cfe8ff');
-      ctx.globalAlpha = boost ? 0.4 : (brake ? 0.28 : 0.2);
-      ctx.lineWidth = boost ? 3 : 2;
+      ctx.strokeStyle = boost ? PAL.gold : (brake ? PAL.brakeLine : PAL.speed);
+      ctx.globalAlpha = boost ? 0.4 : (brake ? 0.28 : 0.12);
+      // 디바이스 좌표라 필드 배율과 상관없이 같은 굵기였다 — 폰(작은 vscale)에선 상대적으로 굵은 막대처럼 보였다
+      ctx.lineWidth = (boost ? 3 : 2) * Math.min(1, vscale * 1.4);
       ctx.lineCap = 'round';
       ctx.beginPath();
       for (let i = 0; i < nLines; i++) {
@@ -3048,21 +3439,139 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
         ctx.globalAlpha = 0.7 * fade; ctx.strokeStyle = c; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
-        ctx.globalAlpha = 0.95 * fade; ctx.fillStyle = '#fff';
+        ctx.globalAlpha = 0.95 * fade;               // 아이콘도 그 구역의 색으로 (상승 = 상아, 가속 = 금, 감속 = 녹청)
         ctx.font = zoneFontIcon;
         ctx.fillText(zn.icon, x, y - R * 0.12);
-        ctx.fillStyle = c; ctx.font = zoneFontLabel;
+        ctx.font = zoneFontLabel;
         ctx.fillText(zn.label, x, y + R * 0.62);
       }
       ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
     }
   }
 
-  // 터치 존 안내 표 (화면 비율 위치) — 그릴 때마다 배열을 새로 만들지 않게 한 번만 둔다
+  // 울리는 줄 하나의 경로: 위(y0)에서 아래(y1)까지 20토막, 가로 변위 w·sin(nπs). 게임 화면과 시작 화면의 하프가 같이 쓴다
+  function ringPath(x0, y0, y1, n, w) {
+    const len = y1 - y0;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    for (let k = 1; k <= 20; k++) {
+      const s = k / 20;
+      ctx.lineTo(x0 + w * Math.sin(n * Math.PI * s), y0 + len * s);
+    }
+  }
+  // 방금 만든 울림 경로를 글로우 한 번 + 코어 한 번으로. 굵기는 부르는 쪽이 정한다 —
+  // 게임 속 줄은 STR_LW(폰에서 굵어진다), 흐린 막 뒤의 시작 화면 하프는 더 굵고 넓게
+  function ringStroke(col, amp, flash, core, glow) {
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.22 * amp;
+    ctx.lineWidth = glow;
+    ctx.stroke();
+    ctx.globalAlpha = 0.35 + 0.65 * amp;
+    ctx.lineWidth = core;
+    ctx.stroke();
+  }
+  // 조율 핀: CAPS의 [x, 위, 아래, 숨김] 묶음마다 위·아래 두 개 (숨김 비트 1 = 위 핀, 2 = 아래 핀 — 이웃 통로와
+  // 겹쳐 활짝 열린 이음매엔 핀을 두지 않는다). 황동 원 fill 한 번, 1px 하이라이트 테두리 stroke 한 번, 가운데 점 fill 한 번.
+  // 예전의 밝은 황동 하이라이트 r5 핀은 줄보다 밝아 눈을 끌었다 — 핀은 물러서고 줄이 앞에 나서야 한다.
+  function pegs(nCap) {
+    for (let pass = 0; pass < 3; pass++) {
+      const r = pass === 2 ? 1.4 : 4;
+      ctx.beginPath();
+      for (let i = 0; i < nCap; i += 4) {
+        const x = CAPS[i], tp = CAPS[i + 1], bt = CAPS[i + 2], hide = CAPS[i + 3];
+        if (!(hide & 1)) { ctx.moveTo(x + r, tp); ctx.arc(x, tp, r, 0, 7); }
+        if (!(hide & 2)) { ctx.moveTo(x + r, bt); ctx.arc(x, bt, r, 0, 7); }
+      }
+      if (pass === 0) { ctx.fillStyle = PAL.brass; ctx.fill(); }
+      else if (pass === 1) { ctx.strokeStyle = PAL.brassHi; ctx.lineWidth = 1; ctx.stroke(); }
+      else { ctx.fillStyle = PAL.dark; ctx.fill(); }
+    }
+  }
+  // 작은 종 하나를 지금 경로에 더한다. (cx, cy) = 종의 중심, rot = 흔들림 각도 (위쪽 고리가 축).
+  // part 0 = 몸통(둥근 머리 · 벌어진 치마 · 입술), 1 = 추, 2 = 머리 왼쪽 위의 상아 하이라이트 호.
+  // 회전은 손으로 계산해 save/restore 없이 한 경로에 모은다.
+  function bellPath(cx, cy, rot, part) {
+    const cs = Math.cos(rot), sn = Math.sin(rot), px = cx, py = cy - 10;   // 축: 종 꼭대기
+    // 지역 좌표(축 기준, 아래가 +y) → 화면 좌표
+    if (part === 1) {
+      const lx = 0, ly = 21.5, x = px + lx * cs - ly * sn, y = py + lx * sn + ly * cs;
+      ctx.moveTo(x + 2.4, y); ctx.arc(x, y, 2.4, 0, 7);
+      return;
+    }
+    const dx = px - 7 * sn, dy = py + 7 * cs;                 // 머리(반구)의 중심 (0, 7)
+    if (part === 2) {
+      // 반지름 3.8의 호를 머리 왼쪽 위(지역 각 200°..250°)에 — 금속 광택 한 줄
+      const a0 = Math.PI * 1.11 + rot, a1 = Math.PI * 1.39 + rot;
+      ctx.moveTo(dx + 3.8 * Math.cos(a0), dy + 3.8 * Math.sin(a0));
+      ctx.arc(dx, dy, 3.8, a0, a1);
+      return;
+    }
+    ctx.moveTo(dx - 6.5 * cs, dy - 6.5 * sn);
+    ctx.arc(dx, dy, 6.5, Math.PI + rot, 2 * Math.PI + rot);  // 왼쪽 → 꼭대기 → 오른쪽
+    // 오른쪽 치마: (6.5, 7) → 조절점 (7.5, 14) → 입술 끝 (10.5, 18.5)
+    ctx.quadraticCurveTo(px + 7.5 * cs - 14 * sn, py + 7.5 * sn + 14 * cs, px + 10.5 * cs - 18.5 * sn, py + 10.5 * sn + 18.5 * cs);
+    // 입술: 살짝 아래로 휜 선 (−10.5, 18.5)까지
+    ctx.quadraticCurveTo(px - 20.5 * sn, py + 20.5 * cs, px - 10.5 * cs - 18.5 * sn, py - 10.5 * sn + 18.5 * cs);
+    // 왼쪽 치마: 조절점 (−7.5, 14) → 머리 왼쪽 (−6.5, 7)
+    ctx.quadraticCurveTo(px - 7.5 * cs - 14 * sn, py - 7.5 * sn + 14 * cs, px - 6.5 * cs - 7 * sn, py - 6.5 * sn + 7 * cs);
+    ctx.closePath();
+  }
+
+  // 시작 화면 뒤의 작은 하프 — 흐린 막 너머로 줄이 하나씩 차례로 울린다. 그리기만 하고 상태는 아무것도 바꾸지 않는다.
+  // 한 박(0.476초)에 한 줄씩, 왼쪽에서 오른쪽으로. 울림 모양은 게임 속 울림과 같고 차수는 2..5를 돈다.
+  const IH_N = 9, IH_RING = 4;              // 줄 수 · 동시에 그리는 울림 수 (나머지는 쉬는 줄)
+  function drawIdleHarp(t) {
+    const x0 = W * 0.2, x1 = W * 0.8, yT = H * 0.1, yB = H * 0.9, step = (x1 - x0) / (IH_N - 1);
+    // 박: 소리가 켜져 있으면 음악의 킥(오르골 아르페지오와 같은 시계)에 맞추고, 아니면 실시간으로 센다
+    const kf = musicLive(t) ? beatNo + Math.max(0, t - beatWall) / BEAT : t / BEAT;
+    const k = Math.floor(kf);
+    // 황동 막대 위·아래: 그림자 한 번, 몸통 한 번, 하이라이트 한 번
+    const bx = x0 - 34, bwid = x1 - x0 + 68;
+    ctx.fillStyle = PAL.shadow; ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.roundRect(bx - 3, yT - 12, bwid + 6, 20, 10); ctx.roundRect(bx - 3, yB - 8, bwid + 6, 20, 10);
+    ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = PAL.brass;
+    ctx.beginPath();
+    ctx.roundRect(bx, yT - 9, bwid, 14, 7); ctx.roundRect(bx, yB - 5, bwid, 14, 7);
+    ctx.fill();
+    ctx.strokeStyle = PAL.brassHi; ctx.globalAlpha = 0.55; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx + 8, yT - 5); ctx.lineTo(bx + bwid - 8, yT - 5);
+    ctx.moveTo(bx + 8, yB - 1); ctx.lineTo(bx + bwid - 8, yB - 1);
+    ctx.stroke();
+    // 쉬는 줄: 지금 울리는 줄(최근 IH_RING박)을 뺀 나머지를 한 번의 stroke
+    // 흐린 막 너머에서도 하프로 읽히게 게임 속 줄보다 굵게 (예전 1.5px는 블러에 지워졌다)
+    ctx.strokeStyle = PAL.string; ctx.lineWidth = 3; ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    for (let i = 0; i < IH_N; i++) {
+      const age = ((k - i) % IH_N + IH_N) % IH_N;           // 이 줄이 마지막으로 울린 뒤 몇 박이 지났나
+      if (age < IH_RING && k - age >= 0) continue;
+      ctx.moveTo(x0 + i * step, yT + 3); ctx.lineTo(x0 + i * step, yB - 3);
+    }
+    ctx.stroke();
+    // 울리는 줄: 최근 IH_RING박에 친 줄들 (오래된 것부터 그려 방금 친 줄이 위에 온다)
+    for (let j = IH_RING - 1; j >= 0; j--) {
+      const kk = k - j;
+      if (kk < 0) continue;
+      const i = kk % IH_N, n = 2 + (kk & 3), ageS = (kf - kk) * BEAT;
+      const amp = Math.exp(-ageS / 1.1), flash = Math.max(0, 1 - ageS * 4);
+      ringPath(x0 + i * step, yT + 3, yB - 3, n, 10 * amp * Math.cos(2 * Math.PI * 7 * ageS));
+      ringStroke(HARM_COL[n], amp, flash, 3, 10 + 6 * flash);
+    }
+    ctx.globalAlpha = 1;
+    // 줄 끝의 조율 핀 (게임 속 핀과 같은 모양)
+    let nc = 0;
+    for (let i = 0; i < IH_N && nc <= CAPS.length - 4; i++) { CAPS[nc++] = x0 + i * step; CAPS[nc++] = yT; CAPS[nc++] = yB; CAPS[nc++] = 0; }
+    pegs(nc);
+  }
+
+  // 터치 존 안내 표 (화면 비율 위치) — 그릴 때마다 배열을 새로 만들지 않게 한 번만 둔다.
+  // 아이콘 뒤의 U+FE0E(텍스트 표시 선택자)는 '글자로 그려라'는 표시 — 없으면 ⏩⏪가 파란 네모 이모지로 나와 fillStyle(금·녹청)을 무시한다
   const TOUCH_ZONES = [
-    { fx: 0.25, fy: 0.27, icon: '⏩', label: 'BOOST', color: '#39ff88' },   // 왼쪽 위 = 가속
-    { fx: 0.25, fy: 0.73, icon: '⏪', label: 'BRAKE', color: '#00f0ff' },   // 왼쪽 아래 = 감속
-    { fx: 0.75, fy: 0.5,  icon: '☝', label: 'UP',    color: '#ffe14d' },   // 오른쪽 = 상승
+    { fx: 0.25, fy: 0.27, icon: '\u23E9\uFE0E', label: 'BOOST', color: PAL.gold },    // 왼쪽 위 = 가속
+    { fx: 0.25, fy: 0.73, icon: '\u23EA\uFE0E', label: 'BRAKE', color: PAL.verd },    // 왼쪽 아래 = 감속
+    { fx: 0.75, fy: 0.5,  icon: '\u261D\uFE0E', label: 'UP',    color: PAL.ivory },   // 오른쪽 = 상승
   ];
   let zoneR = -1, zoneFontIcon = '', zoneFontLabel = '';
 
@@ -3079,12 +3588,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (y3 != null) { ctx.moveTo(player.x - 46, y3); ctx.arc(player.x - 52, y3, 4.5, 0, 7); }
     ctx.fill();
     ctx.globalAlpha = 1;
-  }
-
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, Math.max(h, 0), r);
-    ctx.fill();
   }
 
   // ---------- UI ----------
@@ -3134,6 +3637,17 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
   privacyBox.addEventListener('pointerdown', e => e.stopPropagation());
   privacyBox.addEventListener('click', e => e.stopPropagation());
+
+  // 낮은 화면(body.short — 가로로 돌린 폰)에선 플레이 방법을 접어 두고 이 버튼으로 편다.
+  // 시작 화면은 아무 데나 눌러도 게임이 시작되므로 여기서도 전파를 막는다
+  const howtoBtn = document.getElementById('btn-howto');
+  const howtoBox = document.getElementById('howto');
+  howtoBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  howtoBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    howtoBox.classList.toggle('open');
+    howtoBtn.textContent = howtoBox.classList.contains('open') ? T('privacyClose') : T('howToBtn');
+  });
 
   // 전체화면 버튼: 탭하면 가로 전체화면 잠금 시도 (미지원 시 회전 표시로 대체됨)
   document.getElementById('fs-btn').addEventListener('pointerdown', e => e.stopPropagation());
