@@ -967,7 +967,16 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     return made.spec;
   }
 
+  // 그리기용 재사용 버퍼 — 매 프레임 배열·객체를 새로 만들면 GC가 주기적으로 프레임을 끊는다
+  const GAP_TOP = new Float64Array(16), GAP_BOT = new Float64Array(16), GAP_HALF = new Float64Array(16);
+  const CAPS = new Float64Array(1024);
+  let LS_A = 0, LS_B = 0;        // laserSegTo의 결과
   function spawnGate(spec, x) {
+    const g = makeGate(spec, x);
+    g.sorted = g.gaps.slice().sort((a, b) => a.cy - b.cy);   // 통로는 겹치지 않아 위→아래 순서가 고정
+    return g;
+  }
+  function makeGate(spec, x) {
     return {
       x, idx: spec.idx,
       gaps: spec.gaps.map(g => ({
@@ -976,7 +985,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       })),
       color: spec.color, passed: false,
       pulse: spec.pulse, amp: spec.amp, phase: spec.phase, pulseAmp: spec.pulseAmp,
-      finish: spec.idx === CUR.len
+      finish: spec.idx === CUR.len,
+      numStr: '' + spec.idx
     };
   }
 
@@ -1154,6 +1164,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     return gp2.half * (1 + g.pulseAmp * Math.sin(elapsed * 2.6 + g.pulse));
   }
   const LASER_FRAC = 0.55;
+  // laserSeg와 같지만 배열을 만들지 않고 LS_A·LS_B에 쓴다 (매 프레임 그리기용)
+  function laserSegTo(gp2, cy, half) {
+    if (gp2.laser.full) { LS_A = cy - half; LS_B = cy + half; return; }
+    const segLen = half * 2 * LASER_FRAC;
+    if (gp2.segTop) { LS_A = cy - half; LS_B = cy - half + segLen; } else { LS_A = cy + half - segLen; LS_B = cy + half; }
+  }
   function laserSeg(gp2, cy, half) {
     if (gp2.laser.full) return [cy - half, cy + half];
     const segLen = half * 2 * LASER_FRAC;
@@ -1565,13 +1581,44 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     else if (e.code === 'KeyA' || e.code === 'ArrowDown' || e.code === 'KeyD' || e.code === 'ArrowUp') keyThrottle = 0;
   });
 
+  // 색 문자열 표 — 꼬리·오라·스파클 색을 매 프레임 새 문자열로 만들지 않게
+  const HUE66 = [], HUE65 = [], GOLD = [], LOW_E = [];
+  for (let h = 0; h < 360; h++) { HUE66.push(`hsl(${h}, 100%, 66%)`); HUE65.push(`hsl(${h},100%,65%)`); }
+  for (let h = 0; h <= 24; h++) GOLD.push(`hsl(${32 + h}, 100%, 62%)`);
+  for (let i = 0; i <= 16; i++) { const f = i / 16; LOW_E.push(`rgb(255,${Math.round(215 - 120 * f)},${Math.round(220 - 150 * f)})`); }
+  const hueIdx = (x) => ((Math.floor(x) % 360) + 360) % 360;
+  let kmVal = -1, kmStr = '';
+  const kmFmt = new Intl.NumberFormat();
+
   // ---------- 게임 루프 ----------
   let lastT = 0;
   // 달리는 동안에는 언어 선택·전체화면·음소거가 클릭을 삼켜 '안 눌리는 구역'이 됐다.
   // 상태 전이 지점이 여러 곳이라, 루프에서 한 번만 동기화한다.
   let chromeOff = false;
+  // 프레임 시간 다듬기: 화면은 일정 간격(예: 16.7ms)으로 바뀌는데 rAF 타임스탬프는 15~18ms처럼 흔들린다.
+  // 흔들리는 값 그대로 움직이면 고르게 표시되는 화면에서 미세하게 덜컥인다. 그래서 화면 주기를 학습해
+  // '지난 프레임 수 × 주기'만큼 움직이고, 실제 시간과의 차이(빚)는 조금씩 갚아 전체 시간은 맞춘다.
+  // 주기는 최근 15개 간격의 중앙값 — 60·120·144Hz 어느 화면이든 0.25초 안에 맞춰지고, 가끔 빠진 프레임엔 흔들리지 않는다.
+  let frameEst = 1 / 60, dtDebt = 0, fiN = 0;
+  const FI = new Float64Array(15), FI_SORT = new Float64Array(15);
+  function smoothDt(raw) {
+    if (!(raw > 0) || raw > 0.25) { dtDebt = 0; return Math.min(Math.max(raw || 0, 0), 0.033); }   // 탭 복귀 등
+    if (raw > 0.004 && raw < 0.05) {
+      if (fiN === 0) FI.fill(raw);
+      FI[fiN % 15] = raw; fiN++;
+      FI_SORT.set(FI); FI_SORT.sort();
+      frameEst = fiN < 15 ? FI_SORT[7] : frameEst + (FI_SORT[7] - frameEst) * 0.1;   // 중앙값도 살짝 눌러 떨림 제거
+    }
+    const frames = Math.max(1, Math.round(raw / frameEst));
+    const dt = frames * frameEst;
+    dtDebt += raw - dt;
+    if (Math.abs(dtDebt) > 0.1) dtDebt = 0;          // 크게 어긋나면 빚을 버린다
+    const pay = Math.max(-0.0015, Math.min(0.0015, dtDebt * 0.05));
+    dtDebt -= pay;
+    return Math.min(dt + pay, 0.033);
+  }
   function loop(t) {
-    const dt = Math.min((t - lastT) / 1000, 0.033);
+    const dt = smoothDt((t - lastT) / 1000);
     lastT = t;
     if (chromeOff !== (state === 'play')) {
       chromeOff = state === 'play';
@@ -1605,15 +1652,18 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     player.vy += (target - player.vy) * (1 - Math.exp(-(lift ? LIFT_K : FALL_K) * dt));
     player.y += player.vy * dt;
 
-    player.trail.unshift({ x: px, y: player.y });
     const trailMax = mult >= 10 ? 46 : (mult >= 5 ? 30 : 22);   // MAX 모드에서 꼬리가 확 길어짐
+    // 꼬리 점 객체는 재사용한다 (끝에서 빼서 앞에 붙임) — 프레임마다 새 객체를 만들지 않게
     while (player.trail.length > trailMax) player.trail.pop();
+    const tp = player.trail.length === trailMax ? player.trail.pop() : { x: 0, y: 0 };
+    tp.x = px; tp.y = player.y;
+    player.trail.unshift(tp);
     for (const p of player.trail) p.x -= spd * dt;
     // MAX 모드(×10): 반짝이 스파클을 흩뿌림 (개수 상한으로 과부하 방지)
     if (mult >= 10 && particles.length < 90 && Math.random() < 0.35) {
       const a = Math.random() * Math.PI * 2;
       particles.push({ x: px - 8, y: player.y, vx: -spd * 0.3 + Math.cos(a) * 40, vy: Math.sin(a) * 40,
-        life: 0.4 + Math.random() * 0.4, color: `hsl(${(elapsed * 300 + Math.random() * 80) % 360},100%,65%)` });
+        life: 0.4 + Math.random() * 0.4, color: HUE65[hueIdx(elapsed * 300 + Math.random() * 80)] });
     }
 
     if (invulnT > 0) { invulnT -= dt; player.y = Math.max(20, Math.min(H - 20, player.y)); }
@@ -2055,38 +2105,42 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
     // 게이트 (글로우는 shadowBlur 대신 저비용 반투명 레이어)
     if (state !== 'idle') {
-      const capPts = [];      // 모든 게이트의 통로 끝 캡을 모아 한 번에 그리기 위함
+      let nCap = 0;            // 모든 게이트의 통로 끝 캡을 CAPS에 모아 한 번에 그린다
       for (const g of gates) {
         if (g.x < -40 || g.x > W + 40) continue;
         const dy = gateDY(g);
         const pulse = 0.75 + 0.25 * Math.sin(t * 5 + g.pulse);
-        // 통로들을 위에서 아래로 정렬해 기둥 구간 계산
-        const sorted = g.gaps.map(gp2 => {
-          const half = gapHalf(g, gp2);
-          return { top: gp2.cy + dy - half, bot: gp2.cy + dy + half, gp: gp2, half };
-        }).sort((a, b) => a.top - b.top);
-        const segs = [];   // 기둥(막힌) 구간들
-        let cur = -10;
-        for (const s of sorted) { segs.push([cur, s.top]); cur = s.bot; }
-        segs.push([cur, H + 10]);
+        // 통로(위→아래로 정렬돼 있음)의 위·아래 끝. 그 사이사이가 기둥(막힌) 구간이다
+        const ng = Math.min(g.sorted.length, 16);
+        for (let k = 0; k < ng; k++) {
+          const gp2 = g.sorted[k], half = gapHalf(g, gp2);
+          GAP_TOP[k] = gp2.cy + dy - half; GAP_BOT[k] = gp2.cy + dy + half; GAP_HALF[k] = half;
+        }
         ctx.fillStyle = g.color;
         // 글로우 레이어 1회 + 코어 1회 = 게이트당 fill 2회로 배칭
-        ctx.globalAlpha = 0.28 * pulse;
-        ctx.beginPath();
-        for (const [y0, y1] of segs) { if (y1 - y0 > 0) ctx.roundRect(g.x - 13, y0, 26, y1 - y0, 10); }
-        ctx.fill();
+        for (let pass = 0; pass < 2; pass++) {
+          const hw = pass ? 8 : 13, rr = pass ? 8 : 10;
+          ctx.globalAlpha = pass ? 1 : 0.28 * pulse;
+          ctx.beginPath();
+          let cur = -10;
+          for (let k = 0; k <= ng; k++) {
+            const y1 = k < ng ? GAP_TOP[k] : H + 10;
+            if (y1 - cur > 0) ctx.roundRect(g.x - hw, cur, hw * 2, y1 - cur, rr);
+            if (k < ng) cur = GAP_BOT[k];
+          }
+          ctx.fill();
+        }
         ctx.globalAlpha = 1;
-        ctx.beginPath();
-        for (const [y0, y1] of segs) { if (y1 - y0 > 0) ctx.roundRect(g.x - 8, y0, 16, y1 - y0, 8); }
-        ctx.fill();
         // 통로 끝 캡은 전 게이트를 모아 마지막에 한 번에 그림
-        for (const s of sorted) capPts.push(g.x, s.top, s.bot, 5 * pulse + 2);
+        for (let k = 0; k < ng && nCap <= CAPS.length - 4; k++) {
+          CAPS[nCap++] = g.x; CAPS[nCap++] = GAP_TOP[k]; CAPS[nCap++] = GAP_BOT[k]; CAPS[nCap++] = 5 * pulse + 2;
+        }
         // 게이트 번호 (크고 잘 보이게) + BEST 깃발
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         // 번호 배경 알약
         ctx.fillStyle = 'rgba(5,1,15,0.55)';
-        const numStr = '' + g.idx, numW = 20 + numStr.length * 15;
+        const numStr = g.numStr, numW = 20 + numStr.length * 15;
         roundRect(g.x - numW / 2, 8, numW, 34, 10);
         ctx.fillStyle = g.color;
         ctx.font = '800 26px "Segoe UI", sans-serif';
@@ -2111,12 +2165,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         }
         ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
         // 레이저: 켜지면 붉게, 켜지기 직전엔 흐릿한 예고
-        for (const s of sorted) {
-          if (!s.gp.laser) continue;
-          const on = laserOn(s.gp.laser), warn = laserWarn(s.gp.laser);
+        for (let k = 0; k < ng; k++) {
+          const gp2 = g.sorted[k];
+          if (!gp2.laser) continue;
+          const on = laserOn(gp2.laser), warn = laserWarn(gp2.laser);
           if (!on && !warn) continue;
-          const c2 = s.gp.cy + dy;
-          const [a, b] = laserSeg(s.gp, c2, s.half);
+          laserSegTo(gp2, gp2.cy + dy, GAP_HALF[k]);
+          const a = LS_A, b = LS_B;
           ctx.strokeStyle = '#ff2d55';
           if (on) {
             const flick = 0.75 + 0.25 * Math.sin(t * 40);
@@ -2131,7 +2186,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
             ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
             ctx.fillStyle = '#ff2d55';
-            ctx.beginPath(); ctx.arc(g.x, s.gp.laser.full ? a : (s.gp.segTop ? a : b), 6, 0, 7); ctx.fill();
+            ctx.beginPath(); ctx.arc(g.x, gp2.laser.full ? a : (gp2.segTop ? a : b), 6, 0, 7); ctx.fill();
             ctx.fillStyle = '#fff';
           } else {
             ctx.globalAlpha = 0.22;
@@ -2143,11 +2198,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       }
 
       // 모든 게이트의 통로 끝 캡을 한 번의 fill로
-      if (capPts.length) {
+      if (nCap) {
         ctx.fillStyle = '#fff';
         ctx.beginPath();
-        for (let i = 0; i < capPts.length; i += 4) {
-          const x = capPts[i], tp = capPts[i + 1], bt = capPts[i + 2], r = capPts[i + 3];
+        for (let i = 0; i < nCap; i += 4) {
+          const x = CAPS[i], tp = CAPS[i + 1], bt = CAPS[i + 2], r = CAPS[i + 3];
           ctx.moveTo(x + r, tp); ctx.arc(x, tp, r, 0, 7);
           ctx.moveTo(x + r, bt); ctx.arc(x, bt, r, 0, 7);
         }
@@ -2212,8 +2267,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         // 꼬리 색이 곧 '방패가 있나'를 말해야 한다. 예전엔 ×5부터 이미 무지개라
         // 방패 없는 ×5~×9와 방패 있는 ×10이 똑같아 보였고, 무지개를 달고도 한 방에 죽었다.
         // 이제 ×5~×9는 금색 한 가지, 무지개는 ×10에서만 돈다.
-        ctx.fillStyle = maxMode ? `hsl(${(t * 400 + i * 26) % 360}, 100%, 66%)`
-          : (fever ? `hsl(${44 + Math.sin(t * 3 + i * 0.25) * 12}, 100%, 62%)` : '#00f0ff');
+        ctx.fillStyle = maxMode ? HUE66[hueIdx(t * 400 + i * 26)]
+          : (fever ? GOLD[Math.round(12 + Math.sin(t * 3 + i * 0.25) * 12)] : '#00f0ff');
         ctx.beginPath(); ctx.arc(p.x, p.y, (maxMode ? 12 : 8) * f + 1, 0, 7); ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -2228,7 +2283,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       if (maxMode && (state === 'play' || state === 'paused')) {
         for (let k = 0; k < 3; k++) {
           ctx.globalAlpha = 0.18;
-          ctx.fillStyle = `hsl(${(t * 400 + k * 120) % 360},100%,65%)`;
+          ctx.fillStyle = HUE65[hueIdx(t * 400 + k * 120)];
           ctx.beginPath(); ctx.arc(player.x, player.y, 26 + k * 8 + Math.sin(t * 8 + k) * 4, 0, 7); ctx.fill();
         }
         ctx.globalAlpha = 1;
@@ -2239,7 +2294,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         const lowE = state === 'play' && energy < 25;
         const flash = lowE ? (0.5 + 0.5 * Math.sin(t * 18)) : 0;
         const haloColor = lowE ? '#ff2d55' : '#00f0ff';
-        const bodyColor = lowE ? `rgb(255,${Math.round(215 - 120 * flash)},${Math.round(220 - 150 * flash)})` : '#eafcff';
+        const bodyColor = lowE ? LOW_E[Math.max(0, Math.min(16, Math.round(flash * 16)))] : '#eafcff';
         ctx.save();
         ctx.translate(player.x, player.y);
         ctx.rotate(tilt);
@@ -2281,7 +2336,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       ctx.fillText('⚡', bx - 14, by + 8);
       ctx.font = '700 15px "Segoe UI", sans-serif';
       ctx.fillStyle = '#9fd8ff';
-      ctx.fillText('🛸 ' + Math.floor(dist / 10).toLocaleString() + ' km', W / 2, 66);
+      const km = Math.floor(dist / 10);
+      if (km !== kmVal) { kmVal = km; kmStr = '🛸 ' + kmFmt.format(km) + ' km'; }
+      ctx.fillText(kmStr, W / 2, 66);
       ctx.textAlign = 'start';
     }
     // 일시정지 오버레이
