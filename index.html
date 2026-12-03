@@ -138,7 +138,12 @@
     font-size: 22px;
     animation: feverPulse 0.4s infinite alternate;
   }
-  #new-best.hidden, #rank-hint.hidden, #btn-install.hidden, #privacy-box.hidden { display: none; }
+  #new-best.hidden, #rank-hint.hidden, #btn-install.hidden, #privacy-box.hidden, #harp-line.hidden,
+  #btn-harp.hidden, #btn-sound.hidden { display: none; }
+  /* 소리 켜기 안내 — 시작 버튼의 시선을 뺏지 않게 한 단계 작게 (소리가 꺼져 있을 때만 보인다) */
+  #btn-sound { font-size: 13px; padding: 8px 18px; }
+  /* 이번 런의 하프 띠 — 게이트마다 한 글자. 긴 런도 화면 밖으로 밀리지 않게 줄바꿈한다 */
+  #harp-line { white-space: pre-line; word-break: break-all; max-width: min(560px, 90vw); letter-spacing: 1px; }
   /* 개인정보 안내는 항상 보이되, 시작 버튼의 시선을 뺏지 않도록 작고 조용하게 */
   .linky {
     background: none; border: none; box-shadow: none;
@@ -335,6 +340,7 @@
     #start-screen #next-course { font-size: 9.5px; }
     #start-screen #streak { font-size: 10px; }
     #start-screen #btn-start { padding: 7px 20px; font-size: 14px; }
+    #start-screen #btn-sound { padding: 4px 12px; font-size: 10.5px; }
     #start-screen .linky { font-size: 10px; }
   }
   /* 그래도 넘치면 잘라내지 말고 스크롤 — 시작 버튼이 사라지는 것이 최악이다 */
@@ -385,6 +391,7 @@
   <div id="day-total"></div>
   <div id="day-top"></div>
   <button id="btn-start"></button>
+  <button class="ghost hidden" id="btn-sound"></button>
   <button class="ghost hidden" id="btn-install"></button>
   <button class="linky" id="btn-privacy"></button>
   <div class="legal hidden" id="privacy-box"><span id="privacy-text"></span></div>
@@ -403,12 +410,14 @@
     <div class="big-score" id="final-score">0</div>
     <div class="best" id="best-over"></div>
     <div class="sub" id="reached-line"></div>
+    <div class="sub hidden" id="harp-line"></div>
     <div id="medal-line"></div>
     <div class="sub" id="overdrive-line"></div>
     <div class="sub" id="rank-line"></div>
     <div class="sub" id="rank-hint"></div>
     <div class="seed-tag" id="seed-tag-over"></div>
     <button id="btn-share"></button>
+    <button class="ghost hidden" id="btn-harp"></button>
     <button class="ghost" id="btn-retry"></button>
     <button class="ghost" id="btn-runs"></button>
   </div>
@@ -488,11 +497,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // ---------- 다국어 ----------
   const I18N = {
     en: { name: 'English',
-      howto: 'Hold to rise, release to dive.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>🏁 <b>Three runs a day — warm-up, main, climax.</b> Clear one to unlock the next; your daily score is the sum of your best on each. Shave edges, thread lasers and pass on boost to build your ★ chain (skill pass +2 · star +1 · plain pass −1; 3 points = 1 level). At ×10 the tail turns rainbow and 🛡 appears — one crash is survivable, paid for in ★.<br><b>The exact same three courses for everyone in the world today.</b>',
+      howto: 'Hold to rise, release to dive.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>🏁 <b>Three runs a day — warm-up, main, climax.</b> Clear one to unlock the next; your daily score is the sum of your best on each.<br>🎐 Every gap is a string: fly through a marker to ring it. ● octave · ◆ fifth · ■ double octave · ★ gold — nearer the wall scores more; the white ring is today\'s tune ♪. A fifth or higher, a tune note, a threaded laser or a boost pass builds your ★ chain (+2, star +1); ringing nothing costs 1 (3 points = 1 level). ×5 RINGING · ×10 SYMPATHY: rainbow tail and 🛡 — one crash is survivable, paid for in ★.<br><b>The same three courses and the same tune for everyone in the world today.</b>',
       todayCourse: "Today's course", dailyCourse: 'daily course', best: "Today's best",
       start: "START TODAY'S RUN", over: 'GAME OVER', share: '📤 Share score', retry: 'Retry',
       copied: 'Score copied — challenge a friend! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nI scored {score} on today\'s course!\nBeat me on the exact same course 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: "♪ Today's tune {n}/{m}",
+      playHarp: '🎐 Play my harp', soundOn: '🔊 Best with sound — tap to turn on',
       lbTitle: '🏆 Global Top 10', yourName: 'Your name', submit: 'Submit', saved: 'Saved!', loading: 'Loading…', lbError: 'Leaderboard offline',
       newBest: '🏆 NEW BEST!', rankIn: '🔥 That is a global TOP 10 score — submit it!', rankNeed: '{n} pts to the global TOP 10', streak: '🔥 {n}-day streak!',
       revive: '🚀 CONTINUE (free ×1)', skipRevive: 'No thanks', reached: 'Reached gate {n}',
@@ -513,11 +524,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
-      howto: '누르고 있으면 상승, 떼면 하강.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>🏁 <b>하루에 세 코스 — 워밍업·본편·클라이맥스.</b> 하나를 완주하면 다음이 열리고, 오늘 점수는 세 코스 최고점의 합입니다. 가장자리를 스치듯 지나고, 레이저를 뚫고, 부스트로 통과하면 ★ 체인이 쌓입니다 (실력 플레이 +2 · 별 +1 · 밋밋한 통과 −1, 3점마다 한 단계). ×10이 되면 꼬리가 무지개가 되고 🛡 표시가 등니다 — 한 번은 ★를 치르고 살아납니다.<br><b>오늘은 전 세계가 똑같은 세 코스를 달립니다.</b>',
+      howto: '누르고 있으면 상승, 떼면 하강.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>🏁 <b>하루에 세 코스 — 워밍업·본편·클라이맥스.</b> 하나를 완주하면 다음이 열리고, 오늘 점수는 세 코스 최고점의 합입니다.<br>🎐 통로마다 줄이 걸려 있고, 표식을 정확히 지나면 줄이 울립니다. ● 옥타브 · ◆ 5도 · ■ 두 옥타브 · ★ 골드 — 벽에 가까울수록 점수가 크고, 흰 고리는 오늘의 곡 ♪입니다. 5도 이상·곡 노드·레이저 관통·부스트 통과는 ★ 체인 +2 (별 +1), 아무 줄도 못 울리면 −1 (3점마다 한 단계). ×5 RINGING · ×10 SYMPATHY — 꼬리가 무지개가 되고 🛡가 생겨 한 번은 ★를 치르고 살아납니다.<br><b>오늘은 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
       todayCourse: '오늘의 코스', dailyCourse: '데일리 코스', best: '오늘의 최고 기록',
       start: '오늘의 코스 시작', over: 'GAME OVER', share: '📤 점수 공유하기', retry: '다시 도전',
       copied: '점수가 복사됐어요 — 친구에게 도전장을! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n오늘의 코스에서 {score}점 기록!\n같은 코스에서 나를 이겨보세요 👉 {url}',
+      shareText: '🎐 와이어벨 {date}\n{score}점 · ♪ {tune}\n{strips}\n{url}',
+      tuneLine: '♪ 오늘의 곡 {n}/{m}',
+      playHarp: '🎐 내 연주 듣기', soundOn: '🔊 소리를 켜면 훨씬 좋아요 — 눌러서 켜기',
       lbTitle: '🏆 글로벌 Top 10', yourName: '이름', submit: '등록', saved: '저장 완료!', loading: '불러오는 중…', lbError: '리더보드 오프라인',
       newBest: '🏆 신기록!', rankIn: '🔥 글로벌 TOP 10 진입 점수예요 — 등록하세요!', rankNeed: '글로벌 TOP 10까지 {n}점', streak: '🔥 {n}일 연속 플레이!',
       revive: '🚀 이어하기 (무료 1회)', skipRevive: '괜찮아요', reached: '게이트 {n}번까지 도달',
@@ -538,71 +551,71 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
-      howto: '押すと上昇、離すと下降。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>⭐ 星は倍率アップ · 壁の通路は2〜3個のことも · 🔴 レーザーはブレーキで待とう!<br><b>今日のコースは世界中みんな同じ。</b>',
+      howto: '押すと上昇、離すと下降。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>🎐 通路はどれも弦。目印をぴったり通ると弦が鳴る — 壁に近い目印ほど高得点、白い輪は今日の曲 ♪。⭐ 星は倍率アップ · 🔴 レーザーはブレーキで待とう!<br><b>今日のコースと曲は世界中みんな同じ。</b>',
       todayCourse: '今日のコース', dailyCourse: 'デイリーコース', best: '今日のベスト',
       start: '今日のコースをプレイ', over: 'GAME OVER', share: '📤 スコアをシェア', retry: 'リトライ',
       copied: 'スコアをコピーしました — 友達に挑戦状を! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n今日のコースで{score}点!\n同じコースで勝負しよう 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score}点 · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 世界Top 10', yourName: '名前', submit: '登録', saved: '保存しました!', loading: '読み込み中…', lbError: 'ランキングはオフライン',
       newBest: '🏆 自己ベスト!', rankIn: '🔥 世界TOP 10入りのスコア — 登録しよう!', rankNeed: '世界TOP 10まであと{n}点', streak: '🔥 {n}日連続プレイ!',
       revive: '🚀 コンティニュー(無料1回)', skipRevive: 'やめる', reached: 'ゲート{n}まで到達',
       rotate: '📱 スマホを横向きにしてください!', nextCourse: '🌍 次のコースまで {t}', yRank: '🏅 昨日: 世界{n}位!' },
     zh: { name: '中文',
-      howto: '按住上升，松开下降。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>⭐ 星星提升倍率 · 墙可能有2~3个通道 · 🔴 用刹车等激光熄灭!<br><b>今天全世界玩的是同一条赛道。</b>',
+      howto: '按住上升，松开下降。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>🎐 每个通道都是一根弦。精准穿过标记就能拨响它 — 越靠近墙壁分数越高，白圈是今日之曲 ♪。⭐ 星星提升倍率 · 🔴 用刹车等激光熄灭!<br><b>今天全世界玩的是同一条赛道、同一首曲子。</b>',
       todayCourse: '今日赛道', dailyCourse: '每日赛道', best: '今日最佳',
       start: '开始今日挑战', over: 'GAME OVER', share: '📤 分享成绩', retry: '再试一次',
       copied: '成绩已复制 — 向朋友发起挑战! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n我在今日赛道拿了{score}分!\n来同一条赛道击败我 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score}分 · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 全球Top 10', yourName: '你的名字', submit: '提交', saved: '已保存!', loading: '加载中…', lbError: '排行榜离线',
       newBest: '🏆 新纪录!', rankIn: '🔥 这是全球TOP 10的分数 — 快提交!', rankNeed: '距全球TOP 10还差{n}分', streak: '🔥 连续玩了{n}天!',
       revive: '🚀 继续 (免费1次)', skipRevive: '放弃', reached: '到达第{n}道门',
       rotate: '📱 请把手机横过来!', nextCourse: '🌍 距新赛道 {t}', yRank: '🏅 昨天: 世界第{n}名!' },
     es: { name: 'Español',
-      howto: 'Mantén pulsado para subir, suelta para bajar.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>⭐ Las estrellas suben el multiplicador · los muros pueden tener 2–3 huecos · 🔴 ¡espera los láseres frenando!<br><b>Hoy todo el mundo juega el mismo recorrido.</b>',
+      howto: 'Mantén pulsado para subir, suelta para bajar.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>🎐 Cada hueco es una cuerda: pasa justo por una marca para hacerla sonar — cuanto más cerca del muro, más puntos; el anillo blanco es la melodía de hoy ♪. ⭐ Las estrellas suben el multiplicador · 🔴 ¡espera los láseres frenando!<br><b>Hoy todo el mundo juega el mismo recorrido y la misma melodía.</b>',
       todayCourse: 'Recorrido de hoy', dailyCourse: 'recorrido diario', best: 'Mejor de hoy',
       start: 'JUGAR EL RECORRIDO DE HOY', over: 'GAME OVER', share: '📤 Compartir puntuación', retry: 'Reintentar',
       copied: '¡Puntuación copiada — reta a un amigo! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n¡Hice {score} puntos en el recorrido de hoy!\nSupérame en el mismo recorrido 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Top 10 Global', yourName: 'Tu nombre', submit: 'Enviar', saved: '¡Guardado!', loading: 'Cargando…', lbError: 'Ranking sin conexión',
       newBest: '🏆 ¡NUEVO RÉCORD!', rankIn: '🔥 ¡Puntuación de TOP 10 global — envíala!', rankNeed: '{n} pts para el TOP 10 global', streak: '🔥 ¡Racha de {n} días!',
       revive: '🚀 CONTINUAR (gratis ×1)', skipRevive: 'No, gracias', reached: 'Llegaste a la puerta {n}',
       rotate: '📱 ¡Gira tu móvil!', nextCourse: '🌍 Nuevo recorrido en {t}', yRank: '🏅 Ayer: ¡#{n} del mundo!' },
     pt: { name: 'Português',
-      howto: 'Segure para subir, solte para descer.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>⭐ Estrelas aumentam o multiplicador · muros podem ter 2–3 aberturas · 🔴 espere os lasers freando!<br><b>Hoje o mundo inteiro joga o mesmo percurso.</b>',
+      howto: 'Segure para subir, solte para descer.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>🎐 Cada abertura é uma corda: passe bem em cima de uma marca para fazê-la soar — quanto mais perto do muro, mais pontos; o anel branco é a melodia de hoje ♪. ⭐ Estrelas aumentam o multiplicador · 🔴 espere os lasers freando!<br><b>Hoje o mundo inteiro joga o mesmo percurso e a mesma melodia.</b>',
       todayCourse: 'Percurso de hoje', dailyCourse: 'percurso diário', best: 'Melhor de hoje',
       start: 'JOGAR O PERCURSO DE HOJE', over: 'GAME OVER', share: '📤 Compartilhar pontuação', retry: 'Tentar de novo',
       copied: 'Pontuação copiada — desafie um amigo! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nFiz {score} pontos no percurso de hoje!\nMe supere no mesmo percurso 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Top 10 Global', yourName: 'Seu nome', submit: 'Enviar', saved: 'Salvo!', loading: 'Carregando…', lbError: 'Ranking offline',
       newBest: '🏆 NOVO RECORDE!', rankIn: '🔥 Pontuação de TOP 10 global — envie!', rankNeed: '{n} pts para o TOP 10 global', streak: '🔥 Sequência de {n} dias!',
       revive: '🚀 CONTINUAR (grátis ×1)', skipRevive: 'Não, obrigado', reached: 'Chegou ao portão {n}',
       rotate: '📱 Vire o celular de lado!', nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!' },
     fr: { name: 'Français',
-      howto: 'Maintenez pour monter, relâchez pour descendre.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>⭐ Les étoiles montent le multiplicateur · les murs peuvent avoir 2–3 passages · 🔴 attendez les lasers en freinant !<br><b>Aujourd\'hui, le monde entier joue le même parcours.</b>',
+      howto: 'Maintenez pour monter, relâchez pour descendre.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>🎐 Chaque passage est une corde : passez pile sur un repère pour la faire sonner — plus il est près du mur, plus il rapporte ; l\'anneau blanc est la mélodie du jour ♪. ⭐ Les étoiles montent le multiplicateur · 🔴 attendez les lasers en freinant !<br><b>Aujourd\'hui, le monde entier joue le même parcours et la même mélodie.</b>',
       todayCourse: "Parcours du jour", dailyCourse: 'parcours quotidien', best: "Record du jour",
       start: 'JOUER LE PARCOURS DU JOUR', over: 'GAME OVER', share: '📤 Partager le score', retry: 'Réessayer',
       copied: 'Score copié — défiez un ami ! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nJ\'ai fait {score} points sur le parcours du jour !\nBats-moi sur le même parcours 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score} pts · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Top 10 Mondial', yourName: 'Votre nom', submit: 'Envoyer', saved: 'Enregistré !', loading: 'Chargement…', lbError: 'Classement hors ligne',
       newBest: '🏆 NOUVEAU RECORD !', rankIn: '🔥 Score digne du TOP 10 mondial — envoyez-le !', rankNeed: '{n} pts avant le TOP 10 mondial', streak: '🔥 Série de {n} jours !',
       revive: '🚀 CONTINUER (gratuit ×1)', skipRevive: 'Non merci', reached: 'Porte {n} atteinte',
       rotate: '📱 Tournez votre téléphone !', nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !' },
     de: { name: 'Deutsch',
-      howto: 'Halten zum Steigen, loslassen zum Sinken.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>⭐ Sterne erhöhen den Multiplikator · Wände können 2–3 Öffnungen haben · 🔴 Laser mit der Bremse abwarten!<br><b>Heute spielt die ganze Welt denselben Kurs.</b>',
+      howto: 'Halten zum Steigen, loslassen zum Sinken.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>🎐 Jede Öffnung ist eine Saite: Flieg genau durch eine Markierung, um sie klingen zu lassen — je näher an der Wand, desto mehr Punkte; der weiße Ring ist die Melodie des Tages ♪. ⭐ Sterne erhöhen den Multiplikator · 🔴 Laser mit der Bremse abwarten!<br><b>Heute spielt die ganze Welt denselben Kurs und dieselbe Melodie.</b>',
       todayCourse: 'Heutiger Kurs', dailyCourse: 'Tageskurs', best: 'Tagesbestwert',
       start: 'HEUTIGEN KURS SPIELEN', over: 'GAME OVER', share: '📤 Score teilen', retry: 'Nochmal',
       copied: 'Score kopiert — fordere einen Freund heraus! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nIch habe {score} Punkte auf dem heutigen Kurs!\nSchlag mich auf demselben Kurs 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score} Pkt. · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Globale Top 10', yourName: 'Dein Name', submit: 'Senden', saved: 'Gespeichert!', loading: 'Laden…', lbError: 'Rangliste offline',
       newBest: '🏆 NEUER REKORD!', rankIn: '🔥 Das ist ein globaler TOP-10-Score — einreichen!', rankNeed: 'Noch {n} Punkte bis zu den globalen TOP 10', streak: '🔥 {n}-Tage-Serie!',
       revive: '🚀 WEITER (gratis ×1)', skipRevive: 'Nein danke', reached: 'Tor {n} erreicht',
       rotate: '📱 Handy quer drehen!', nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!' },
     ru: { name: 'Русский',
-      howto: 'Держите — подъём, отпустите — спуск.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>⭐ Звёзды повышают множитель · в стенах бывает 2–3 прохода · 🔴 пережидайте лазеры на тормозе!<br><b>Сегодня весь мир играет на одной трассе.</b>',
+      howto: 'Держите — подъём, отпустите — спуск.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>🎐 Каждый проход — это струна: пролетите точно через метку, и она зазвучит — чем ближе к стене, тем больше очков; белое кольцо — мелодия дня ♪. ⭐ Звёзды повышают множитель · 🔴 пережидайте лазеры на тормозе!<br><b>Сегодня весь мир играет на одной трассе под одну мелодию.</b>',
       todayCourse: 'Трасса дня', dailyCourse: 'ежедневная трасса', best: 'Лучший за день',
       start: 'ИГРАТЬ ТРАССУ ДНЯ', over: 'GAME OVER', share: '📤 Поделиться счётом', retry: 'Ещё раз',
       copied: 'Счёт скопирован — вызовите друга! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nЯ набрал {score} на трассе дня!\nПобей меня на той же трассе 👉 {url}',
+      shareText: '🎐 WIREBELL {date}\n{score} очк. · ♪ {tune}\n{strips}\n{url}',
       lbTitle: '🏆 Мировой Топ-10', yourName: 'Ваше имя', submit: 'Отправить', saved: 'Сохранено!', loading: 'Загрузка…', lbError: 'Рейтинг офлайн',
       newBest: '🏆 НОВЫЙ РЕКОРД!', rankIn: '🔥 Это результат мирового ТОП-10 — отправьте его!', rankNeed: '{n} очков до мирового ТОП-10', streak: '🔥 Серия: {n} дн.!',
       revive: '🚀 ПРОДОЛЖИТЬ (бесплатно ×1)', skipRevive: 'Нет, спасибо', reached: 'Достигнуты врата {n}',
@@ -637,6 +650,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     document.getElementById('btn-start').textContent = T('start');
     document.getElementById('over-label').textContent = T('over');
     document.getElementById('btn-share').textContent = T('share');
+    document.getElementById('btn-harp').textContent = T('playHarp');
+    document.getElementById('btn-sound').textContent = T('soundOn');
     document.getElementById('btn-retry').textContent = T('retry');
     document.getElementById('lb-title').textContent = T('lbTitle');
     document.getElementById('lb-name').placeholder = T('yourName');
@@ -710,6 +725,18 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
   // ---------- 상태 ----------
   const NEONS = ['#00f0ff', '#ff2df7', '#ffe14d', '#39ff88', '#6a5bff'];
+  // WIREBELL 팔레트 — 줄·노드·울림·하프 띠는 전부 여기서 색을 꺼낸다 (아트 패스가 이 표만 고치면 되게)
+  const PAL = {
+    string: '#f4ead2',                      // 쉬는 줄
+    h: ['#8d877a', '#b8b2a3', '#f4ead2', '#6fd3bd', '#ef8f5f', '#ffd24a'],
+         // 차수별: 0 빈 통과, 1 버즈, 2 옥타브, 3 5도, 4 두 옥타브, 5 골드
+    mel: '#ffffff',
+  };
+  const HARM_COL = PAL.h;
+  const HARM_LABEL = ['', '', 'OCTAVE', 'FIFTH', '2× OCTAVE', 'GOLD'];
+  // 하프 띠: 게임오버·공유용 글자와 HUD 막대 높이 (코드 0 빈 통과 · 1 버즈 · 2..5 차수)
+  const HARP_GLYPH = ['·', '▁', '▂', '▄', '▆', '█'];
+  const HARP_BAR_H = [2, 4, 8, 13, 18, 24];
   // 점수 체계가 바뀌어 옛 기록과 자릿수가 다르므로 키를 분리한다
   let state = 'idle';            // idle | play | over
   let gates = [], particles = [], coins = [], popups = [];
@@ -724,11 +751,20 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let holdMin = 0;
   let gatesPassed = 0, mult = 1;
   let shakeT = 0;
+  // 이번 런의 하프 기록 — 게이트 하나에 한 칸. 코드 0 빈 통과 · 1 버즈 · 2..5 깨끗한 차수, 오늘의 곡이면 +8.
+  // 형식화 배열을 미리 잡아 두어 런 도중엔 아무것도 새로 만들지 않는다.
+  const HARP_MAX = 512;
+  const harpLog = new Uint8Array(HARP_MAX), harpHz = new Float32Array(HARP_MAX);
+  let harpN = 0, tuneHits = 0;
+  let beatIdx = -1;                        // 공명(×10) 재타격용 — 마지막으로 본 박 번호
   // ---------- 점수 배분 ----------
   // 예전에는 점수의 63%가 '게이트를 그냥 지나가기'였다. 오래 버티는 사람이 이기는 구조라
   // 가장 안전하고 지루한 플레이가 최적해였다. 이제 기본 통과는 거의 점수를 주지 않고
   // 아슬아슬한 라인·레이저 관통·부스트 통과 같은 실력 플레이가 점수를 만든다.
-  const SC_GATE = 6, SC_STAR = 20, SC_CLOSE = 14, SC_THREAD = 30, SC_BOOST = 10;
+  const SC_GATE = 6, SC_STAR = 20, SC_THREAD = 30, SC_BOOST = 10;
+  // 줄의 배음 점수 (차수 n으로 색인). 벽에 가까운 높은 배음일수록 위험하니 더 준다.
+  // 가운데(옥타브)는 안전한 자리라 점수가 작다 — 예전 CLOSE가 '가장자리'를 보상했던 자리를 배음이 맡는다.
+  const SC_HARM = [0, 0, 8, 18, 28, 40], SC_TUNE = 12;
   // 체인은 실력 플레이 3번에 ★ 한 단계. 밋밋하게 지나가면 1씩 깎이므로
   // 절반 넘게 붙어서 달려야 배율이 오른다 — 안전 운전만으로는 ×10에 닿지 않는다.
   // 실력 +2 · 별 +1 · 밋밋한 통과 −1, 3점마다 한 단계.
@@ -775,7 +811,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let reviveUsed = false, reviveTimer = null;
   let lastRun = null, yRankIdx = -1;       // 언어 재적용용 마지막 게임오버 데이터
   let submitScore = 0;                     // 리더보드에 올라가는 공식 점수 (피니시 라인 기준)
-  const BESTG_KEY = 'neonglide-bestg-' + dateStr;
+  // 하루 단위 키에는 -wb- 를 붙인다 — 같은 날짜의 NEON GLIDE 기록이 섞여 들지 않게
+  const BESTG_KEY = 'neonglide-bestg-wb-' + dateStr;
   let bestG = +(localStorage.getItem(BESTG_KEY) || 0);   // 오늘 최고 도달 게이트
   function throttleNow() {
     const want = keyThrottle !== 0 ? keyThrottle : (mouseBrake || touchBrake ? -1 : (touchBoost ? 1 : 0));
@@ -825,12 +862,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 수치는 봇 4종(가운데 주행 / 가장자리 / +부스트 / 레이저 관통)으로 실제 주행을
     // 측정해 맞췄다. 네 봇 모두 세 런을 1회에 완주하고, 총점은 5,783 ~ 25,925로
     // 4.5배 벌어진다 — 완주 자체는 누구나, 점수는 실력이 가른다.
+    // nodeSet: 줄 위 노드 구성 — 1은 5도·옥타브·5도 고정, 2는 바깥 쌍이 바뀌고, 3은 골드(5배음)까지
     { key: 'r1', len: 26, s0: 195, s1: 380, h0: 190, h1: 132, c0: 1.48, c1: 1.14,
-      gap2: 11, gap3: 999, mover: 18, pulse: 999, laser: 999, dens: 0.55 },
+      gap2: 11, gap3: 999, mover: 18, pulse: 999, laser: 999, dens: 0.55, nodeSet: 1 },
     { key: 'r2', len: 50, s0: 225, s1: 480, h0: 172, h1: 108, c0: 1.50, c1: 1.06,
-      gap2: 10, gap3: 34, mover: 14, pulse: 28, laser: 22, dens: 0.85 },
+      gap2: 10, gap3: 34, mover: 14, pulse: 28, laser: 22, dens: 0.85, nodeSet: 2 },
     { key: 'r3', len: 40, s0: 270, s1: 500, h0: 162, h1: 104, c0: 1.42, c1: 1.04,
-      gap2: 6, gap3: 20, mover: 10, pulse: 12, laser: 12, dens: 0.90 },
+      gap2: 6, gap3: 20, mover: 10, pulse: 12, laser: 12, dens: 0.90, nodeSet: 3 },
   ];
   const RUN_N = RUNS.length;
   let runIdx = 0;                   // 지금 달리는 런 (0..2)
@@ -862,9 +900,90 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let courseMax = 0;          // 이론상 만점 — 메달 기준선의 분모
   let coursePar = 0;          // 순항으로 완주했을 때의 예상 시간(초)
   let overRng = null;         // 오버드라이브 전용 난수 (순위와 무관)
+  let overTr = null;          // 오버드라이브 게이트의 노드 전용 난수
+  let overMelPrev = 0;        // 오버드라이브에서 이어 가는 멜로디의 직전 음 (log2 Hz)
+
+  // ---------- 오늘의 조율 (줄·노드·멜로디) ----------
+  // 줄마다 음높이가 있고, 그 음은 오늘의 조성과 코드 진행에서 나온다.
+  // 조성·진행·모티프는 날짜만으로 정해져 세 런이 같은 곡을 공유한다 — 하루에 한 곡.
+  const PROGS = [            // [조성 근음에서 몇 반음 위, 성격 0 = 단조 / 1 = 장조]
+    [[0,0],[8,1],[3,1],[10,1]],   // i VI III VII
+    [[0,1],[7,1],[9,0],[5,1]],    // I V vi IV
+    [[0,0],[5,0],[10,1],[3,1]],   // i iv VII III
+    [[0,1],[9,0],[5,1],[7,1]],    // I vi IV V
+    [[0,0],[10,1],[8,1],[10,1]],  // i VII VI VII
+    [[0,1],[5,1],[9,0],[7,1]],    // I IV vi V
+  ];
+  // 코드 4개의 근음(Hz)과 장단. 근음은 옥타브를 접어 [98, 196) 안에 둔다.
+  const CHORD_ROOT = new Float64Array(4), CHORD_MAJ = new Uint8Array(4);
+  {
+    const rk = mulberry32(hashStr('WIREBELL-KEY:' + dateStr));
+    const key = (rk() * 12) | 0;
+    const prog = PROGS[(rk() * PROGS.length) | 0];
+    for (let c = 0; c < 4; c++) {
+      let f = 98 * 2 ** ((key + prog[c][0]) / 12);
+      while (f >= 196) f /= 2;
+      CHORD_ROOT[c] = f;
+      CHORD_MAJ[c] = prog[c][1];
+    }
+  }
+  // 오늘의 모티프: 8걸음의 윤곽(옥타브 단위). 게이트마다 한 걸음씩 멜로디가 움직인다.
+  const MOTIF = new Float64Array(8);
+  {
+    const rm = mulberry32(hashStr('WIREBELL-MOTIF:' + dateStr));
+    const STEPS = [-0.5, -0.25, 0, 0.25, 0.5];
+    for (let k = 0; k < 8; k++) MOTIF[k] = STEPS[(rm() * STEPS.length) | 0];
+  }
+  const MEL_LO = Math.log2(260), MEL_HI = Math.log2(1500);
+  const BEAT = 60 / 126;                   // 배경 음악 한 박 (초) — 노드 깜빡임과 공명 재타격의 박자
+  // 게이트 i의 코드: 두 게이트마다 다음 코드로
+  function chordOf(i) { return ((i - 1) >> 1) % 4; }
+  // 노드 주파수. 골드(5배음)는 실제 5배음 대신 템퍼드 3도를 쓴다 — 단조 코드에서 장3도가 부딪히지 않게.
+  function nodeHz(f0, n, major) {
+    return n < 5 ? f0 * n : f0 * 4 * (major ? 2 ** (4 / 12) : 2 ** (3 / 12));
+  }
+  // 통로 하나의 노드 구성 (f = 위 캡에서 잰 줄 길이 비율, n = 배음 차수). f 순으로 정렬돼 있다.
+  // 지오메트리 난수(r)가 아닌 별도 난수(tr)만 써서, 노드를 바꿔도 코스 모양은 그대로다.
+  function makeNodes(tr, set) {
+    if (set === 1) return [{ f: 1 / 3, n: 3 }, { f: 1 / 2, n: 2 }, { f: 2 / 3, n: 3 }];
+    let top, bot;
+    const rr = tr();
+    if (rr < 0.45) { top = { f: 1 / 3, n: 3 }; bot = { f: 2 / 3, n: 3 }; }
+    else if (rr < 0.80) { top = { f: 1 / 4, n: 4 }; bot = { f: 3 / 4, n: 4 }; }
+    else if (tr() < 0.5) { top = { f: 1 / 3, n: 3 }; bot = { f: 3 / 4, n: 4 }; }
+    else { top = { f: 1 / 4, n: 4 }; bot = { f: 2 / 3, n: 3 }; }
+    if (set === 3 && tr() < 0.25) {
+      if (tr() < 0.5) top = { f: 1 / 5, n: 5 }; else bot = { f: 4 / 5, n: 5 };
+    }
+    return [top, { f: 1 / 2, n: 2 }, bot];
+  }
+  // 게이트 하나에 오늘의 곡 노드를 고른다. prev = 직전 멜로디 음(log2 Hz), 첫 게이트면 null.
+  // 옥타브(가운데)에는 작은 벌점을 줘서 멜로디가 안전한 가운데에만 머물지 않게 한다.
+  function assignMel(spec, prev) {
+    if (prev === null) prev = Math.log2(spec.gaps[0].f0 * 3);
+    const target = Math.max(MEL_LO, Math.min(MEL_HI, prev + MOTIF[(spec.idx - 1) % 8]));
+    let best = Infinity, bg = 0, bn = 0, bl = prev;
+    for (let gi = 0; gi < spec.gaps.length; gi++) {
+      const gp = spec.gaps[gi];
+      for (let ni = 0; ni < gp.nodes.length; ni++) {
+        const nd = gp.nodes[ni];
+        const l = Math.log2(nodeHz(gp.f0, nd.n, spec.major));
+        const cost = Math.abs(l - target) + (nd.n === 2 ? 0.15 : 0);
+        if (cost < best) { best = cost; bg = gi; bn = ni; bl = l; }
+      }
+    }
+    spec.mel = { gi: bg, ni: bn };
+    return bl;
+  }
+  // 스펙 게이트의 멜로디 음(Hz)
+  function melHz(spec) {
+    const gp = spec.gaps[spec.mel.gi];
+    return nodeHz(gp.f0, gp.nodes[spec.mel.ni].n, spec.major);
+  }
 
   // 게이트 스펙 하나. i만으로 난이도가 정해지므로 주행 방식과 무관하게 동일하다.
-  function makeGateSpec(r, i, anchor) {
+  // r = 지오메트리 난수, tr = 노드·조율 난수 (서로 따로 돌아 한쪽을 바꿔도 다른 쪽이 밀리지 않는다)
+  function makeGateSpec(r, tr, i, anchor) {
     const p = Math.min(1, (i - 1) / (CUR.len - 1));
     const k = Math.min(1, Math.max(0, i - CUR.len) / 60);   // 오버드라이브 가중
     const margin = 70;
@@ -902,6 +1021,20 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     };
     if (i >= CUR.mover && r() < (0.12 + 0.38 * p + 0.1 * k) * CUR.dens) spec.amp = 32 + 78 * p + 20 * k;
     if (i >= CUR.pulse && r() < (0.10 + 0.30 * p + 0.1 * k) * CUR.dens) spec.pulseAmp = 0.09 + 0.13 * p;
+    // 줄의 노드와 음높이. 긴 줄은 낮게, 짧은 줄은 한 옥타브 높게 — 코스가 좁아질수록 음이 올라간다.
+    // 길이는 스펙의 반높이로 잰다 (펄스로 출렁이는 값이 아니라) — 음높이가 주행과 무관하게 고정되도록.
+    const ch = chordOf(i);
+    spec.chord = ch;
+    spec.major = CHORD_MAJ[ch];
+    let gold = false;
+    for (let j = 0; j < gaps.length; j++) {
+      const gp = gaps[j];
+      gp.nodes = makeNodes(tr, CUR.nodeSet);
+      gp.f0 = CHORD_ROOT[ch] * (2 * gp.half >= 280 ? 1 : 2);
+      for (let q = 0; q < gp.nodes.length; q++) if (gp.nodes[q].n === 5) gold = true;
+    }
+    // 골드 노드는 벽 가까이에 있다 — 통로가 크게 출렁이면 노드가 미끄러져 불공정해지므로 펄스를 줄인다
+    if (gold && spec.pulseAmp > 0) spec.pulseAmp = Math.min(spec.pulseAmp, 0.08);
     // 레이저: 다중 통로면 한 통로를 통째로, 단일 통로면 틈의 55%만 (브레이크로 타이밍 조절)
     const rl = r();
     if (nGaps >= 2 && i >= CUR.laser + 2 && rl < (0.18 + 0.34 * p + 0.1 * k) * CUR.dens) {
@@ -928,14 +1061,18 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
 
   function buildCourse(ri) {
-    const r = mulberry32(hashStr('NEONGLIDE-DAILY-v3:' + dateStr + ':' + RUNS[ri].key));
+    const r = mulberry32(hashStr('WIREBELL-DAILY-v1:' + dateStr + ':' + RUNS[ri].key));
+    const tr = mulberry32(hashStr('WIREBELL-TUNE:' + dateStr + ':' + RUNS[ri].key));
     const list = [];
     let anchor = H / 2;
     for (let i = 1; i <= RUNS[ri].len; i++) {
-      const made = makeGateSpec(r, i, anchor);
+      const made = makeGateSpec(r, tr, i, anchor);
       anchor = made.anchor;
       list.push(made.spec);
     }
+    // 오늘의 곡: 게이트 스펙이 다 만들어진 뒤에 한 번에 고른다 (게이트마다 노드 하나)
+    let prev = null;
+    for (let i = 0; i < list.length; i++) prev = assignMel(list[i], prev);
     return list;
   }
 
@@ -946,24 +1083,43 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     return t;
   }
 
-  // 이론상 만점: 모든 게이트에서 CLOSE+BOOST, 레이저는 전부 관통, 별은 전부 획득,
-  // 체인이 한 번도 끊기지 않았을 때. 메달 기준선은 이 값의 비율로 정해진다.
+  // 이론상 만점: 모든 게이트에서 가장 값진 노드(오늘의 곡 포함)를 깨끗이 울리고 부스트로 통과,
+  // 레이저는 전부 관통, 별은 전부 획득, 체인이 한 번도 끊기지 않았을 때.
+  // 메달 기준선은 이 값의 비율로 정해진다.
   function estimateMax(list) {
     let c = 0, total = 0;
     for (const spec of list) {
       for (let j = 0; j < spec.coins.length; j++) { total += SC_STAR * multOf(c); c++; }
-      let per = SC_GATE + SC_CLOSE + SC_BOOST;
+      let best = 0, gold = false;
+      for (let gi = 0; gi < spec.gaps.length; gi++) {
+        const nodes = spec.gaps[gi].nodes;
+        for (let ni = 0; ni < nodes.length; ni++) {
+          const v = SC_HARM[nodes[ni].n] + (spec.mel && spec.mel.gi === gi && spec.mel.ni === ni ? SC_TUNE : 0);
+          // 값이 같으면 골드를 고른다 — 체인이 더 크게 오르는 쪽이 진짜 상한이다
+          if (v > best || (v === best && nodes[ni].n === 5)) { best = v; gold = nodes[ni].n === 5; }
+        }
+      }
+      let per = SC_GATE + best + SC_BOOST;
       if (spec.gaps.some(g => g.laser)) per += SC_THREAD;
-      total += per * multOf(c); c++;
+      total += per * multOf(c);
+      c += gold ? CHAIN_SKILL + 1 : CHAIN_SKILL;
     }
     return total + 1000;          // 완주 보너스 (타임 보너스는 제외 — 사람마다 다름)
   }
 
   let overAnchor = 0;
+  // 이번 런에서 이미 만든 오버드라이브 스펙. 피니시 근처에서 부활하면 같은 번호의 게이트를 다시 까는데,
+  // 그때 난수를 이어서 뽑으면 모양·노드·곡이 부활하지 않은 런과 달라진다 — 만든 건 다시 꺼내 쓴다.
+  let overSpecs = [];
   function nextSpec(i) {
     if (i <= CUR.len) return course[i - 1];
-    const made = makeGateSpec(overRng, i, overAnchor);
+    const j = i - CUR.len - 1;
+    if (j < overSpecs.length) return overSpecs[j];
+    const made = makeGateSpec(overRng, overTr, i, overAnchor);
     overAnchor = made.anchor;
+    // 오버드라이브에서도 곡은 이어진다 — 코스 마지막 음에서 같은 모티프로 계속 걷는다
+    overMelPrev = assignMel(made.spec, overMelPrev);
+    overSpecs.push(made.spec);
     return made.spec;
   }
 
@@ -971,6 +1127,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const GAP_TOP = new Float64Array(16), GAP_BOT = new Float64Array(16), GAP_HALF = new Float64Array(16);
   const CAPS = new Float64Array(1024);
   let LS_A = 0, LS_B = 0;        // laserSegTo의 결과
+  // 화면 위 줄(통로) 목록 — 쉬는 줄·울림·노드를 각각 한 번에 모아 그리려고 프레임마다 여기에 적는다
+  const STR_MAX = 64;
+  const STR_X = new Float64Array(STR_MAX), STR_T = new Float64Array(STR_MAX), STR_B = new Float64Array(STR_MAX);
+  const STR_K = new Int8Array(STR_MAX), STR_W = new Uint8Array(STR_MAX);   // 게이트 안 통로 번호 · 울림 파형으로 그릴지
+  const STR_GP = new Array(STR_MAX).fill(null), STR_G = new Array(STR_MAX).fill(null);
   function spawnGate(spec, x) {
     const g = makeGate(spec, x);
     g.sorted = g.gaps.slice().sort((a, b) => a.cy - b.cy);   // 통로는 겹치지 않아 위→아래 순서가 고정
@@ -981,12 +1142,22 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       x, idx: spec.idx,
       gaps: spec.gaps.map(g => ({
         cy: g.cy, half: g.half, segTop: g.segTop,
-        laser: g.laser ? { full: g.laser.full, pulse: g.laser.pulse } : null
+        laser: g.laser ? { full: g.laser.full, pulse: g.laser.pulse } : null,
+        nodes: g.nodes, f0: g.f0,          // 노드 배열은 스펙과 공유한다 (읽기 전용)
+        // 줄의 울림 상태. 통로마다 하나를 여기서 미리 만들어 두고 판정 때 값만 바꾼다.
+        ring: { on: false, n: 1, kind: 0, amp: 0, t0: 0, flash: 0, hz: 0 }
       })),
       color: spec.color, passed: false,
       pulse: spec.pulse, amp: spec.amp, phase: spec.phase, pulseAmp: spec.pulseAmp,
       finish: spec.idx === CUR.len,
-      numStr: '' + spec.idx
+      numStr: '' + spec.idx,
+      major: spec.major,
+      mg: spec.mel ? spec.mel.gi : -1, mn: spec.mel ? spec.mel.ni : -1,   // 오늘의 곡 노드 (통로·노드 번호)
+      // 줄 아래를 지나는 동안 본 가장 좋은 결과 (프레임마다 객체를 만들지 않도록 스칼라로 둔다)
+      // bk 종류 0 빈/1 버즈/2 깨끗 · bn 차수 · bm 곡 노드 · bv 점수(−1 = 아직 통로 안에서 잰 적 없음) · bg 통로 · bi 노드
+      bk: 0, bn: 0, bm: 0, bv: -1, bg: -1, bi: -1,
+      thr: false, bst: false,               // 꺼진 레이저 구간 관통 · 부스트 상태로 통과
+      rung: false, hz: 0                    // 기체 중심을 지나며 울렸나 · 그때 낸 음(Hz) — 하프 기록이 이 값을 쓴다
     };
   }
 
@@ -1003,8 +1174,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let ghostRec = [], ghostMine = null, ghostWorld = null, ghostWorldName = '';
   let worldGhosts = [];              // 월드 1위의 런별 궤적
   let worldTop = 0, worldTopName = '', worldTopLoaded = false;   // 오늘 세계 1위 합계
-  function ghostKey(ri) { return 'ng-ghost-' + dateStr + '-' + RUNS[ri].key; }
-  function ghostScoreKey(ri) { return 'ng-ghostscore-' + dateStr + '-' + RUNS[ri].key; }
+  function ghostKey(ri) { return 'ng-ghost-wb-' + dateStr + '-' + RUNS[ri].key; }
+  function ghostScoreKey(ri) { return 'ng-ghostscore-wb-' + dateStr + '-' + RUNS[ri].key; }
+  // 런별 베스트의 하프 띠 — 공유 문구에 쓴다
+  function harpKey(ri) { return 'ng-harp-wb-' + dateStr + '-' + RUNS[ri].key; }
   // 부활하면 코스가 앞으로 밀려 거리-y 대응이 깨진다 — 그 지점에서 기록을 얼린다
   let ghostFrozen = false, ghostFreezeScore = 0;
   function ghostSample() {
@@ -1054,7 +1227,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 오늘의 런별 기록. b[i] = 최고 공식 점수, c[i] = 완주 여부.
   // 순위에 올라가는 값은 b의 합이므로 어느 런을 개선해도 총점은 단조 증가한다
   // — 그래서 '개선만 허용'하는 리더보드 규칙이 그대로 통한다.
-  const RUN_KEY = 'ng-runs-' + dateStr;
+  const RUN_KEY = 'ng-runs-wb-' + dateStr;
   let runBest = [], runClear = [];
   for (let i = 0; i < RUN_N; i++) { runBest.push(0); runClear.push(false); }
   try {
@@ -1078,15 +1251,23 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
   const DAY_KEY = 'ng-days';
   // 이론상 만점 대비 동·은·금·플래티넘. 런 하나에도, 하루 총점에도 같은 비율을 쓴다.
-  // 봇으로 실제 주행을 측정해 맞춘 값 — 세 런을 가운데로만 안전하게 완주하면 9%(동),
-  // 가장자리를 노리면 32%(금 직전), 부스트까지 쓰면 40%. 플래티넘 44%는 봇보다
-  // 잘 달려야 닿는다.
-  const MEDAL_CUT = [0.07, 0.20, 0.31, 0.44];
+  // WIREBELL 봇 4종으로 2026-12-01부터 30일 × 세 런을 1/60초씩 실제로 달려 맞춘 값이다
+  // (부활 없음, 네 봇 모두 90런 전부 완주). 하루 총점 ÷ 만점, 평균(최저~최고):
+  //   가운데(옥타브)만 22.4%(12.6~32.5) → 동 선을 조금 넘는다 (30일 중 29일 동)
+  //   5도만 노리기 44.7%(41.0~48.9) → 은 (30일 모두)
+  //   가장 비싼 노드(오늘의 곡·레이저 관통 포함) 51.3%(44.8~56.4) → 금 바로 아래 (30일 중 1일만 금)
+  //   거기에 부스트 통과까지 63.4%(58.3~70.4) → 금 (30일 모두)
+  // 플래티넘 75%는 가장 잘 달린 봇의 가장 좋은 날보다도 위다 — 봇보다 잘 달려야(별을 줍고 레이저를 더 뚫어야) 닿는다.
+  // 봇은 게이트의 움직임을 미리 아는 완벽한 조종사라, 사람의 체감 점수는 이보다 낮게 깔린다.
+  const MEDAL_CUT = [0.17, 0.40, 0.55, 0.75];
   const MEDAL_ICON = ['', '🥉', '🥈', '🥇', '💎'];
   function loadDays() { try { return JSON.parse(localStorage.getItem(DAY_KEY) || '{}'); } catch (_) { return {}; } }
   function saveDay(rec) {
     const d = loadDays(), prev = d[dateStr];
-    if (prev && prev.s >= rec.s) return;
+    // ng-days는 NEON GLIDE 시절의 달력·완주 스트릭을 이어 가려고 키를 그대로 쓴다. 그래서 같은 날짜에
+    // 옛 게임 기록이 있을 수 있는데(출시 당일), 점수 단위가 달라 크기를 비교할 수 없다 — wb 표시가 없는 기록은 덮어쓴다.
+    if (prev && prev.wb && prev.s >= rec.s) return;
+    rec.wb = 1;
     d[dateStr] = rec;
     const keys = Object.keys(d).sort();
     while (keys.length > 60) delete d[keys.shift()];
@@ -1120,8 +1301,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     course = courses[ri];
     coursePar = coursePars[ri];
     courseMax = courseMaxes[ri];
-    overRng = mulberry32(hashStr('NEONGLIDE-OVER:' + dateStr + ':' + CUR.key));
+    overRng = mulberry32(hashStr('WIREBELL-OVER:' + dateStr + ':' + CUR.key));
+    overTr = mulberry32(hashStr('WIREBELL-OVERTUNE:' + dateStr + ':' + CUR.key));
+    overMelPrev = Math.log2(melHz(course[course.length - 1]));
     overAnchor = H / 2;
+    overSpecs = [];
+    harpLog.fill(0); harpHz.fill(0);
+    harpN = 0; tuneHits = 0; beatIdx = -1;
     stars = seededStars(mulberry32(hashStr('STARS:' + dateStr + ':' + CUR.key)));
     gates = [];
     particles = [];
@@ -1152,7 +1338,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (!g.amp) return 0;
     const dy = Math.sin(elapsed * 2.2 + g.phase) * g.amp;
     let minC = Infinity, maxC = -Infinity;
-    for (const gp2 of g.gaps) {
+    for (let k = 0; k < g.gaps.length; k++) {
+      const gp2 = g.gaps[k];
       minC = Math.min(minC, gp2.cy - gp2.half);
       maxC = Math.max(maxC, gp2.cy + gp2.half);
     }
@@ -1164,23 +1351,86 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     return gp2.half * (1 + g.pulseAmp * Math.sin(elapsed * 2.6 + g.pulse));
   }
   const LASER_FRAC = 0.55;
-  // laserSeg와 같지만 배열을 만들지 않고 LS_A·LS_B에 쓴다 (매 프레임 그리기용)
+  // 레이저 구간 [LS_A, LS_B]. 배열을 돌려주지 않고 전역 스칼라에 쓴다 — 충돌·판정·그리기 모두 매 프레임 부르므로
   function laserSegTo(gp2, cy, half) {
     if (gp2.laser.full) { LS_A = cy - half; LS_B = cy + half; return; }
     const segLen = half * 2 * LASER_FRAC;
     if (gp2.segTop) { LS_A = cy - half; LS_B = cy - half + segLen; } else { LS_A = cy + half - segLen; LS_B = cy + half; }
   }
-  function laserSeg(gp2, cy, half) {
-    if (gp2.laser.full) return [cy - half, cy + half];
-    const segLen = half * 2 * LASER_FRAC;
-    return gp2.segTop ? [cy - half, cy - half + segLen] : [cy + half - segLen, cy + half];
-  }
   function laserPhase(l) { return (elapsed + l.pulse) % 1.6; }
   function laserOn(l) { return laserPhase(l) < 0.7; }
   function laserWarn(l) { return laserPhase(l) > 1.35; }
 
-  // ---------- 사운드 (WebAudio 펑키 일렉트로, 외부 파일 없음) ----------
+  // 줄이 기체 아래를 지나는 동안 매 프레임 불린다. 노드는 코(px+16)에서 기체 중심(px)까지만 잰다(withNodes) —
+  // 중심을 넘는 순간 줄을 울려야 소리가 늦지 않고, 창이 짧아야 비스듬히 쓸고 지나가는 것만으로 바깥 노드를 줍지 못한다.
+  // 레이저 관통·부스트는 꼬리(px−12)까지 계속 본다.
+  // 기체가 있는 통로의 노드마다 거리를 재서 깨끗(clean)·버즈(buzz)·빈 통과로 나누고,
+  // 창 전체에서 가장 좋은 결과 하나만 게이트의 스칼라 필드에 남긴다 — 객체를 만들지 않는다.
+  function sampleGate(g, withNodes) {
+    const dy = gateDY(g), y = player.y;
+    for (let k = 0; k < g.gaps.length; k++) {
+      const gp2 = g.gaps[k], half = gapHalf(g, gp2), c = gp2.cy + dy;
+      if (!(y > c - half && y < c + half)) continue;          // 충돌 판정과 같은 통로 기준
+      if (withNodes) {
+        const top = c - half, len = 2 * half;
+        // 허용 오차는 줄 길이에 비례하되 10~18px로 묶는다 (짧은 줄도 노릴 수 있고, 긴 줄도 공짜가 아니게)
+        const tol = Math.max(10, Math.min(18, 0.06 * len));
+        const nodes = gp2.nodes;
+        let lk = 0, lv = 0, ln = 0, lm = 0, li = -1;
+        for (let ni = 0; ni < nodes.length; ni++) {
+          const nd = nodes[ni], d = Math.abs(y - (top + nd.f * len));
+          let kind, val, mel = 0;
+          if (d <= tol) {
+            kind = 2;
+            mel = (k === g.mg && ni === g.mn) ? 1 : 0;
+            val = SC_HARM[nd.n] + (mel ? SC_TUNE : 0);
+          } else if (d <= 2 * tol) {
+            kind = 1;                                             // 버즈는 곡 노드로 치지 않는다
+            val = SC_HARM[nd.n] / 2;
+          } else continue;
+          // 종류가 먼저, 점수는 그다음. 점수부터 보면 5도의 버즈(9)가 깨끗한 옥타브(8)를 이겨서
+          // 옥타브 표식 위를 정확히 지나도 비스듬히 날면 '버즈'가 됐다 — 깨끗이 울린 줄이 항상 이긴다.
+          if (kind > lk || (kind === lk && val > lv)) { lk = kind; lv = val; ln = nd.n; lm = mel; li = ni; }
+        }
+        // 창 전체에서도 같은 순서: 더 깨끗할 때, 같은 종류면 더 높은 점수일 때만 바꾼다 (bv −1 = 아직 못 잰 상태)
+        if (lk > g.bk || (lk === g.bk && lv > g.bv)) { g.bk = lk; g.bv = lv; g.bn = ln; g.bm = lm; g.bg = k; g.bi = li; }
+      }
+      // 레이저 구간 안에 있었다 = 꺼진 틈을 뚫었다 (켜진 레이저는 이보다 먼저 죽인다)
+      if (gp2.laser) { laserSegTo(gp2, c, half); if (y > LS_A && y < LS_B) g.thr = true; }
+      break;
+    }
+    if (speedF > 1.25) g.bst = true;
+  }
+  // 줄이 기체 중심을 지나는 순간 한 번: 노드 판정을 굳히고 그 줄을 울린다 (소리·정상파·진동·불꽃).
+  // 점수와 체인은 꼬리에서 매긴다 — 레이저 관통·부스트는 그때까지 더 볼 수 있다.
+  function ringGate(g, px) {
+    g.rung = true;
+    // 방패로 벽을 뚫고 나와 통로 안에서 잰 적이 없으면 가장 가까운 통로의 줄을 빈 통과로 울린다
+    if (g.bg < 0) {
+      const dy2 = gateDY(g);
+      let bd = Infinity;
+      for (let k = 0; k < g.gaps.length; k++) {
+        const d = Math.abs(g.gaps[k].cy + dy2 - player.y);
+        if (d < bd) { bd = d; g.bg = k; }
+      }
+      g.bk = 0; g.bv = 0;
+    }
+    const kind = g.bk, gp = g.gaps[g.bg];
+    // 빈 통과는 줄의 기음, 버즈·깨끗은 그 노드의 배음을 낸다
+    const hz = kind === 0 ? gp.f0 : nodeHz(gp.f0, g.bn, g.major);
+    const rn = kind === 0 ? 1 : g.bn;     // 울림 모양의 차수 (빈 통과는 기음 = 1)
+    g.hz = hz;
+    // 통로마다 미리 만든 ring 객체의 값만 바꾼다
+    const ring = gp.ring;
+    ring.on = true; ring.n = rn; ring.kind = kind; ring.amp = 1; ring.t0 = elapsed; ring.flash = 0; ring.hz = hz;
+    stringSfx(hz, kind, rn);
+    if (kind === 2) { try { if (isTouch && navigator.vibrate) navigator.vibrate(g.bn >= 4 ? 14 : 8); } catch (_) {} }
+    burst(px, player.y, HARM_COL[kind === 2 ? g.bn : kind], 14);
+  }
+
+  // ---------- 사운드 (WebAudio 오르골 그루브 + 줄 소리, 외부 파일 없음) ----------
   let ac = null, master = null, delaySend = null, musicTimer = null, musicStep = 0;
+  let noiseBuf = null, chimeSend = null;
   // 기본값 = 음소거 (사용자가 명시적으로 켠 경우에만 소리)
   let soundOn = localStorage.getItem('neonglide-sound') === '1';
 
@@ -1199,14 +1449,29 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       dly.connect(fb); fb.connect(dly);
       dly.connect(wet); wet.connect(master);
       delaySend = dly;
+      // 종소리가 메아리로 보내는 몫 — 목소리마다 만들지 않고 하나를 같이 쓴다
+      chimeSend = ac.createGain(); chimeSend.gain.value = 0.35;
+      chimeSend.connect(dly);
+      // 1초짜리 백색 잡음을 한 번만 만들어 두고, 타격마다 그 안의 한 구간만 잘라 쓴다.
+      // 예전엔 셰이커 한 번마다 버퍼를 새로 만들어 채웠다 — 16분음표마다 쓰레기가 쌓였다.
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const nd = noiseBuf.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     }
     if (ac.state === 'suspended') ac.resume();
     if (!musicTimer) musicTimer = setInterval(musicTick, 119);   // 126BPM 16분음표
   }
-  function tone(freq, dur, type, vol, opts) {
+  // 효과음이 나갈 곳. 평소엔 master로 바로 가지만 '내 연주 듣기'를 예약하는 동안만 그 재생 전용 버스로 돌린다
+  // — 재생을 멈출 때 버스만 닫으면 아직 울리지 않은 예약 음까지 한 번에 조용해진다.
+  // 버스는 둘: 마른 소리(sfxOut → master)와 종의 메아리 몫(sfxWet → chimeSend). 실제 플레이에서 버즈·빈 통과는
+  // 메아리 없이 마르게 나므로, 재생에서도 종만 메아리를 받아야 들은 그대로 다시 들린다.
+  let sfxOut = null, sfxWet = null;
+  const NO_OPT = {};
+  // when(오디오 시계 시각)을 주면 그때 울린다. 없거나 이미 지난 시각이면 지금.
+  function tone(freq, dur, type, vol, opts, when) {
     if (!ac || !soundOn) return;
-    opts = opts || {};
-    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+    opts = opts || NO_OPT;
+    const o = ac.createOscillator(), g = ac.createGain(), t0 = Math.max(ac.currentTime, when || 0);
     o.type = type;
     o.frequency.setValueAtTime(freq, t0);
     if (opts.slideTo) o.frequency.exponentialRampToValueAtTime(opts.slideTo, t0 + dur);
@@ -1221,76 +1486,274 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       o.connect(f); node = f;
     }
     node.connect(g);
-    g.connect(opts.echo ? delaySend : master);
-    if (opts.echo) g.connect(master);
+    const out = sfxOut || master;
+    g.connect(opts.echo ? delaySend : out);
+    if (opts.echo) g.connect(out);
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
-  function noiseHit(dur, vol, fType, fFreq, q) {
-    if (!ac || !soundOn) return;
-    const len = (ac.sampleRate * dur) | 0;
-    const buf = ac.createBuffer(1, len, ac.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = ac.createBufferSource(); src.buffer = buf;
+  // 공유 잡음 버퍼의 임의 구간 하나를 필터에 통과시킨다. 감쇠(예전엔 버퍼에 구워 넣던 선형 감쇠)는 게인이 맡는다.
+  function noiseAt(dur, vol, fType, fFreq, q, when) {
+    if (!ac || !soundOn || !noiseBuf) return;
+    const t0 = Math.max(ac.currentTime, when || 0), d = Math.min(dur, 1);
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
     const f = ac.createBiquadFilter(); f.type = fType; f.frequency.value = fFreq; f.Q.value = q || 1;
-    const g = ac.createGain(); g.gain.value = vol;
-    src.connect(f); f.connect(g); g.connect(master);
-    src.start();
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.linearRampToValueAtTime(0, t0 + d);
+    src.connect(f); f.connect(g); g.connect(sfxOut || master);
+    src.start(t0, Math.random() * (1 - d), d);   // 구간 시작은 무작위 — 같은 잡음이 되풀이돼 들리지 않게
   }
-  // 32스텝(2마디) 펑키 그루브 — A마이너
-  const BASS = { 0:[55,.24], 3:[55,.1], 6:[110,.1], 8:[82.41,.22], 11:[55,.1], 14:[98,.12], 16:[55,.24], 19:[55,.1], 22:[110,.1], 24:[87.31,.22], 27:[65.41,.1], 30:[73.42,.12] };
-  const LEAD = { 0:440, 2:523.25, 4:587.33, 6:659.25, 10:523.25, 12:440, 16:659.25, 18:783.99, 20:880, 24:659.25, 26:587.33, 28:523.25 };
-  const STAB = { 6:[220,261.63,329.63,392], 22:[196,246.94,293.66,349.23] };
+  function noiseHit(dur, vol, fType, fFreq, q) { noiseAt(dur, vol, fType, fFreq, q, 0); }
+  // ---------- 종소리 (줄 배음·오르골·별·배율) ----------
+  // 사인 배음 셋(1·2·3배)을 4ms 어택 뒤 지수 감쇠. 높은 배음일수록 빨리 사라져 쇠붙이처럼 맑게 끝난다.
+  // 표는 한 번만 만든다 — 공명(×10) 재타격이 update() 안에서 부르므로 호출마다 배열을 만들지 않는다.
+  const CH_MUL = [1, 2, 3], CH_AMP = [1, 0.28, 0.1], CH_DEC = [1, 0.5, 0.3];
+  // 동시에 울리는 종은 8개까지. 넘치면 그 순간 가장 작게 들리는 종을 30ms에 걸쳐 끄고 목록에서 뺀다.
+  // ×10에서는 박마다 지나온 줄이 다시 울려 종이 금세 쌓인다 — 상한이 없으면 뭉개지고 모바일 오디오가 버벅인다.
+  // 별·배율 효과음과 '내 연주 듣기'는 조금 뒤에 울릴 음을 미리 예약한다. 그래서 '새 종이 시작할 때 아직 끝나지
+  // 않았을' 목소리를 예약분까지 모두 센다 — 지금 울리는 것만 세면 예약 음이 시작되는 순간 8개를 넘긴다.
+  // 예전엔 가장 먼저 시작한 종을 껐다. 그러면 ×10에서 조용한 공명·반짝임 종(0.03~0.05)이 플레이어가 방금 울린
+  // 줄(0.16, 2.6초)을 0.7초 만에 잘라 먹었다 — 가장 중요한 손맛 소리가. 이제 목소리마다 크기와 감쇠를 적어 두고
+  // 지금 들리는 크기(지수 감쇠 추정)가 가장 작은 것을 끈다. 아직 시작 전인 예약 음은 제 크기 그대로 친다.
+  // 자리가 날 때까지 반복해서 끈다 — 한 번에 하나만 끄면, 예약 음이 섞일 때 셈이 8을 한 칸씩 넘긴 채 굳는다.
+  const VOICE_MAX = 8;
+  // { g: 목소리 게인, t: 시작, end: 끝, h: 연주 재생 버스 소속, vol, dec: 감쇠(초), o0..o2: 배음 오실레이터 } (오디오 시계)
+  const voices = [];
+  function claimVoice(when) {
+    const now = ac.currentTime;
+    let n = 0;
+    for (let i = 0; i < voices.length; i++) if (voices[i].end > now) voices[n++] = voices[i];   // 끝난 것은 그때그때 치운다
+    voices.length = n;
+    for (;;) {
+      let live = 0, low = -1, lowA = Infinity;
+      for (let i = 0; i < n; i++) {
+        const v = voices[i];
+        if (v.end <= when) continue;
+        live++;
+        // vol에서 0.0008까지 dec초에 걸쳐 지수로 떨어지는 포락선을 그대로 따른다
+        const a = v.t >= when ? v.vol : v.vol * Math.pow(0.0008 / v.vol, Math.min(1, (when - v.t) / v.dec));
+        if (a < lowA) { lowA = a; low = i; }
+      }
+      if (live < VOICE_MAX) return;
+      const v = voices[low], g = v.g.gain;
+      g.setValueAtTime(1, when);
+      g.linearRampToValueAtTime(0, when + 0.03);
+      // 게인만 0으로 내리면 오실레이터는 원래 끝날 때까지 (소리 없이) 계속 돈다 — 상한이 소리 크기만 막고
+      // 오디오 스레드의 일은 그대로 남는다. 멈출 시각을 앞당긴다 (stop은 마지막 호출이 이긴다).
+      try { v.o0.stop(when + 0.035); v.o1.stop(when + 0.035); v.o2.stop(when + 0.035); } catch (_) {}
+      for (let i = low; i < n - 1; i++) voices[i] = voices[i + 1];   // splice는 배열을 돌려주므로 직접 당긴다
+      voices.length = --n;
+    }
+  }
+  // 배음마다 게인 하나 → 목소리 게인 하나 → master, 그리고 공유 메아리 몫(0.35)으로.
+  function chimeAt(freq, vol, decay, when) {
+    if (!ac || !soundOn) return;
+    const t = Math.max(ac.currentTime, when || 0);
+    claimVoice(t);
+    const v = ac.createGain();
+    if (sfxOut) { v.connect(sfxOut); v.connect(sfxWet); }   // 재생 버스: 마른 몫 + 메아리 몫 (playHarp)
+    else { v.connect(master); v.connect(chimeSend); }
+    const rec = { g: v, t, end: t + 0.004 + decay + 0.03, h: sfxOut !== null, vol, dec: decay, o0: null, o1: null, o2: null };
+    for (let k = 0; k < 3; k++) {
+      const o = ac.createOscillator(), pg = ac.createGain(), d = decay * CH_DEC[k];
+      o.frequency.setValueAtTime(freq * CH_MUL[k], t);
+      pg.gain.setValueAtTime(0, t);
+      pg.gain.linearRampToValueAtTime(vol * CH_AMP[k], t + 0.004);
+      pg.gain.exponentialRampToValueAtTime(0.0008, t + 0.004 + d);
+      o.connect(pg); pg.connect(v);
+      o.start(t); o.stop(t + 0.004 + d + 0.03);
+      if (k === 0) rec.o0 = o; else if (k === 1) rec.o1 = o; else rec.o2 = o;
+    }
+    voices.push(rec);
+  }
+  function chime(freq, vol, decay) { chimeAt(freq, vol, decay, 0); }
+
+  // 줄 소리 — 판정 순간에 한 번. 깨끗 = 종 + 손톱으로 튕기는 12ms 잡음, 버즈 = 살짝 어긋난 사각파 둘이
+  // 맞부딪히는 '지잉', 빈 통과 = 기음을 손바닥으로 막은 듯한 둔탁한 '툭' (freq는 그 통로의 기음).
+  // n(차수)은 호출 모양만 맞춰 둔다 — 음높이는 이미 freq에 들어 있다. when을 주면 그 시각에 예약한다.
+  const OPT_BUZZ = { lp: 1200 }, OPT_THUNK = { lp: 700, lpEnd: 200 };
+  function stringSfx(freq, kind, n, when) {
+    if (!ac || !soundOn) return;
+    if (kind === 2) {
+      chimeAt(freq, 0.16, mult >= 5 ? 2.6 : 1.9, when);
+      noiseAt(0.012, 0.05, 'bandpass', freq * 2, 1, when);
+    } else if (kind === 1) {
+      tone(freq, 0.35, 'square', 0.045, OPT_BUZZ, when);
+      tone(freq * 1.012, 0.35, 'square', 0.045, OPT_BUZZ, when);
+    } else {
+      tone(freq, 0.22, 'triangle', 0.12, OPT_THUNK, when);
+    }
+  }
+
+  // '내 연주 듣기' 재생 상태. 8분음표(126BPM) 격자로 한 게이트씩.
+  const HARP_STEP = 0.238;
+  let harpBus = null, harpWet = null, harpT0 = 0, harpEnd = 0;
+
+  // 지금 깔리는 코드 번호 (0..3). 달리는 중엔 아직 연주하지 않은 첫 게이트의 코드 — 곧 울릴 줄과 같은 화음이다.
+  // 멈춰 있을 때는 32스텝(2마디)마다 하루의 네 코드를 돈다. '내 연주 듣기' 중에는 지금 다시 치는 게이트의 코드
+  // (하프 띠는 게이트 1번부터 순서대로라 i번째 칸 = i+1번 게이트).
+  function curChord() {
+    if (harpEnd > 0 && ac) {
+      const k = (ac.currentTime - harpT0) / HARP_STEP;
+      if (k >= 0 && ac.currentTime < harpEnd) return chordOf((k | 0) + 1);
+    }
+    if (state === 'play' || state === 'paused') {
+      for (let i = 0; i < gates.length; i++) if (!gates[i].passed) return chordOf(gates[i].idx);
+    }
+    return Math.floor(musicStep / 32) % 4;
+  }
+  const SEMI3 = 2 ** (3 / 12), SEMI4 = 2 ** (4 / 12), SEMI7 = 2 ** (7 / 12);
+  const OPT_KICK = { slideTo: 45 }, OPT_KICK3 = { slideTo: 55 }, OPT_BASS = { lp: 800, lpEnd: 200 }, OPT_FELT = { lp: 1400 };
+  // 32스텝(2마디) 오르골 그루브 — 오늘의 조성·코드 진행(CHORD_ROOT/CHORD_MAJ) 위에서.
+  // 예전의 펑키 리드는 뺐다: 달리는 동안엔 플레이어가 울리는 배음이 곧 선율이다.
   function musicTick() {
     if (!ac || !soundOn) return;
     const s = musicStep % 32;
     // 진행도에 따라 음악이 4단계로 진화 (0: 인트로, 1: 5게이트~, 2: 15게이트~, 3: 30게이트~)
     const tier = state === 'play' ? (gatesPassed >= 30 ? 3 : gatesPassed >= 15 ? 2 : gatesPassed >= 5 ? 1 : 0) : 0;
-    // 킥
-    if (s % 4 === 0) tone(150, 0.13, 'sine', 0.5, { slideTo: 42 });
-    if (tier >= 1 && (s === 14 || s === 30)) tone(150, 0.09, 'sine', 0.25, { slideTo: 50 });
-    if (tier >= 3 && s % 8 === 6) tone(150, 0.08, 'sine', 0.2, { slideTo: 55 });
-    // 클랩 + 티어3 스네어 롤
-    if (s % 8 === 4) noiseHit(0.1, 0.16, 'bandpass', 1800, 0.8);
-    if (tier >= 3 && s >= 28) noiseHit(0.05, 0.1, 'bandpass', 2200, 1);
-    // 햇 (티어2부터 더블타임)
-    noiseHit(0.025, s % 2 ? 0.05 : 0.028, 'highpass', 8200);
-    if (tier >= 2) setTimeout(() => noiseHit(0.02, 0.032, 'highpass', 9200), 58);
-    if (tier >= 1 && s % 8 === 2) noiseHit(0.13, 0.05, 'highpass', 7000);
-    // 베이스 (티어2부터 옥타브 팝 추가, 필터도 점점 열림)
-    const b = BASS[s];
-    if (b) tone(b[0], b[1], 'sawtooth', 0.11, { lp: 900 + tier * 300, lpEnd: 220, q: 2 });
-    if (tier >= 2 && s % 8 === 7) tone(110, 0.08, 'sawtooth', 0.07, { lp: 1300, lpEnd: 320, q: 2 });
-    // 코드 스탭 (티어1부터, 갈수록 커짐)
-    const st = STAB[s];
-    if (tier >= 1 && st) for (const f of st) tone(f, 0.16, 'sawtooth', 0.016 + tier * 0.005, { lp: 1500 + tier * 350 });
-    // 리드 (티어1 합류, 티어2 옥타브 상승, 티어3 밀도 2배)
-    if (state === 'play' && tier >= 1) {
-      const base = LEAD[s];
-      if (base) tone(base * (tier >= 2 ? 2 : 1), 0.13, 'triangle', (mult >= 5 ? 0.06 : 0.035) + tier * 0.006, { echo: true });
-      else if (tier >= 3 && s % 2 === 0) {
-        const f2 = LEAD[(s + 4) % 32];
-        tone((f2 || 440) * 2, 0.09, 'triangle', 0.028, { echo: true });
-      }
+    const c = curChord(), root = CHORD_ROOT[c];          // root ∈ [98, 196)
+    const third = root * (CHORD_MAJ[c] ? SEMI4 : SEMI3), fifth = root * SEMI7;
+    // 킥: 박마다 부드럽게. 티어3은 예전처럼 사이사이 작은 킥을 더한다
+    if (s % 4 === 0) {
+      tone(120, 0.12, 'sine', 0.30, OPT_KICK);
+      // 박 시계는 이것 하나다 — ×10 공명 재타격과 노드 표식의 맥박이 이 킥에 맞춰진다.
+      // (게임 시간 elapsed로 박을 세면 런마다·일시정지마다 킥과 0~0.5초씩 어긋났다)
+      beatWall = performance.now() / 1000;
+      if (state === 'play' && mult >= 10) sympathyStrike();
     }
+    if (tier >= 3 && s % 8 === 6) tone(150, 0.08, 'sine', 0.2, OPT_KICK3);
+    // 셰이커: 16분음표마다 공유 잡음 한 구간, 뒷박을 조금 세게. 티어2부터는 그 사이에 작은 틱(예전 더블타임 햇)을
+    // setTimeout 대신 오디오 시계에 예약한다
+    noiseHit(0.035, s % 2 ? 0.03 : 0.018, 'highpass', 6000);
+    if (tier >= 2) noiseAt(0.02, 0.032, 'highpass', 9200, 1, ac.currentTime + 0.058);
+    // 베이스: 근음을 손가락으로 뜯듯이, 베이스 음역 [49, 98). 6·22스텝만 한 옥타브 위
+    if (s % 8 === 0 || s % 8 === 6) tone(s % 16 === 6 ? root : root / 2, 0.22, 'triangle', 0.13, OPT_BASS);
+    // 펠트 코드: 티어1부터 마디 머리에 3화음 (3도의 장단은 오늘의 진행에서)
+    if (tier >= 1 && (s === 0 || s === 16)) {
+      const v = 0.03 + tier * 0.006;
+      tone(root * 2, 0.9, 'triangle', v, OPT_FELT);
+      tone(third * 2, 0.9, 'triangle', v, OPT_FELT);
+      tone(fifth * 2, 0.9, 'triangle', v, OPT_FELT);
+    }
+    // 오르골 아르페지오: 달리지 않을 때만, 8분음표로 근음·3도·5도·옥타브를 돈다.
+    // '내 연주 듣기' 중에는 쉰다 — 같은 8분음표 격자라 두 선율이 엉킨다.
+    if (state !== 'play' && s % 2 === 0 && !(ac.currentTime < harpEnd)) {
+      const q = (s >> 1) & 3;
+      chime(q === 0 ? root * 4 : q === 1 ? third * 4 : q === 2 ? fifth * 4 : root * 8, 0.05, 0.9);
+    }
+    // ×10(공명): 박마다 세 옥타브 위 근음이 은은하게 반짝인다
+    if (state === 'play' && mult >= 10 && s % 4 === 0) chime(root * 8, 0.03, 0.6);
     musicStep++;
   }
-  function passSfx() { tone(520 + Math.min(500, gatesPassed * 18), 0.09, 'sine', 0.14, { slideTo: 820 + Math.min(500, gatesPassed * 18) }); }
-  function coinSfx() { tone(1318.5, 0.07, 'square', 0.07); setTimeout(() => tone(1760, 0.1, 'square', 0.07), 60); }
-  function multSfx() { tone(880, 0.09, 'triangle', 0.09); setTimeout(() => tone(1174.7, 0.09, 'triangle', 0.09), 70); setTimeout(() => tone(1760, 0.14, 'triangle', 0.09), 140); }
-  function dieSfx() { tone(320, 0.5, 'sawtooth', 0.22, { slideTo: 50 }); noiseHit(0.35, 0.2, 'highpass', 700); }
+  // 음악 박 시계가 살아 있나 — 소리가 꺼져 있으면 musicTick이 돌지 않으므로 게임 시간으로 박을 센다.
+  // beatWall은 마지막 킥의 시각(performance.now 기준 초). 두 박 넘게 소식이 없으면(탭이 잠깐 멈춤 등) 죽은 것으로 본다.
+  let beatWall = -1;
+  function musicLive(now) { return !!(ac && soundOn && musicTimer) && now - beatWall < BEAT * 2; }
+  // 공명(×10) 한 박: 화면에 남은 깨끗한 울림을 다시 치고(눈), 최근에 깨끗이 울린 줄 셋을 다시 울린다(귀).
+  // 소리는 화면 위 줄이 아니라 하프 기록에서 꺼낸다 — 지나온 줄은 400px만 가면 사라져 화면엔 한 줄 남짓뿐이라,
+  // 줄 객체로 세면 '지나온 줄들이 함께 노래한다'가 늘 한 음이었다.
+  function sympathyStrike() {
+    for (let i = 0; i < gates.length; i++) {
+      const gs = gates[i].gaps;
+      for (let k = 0; k < gs.length; k++) {
+        const r = gs[k].ring;
+        if (r.on && r.kind === 2 && r.amp > 0.05) { r.amp = Math.min(1, r.amp + 0.45); r.flash = 1; }
+      }
+    }
+    if (!ac || !soundOn) return;
+    // 최근 6게이트 안에서 깨끗한 음 최대 3개 — 박마다 3음이면 종이 뭉개지지 않는다. 짧게 울려 목소리 상한도 지킨다
+    let n = 0;
+    for (let i = harpN - 1; i >= 0 && i >= harpN - 6 && n < 3; i--) {
+      if ((harpLog[i] & 7) >= 2) { chime(harpHz[i], 0.05, 0.8); n++; }
+    }
+  }
+  // 별: 지금 코드의 근음 → 5도, 세 옥타브 위에서 '팅·팅'
+  function coinSfx() {
+    if (!ac || !soundOn) return;
+    const root = CHORD_ROOT[curChord()], t = ac.currentTime;
+    chimeAt(root * 8, 0.07, 0.5, t);
+    chimeAt(root * 8 * SEMI7, 0.07, 0.7, t + 0.06);
+  }
+  // 배율 상승·10게이트 깃발·완주: 올라가는 종 셋 (근음 → 5도 → 옥타브)
+  function multSfx() {
+    if (!ac || !soundOn) return;
+    const root = CHORD_ROOT[curChord()], t = ac.currentTime;
+    chimeAt(root * 4, 0.09, 0.8, t);
+    chimeAt(root * 4 * SEMI7, 0.09, 0.8, t + 0.07);
+    chimeAt(root * 8, 0.1, 1.1, t + 0.14);
+  }
+  // 죽음: 줄이 끊어지는 소리. 예전 모양(톱니파 하강 + 잡음) 그대로, 더 낮고 둔하게 — 살짝 어긋난 두 줄.
+  const OPT_SNAP = { slideTo: 40, lp: 900, lpEnd: 160 }, OPT_SNAP2 = { slideTo: 41.2, lp: 900, lpEnd: 160 };
+  function dieSfx() {
+    tone(220, 0.5, 'sawtooth', 0.16, OPT_SNAP);
+    tone(226.6, 0.5, 'sawtooth', 0.1, OPT_SNAP2);
+    noiseHit(0.35, 0.16, 'bandpass', 600, 0.7);
+  }
 
   const muteBtn = document.getElementById('mute');
-  function syncMute() { muteBtn.textContent = soundOn ? '🔊' : '🔇'; }
+  const soundBtn = document.getElementById('btn-sound');   // 시작 화면의 '소리 켜기' 안내 — 꺼져 있을 때만 보인다
+  function syncMute() {
+    muteBtn.textContent = soundOn ? '🔊' : '🔇';
+    soundBtn.classList.toggle('hidden', soundOn);
+  }
+  // 소리 켜기/끄기 — 음소거 버튼·소리 안내·내 연주 듣기가 같이 쓴다
+  function setSound(on) {
+    soundOn = on;
+    try { localStorage.setItem('neonglide-sound', on ? '1' : '0'); } catch (_) {}
+    if (on) ensureAudio();
+    else {
+      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+      stopHarp();
+    }
+    syncMute();
+  }
   muteBtn.addEventListener('pointerdown', e => {
     e.stopPropagation();
-    soundOn = !soundOn;
-    localStorage.setItem('neonglide-sound', soundOn ? '1' : '0');
-    if (soundOn) ensureAudio();
-    else if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
-    syncMute();
+    setSound(!soundOn);
   });
+  soundBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  soundBtn.addEventListener('click', e => { e.stopPropagation(); setSound(true); });
   syncMute();
+
+  // ---------- 내 연주 듣기 ----------
+  // 이번 런의 하프 띠를 8분음표 격자로 다시 친다. 깨끗한 음은 그 배음의 종으로, 버즈·빈 통과는 그 소리 그대로.
+  // setTimeout 사슬이 아니라 오디오 시계에 한 번에 예약한다 — 탭이 잠깐 멈춰도 박이 밀리지 않는다.
+  // 예약 음은 전용 버스로 보내 두었다가, 다시 누르거나 새 런을 시작하거나 소리를 끄면 버스째 닫는다.
+  function stopHarp() {
+    if (!harpBus || !ac) return;
+    const now = ac.currentTime, dry = harpBus, wet = harpWet;
+    dry.gain.setValueAtTime(1, now);
+    dry.gain.linearRampToValueAtTime(0, now + 0.03);
+    wet.gain.setValueAtTime(1, now);
+    wet.gain.linearRampToValueAtTime(0, now + 0.03);
+    // 게인을 0으로 내려도 미리 예약해 둔 수백 개의 음은 출력에 매달린 채 (소리 없이) 계속 계산된다 —
+    // 다시 도전한 다음 런 내내. 30ms 페이드가 끝나면 버스째 떼어 내 출력이 더는 당겨 가지 않게 한다.
+    setTimeout(() => { try { dry.disconnect(); wet.disconnect(); } catch (_) {} }, 60);
+    // 이 재생의 목소리는 버스와 함께 조용해지므로 동시 발음 셈에서 뺀다.
+    // 별·배율 효과음처럼 master로 바로 가는 예약 음은 그대로 둔다 — 그건 계속 들린다.
+    for (let i = 0; i < voices.length; i++) if (voices[i].h) voices[i].end = now;
+    harpBus = null; harpWet = null; harpEnd = 0;
+  }
+  function playHarp() {
+    if (!soundOn) setSound(true);          // 들려 달라고 누른 것 자체가 소리를 켜 달라는 뜻이다
+    else ensureAudio();
+    if (!ac || !harpN) return;
+    stopHarp();                             // 재생 중에 또 누르면 처음부터
+    harpBus = ac.createGain();              // 마른 몫 → master (버즈·빈 통과·종 모두)
+    harpBus.connect(master);
+    harpWet = ac.createGain();              // 메아리 몫 → chimeSend (종만 보낸다, chimeAt)
+    harpWet.connect(chimeSend);
+    harpT0 = ac.currentTime + 0.12;
+    sfxOut = harpBus; sfxWet = harpWet;
+    try {
+      for (let i = 0; i < harpN; i++) {
+        const code = harpLog[i] & 7, w = harpT0 + i * HARP_STEP;
+        if (code >= 2) chimeAt(harpHz[i], 0.13, 1.2, w);
+        else stringSfx(harpHz[i], code, 1, w);
+      }
+    } finally { sfxOut = null; sfxWet = null; }
+    harpEnd = harpT0 + harpN * HARP_STEP;
+  }
 
   // ---------- 글로벌 리더보드 (Firebase Realtime DB REST) ----------
   // LB_URL이 비어 있으면 리더보드 UI는 숨겨진다. 예: 'https://xxxx-default-rtdb.firebaseio.com/neonglide'
@@ -1347,19 +1810,17 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
   // 전 세계 전체 순위 리스트 (해당 UTC 날짜, 이름별 최고 기록, 내림차순)
   async function lbAll(date) {
-    // 신규(인증된 v2)와 레거시 기록을 함께 읽어 과거 순위도 그대로 보이게 한다
-    const [fresh, legacy] = await Promise.all([
-      fetch(`${LB_URL}/v3/${date}.json`).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(`${LB_URL}/scores.json?orderBy="s"&limitToLast=500`).then(r => r.ok ? r.json() : null).catch(() => null)
-    ]);
-    if (fresh === null && legacy === null) throw new Error('lb fetch failed');
+    // WIREBELL 전용 노드(wb1)만 읽는다. 옛 /scores와 v3는 NEON GLIDE 점수라 다른 게임이다.
+    // 아직 아무도 등록하지 않은 날은 200 + null이 온다 — 그건 '빈 보드'이지 오프라인이 아니다.
+    const res = await fetch(`${LB_URL}/wb1/${date}.json`);
+    if (!res.ok) throw new Error('lb fetch failed');
+    const fresh = await res.json();
     const bestByName = {};
     const add = e => {
       if (!e || typeof e.s !== 'number' || !e.n || e.d !== date) return;
       if (!bestByName[e.n] || e.s > bestByName[e.n].s) bestByName[e.n] = e;
     };
     if (fresh) Object.values(fresh).forEach(add);
-    if (legacy) Object.values(legacy).forEach(add);
     return Object.values(bestByName)
       .sort((a, b) => b.s - a.s)
       .slice(0, 150);
@@ -1400,7 +1861,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     document.getElementById('lb-next').disabled = lbDate >= dateStr;
     const myName = localStorage.getItem('ng-name');
     // 로컬 캐시(전체 순위)를 먼저 띄우고, 네트워크 성공 시 갱신
-    const cached = localStorage.getItem('ng-lbcache-' + lbDate);
+    const cached = localStorage.getItem('ng-lbcache-wb-' + lbDate);
     if (cached) { try { renderLb(JSON.parse(cached), myName); } catch (_) {} }
     else lbList.textContent = T('loading');
     try {
@@ -1411,7 +1872,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         if (rows.length) { worldTop = rows[0].s || 0; worldTopName = rows[0].n || ''; }
         renderRuns();
       }
-      try { localStorage.setItem('ng-lbcache-' + lbDate, JSON.stringify(rows)); } catch (_) {}
+      try { localStorage.setItem('ng-lbcache-wb-' + lbDate, JSON.stringify(rows)); } catch (_) {}
       // 재도전 유도: 오늘 보드에서만 TOP 10 진입 힌트
       const hint = document.getElementById('rank-hint');
       if (submitScore > 0 && lbDate === dateStr) {
@@ -1449,16 +1910,25 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const tok = await ensureAuth();
     let done = false;
     if (tok && authUid) {
-      const res = await fetch(`${LB_URL}/v3/${dateStr}/${authUid}.json?auth=${encodeURIComponent(tok)}`, {
+      const res = await fetch(`${LB_URL}/wb1/${dateStr}/${authUid}.json?auth=${encodeURIComponent(tok)}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload
       });
-      // 기존 최고기록보다 낮으면 규칙이 거부(401/403) — 정상 동작이므로 성공으로 간주
-      done = res.ok || res.status === 401 || res.status === 403;
+      done = res.ok;
+      // 기존 최고기록 이하면 규칙이 거부한다(401/403) — 정상 동작이다. 그런데 규칙이 아직 배포되지 않은 노드도
+      // 똑같이 401을 돌려준다. 예전처럼 401을 무조건 성공으로 치면 아무것도 저장되지 않았는데 '저장 완료'가 뜨고
+      // 다시 보낼 길도 막혔다. 그래서 내 칸을 직접 읽어, 이 점수 이상이 이미 있을 때만 성공으로 본다.
+      if (!done && (res.status === 401 || res.status === 403)) {
+        try {
+          const chk = await fetch(`${LB_URL}/wb1/${dateStr}/${authUid}.json`);
+          const cur = chk.ok ? await chk.json() : null;
+          done = !!(cur && typeof cur.s === 'number' && cur.s >= submitScore);
+        } catch (_) {}
+      }
     }
     // 옛 /scores 노드는 단일 런 점수라 스케일이 달라 섞을 수 없다 — 폴백하지 않는다
     if (!done) throw new Error('post failed');
     submittedThisRun = true;
-    localStorage.removeItem('ng-lbcache-' + dateStr);   // 방금 올린 내 점수 반영 위해 캐시 폐기
+    localStorage.removeItem('ng-lbcache-wb-' + dateStr);   // 방금 올린 내 점수 반영 위해 캐시 폐기
     await refreshLb();
   }
   // 게임오버 시 자동 등록: 이름이 이미 있으면 입력창 없이 바로 전송
@@ -1587,8 +2057,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   for (let h = 0; h <= 24; h++) GOLD.push(`hsl(${32 + h}, 100%, 62%)`);
   for (let i = 0; i <= 16; i++) { const f = i / 16; LOW_E.push(`rgb(255,${Math.round(215 - 120 * f)},${Math.round(220 - 150 * f)})`); }
   const hueIdx = (x) => ((Math.floor(x) % 360) + 360) % 360;
-  let kmVal = -1, kmStr = '';
-  const kmFmt = new Intl.NumberFormat();
 
   // ---------- 게임 루프 ----------
   let lastT = 0;
@@ -1658,12 +2126,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const tp = player.trail.length === trailMax ? player.trail.pop() : { x: 0, y: 0 };
     tp.x = px; tp.y = player.y;
     player.trail.unshift(tp);
-    for (const p of player.trail) p.x -= spd * dt;
-    // MAX 모드(×10): 반짝이 스파클을 흩뿌림 (개수 상한으로 과부하 방지)
+    for (let i = 0; i < player.trail.length; i++) player.trail[i].x -= spd * dt;
+    // MAX 모드(×10): 반짝이 스파클을 흩뿌림 (개수 상한으로 과부하 방지). 파티클 객체는 풀에서 꺼내 쓴다
     if (mult >= 10 && particles.length < 90 && Math.random() < 0.35) {
       const a = Math.random() * Math.PI * 2;
-      particles.push({ x: px - 8, y: player.y, vx: -spd * 0.3 + Math.cos(a) * 40, vy: Math.sin(a) * 40,
-        life: 0.4 + Math.random() * 0.4, color: HUE65[hueIdx(elapsed * 300 + Math.random() * 80)] });
+      spawnParticle(px - 8, player.y, -spd * 0.3 + Math.cos(a) * 40, Math.sin(a) * 40,
+        0.4 + Math.random() * 0.4, HUE65[hueIdx(elapsed * 300 + Math.random() * 80)]);
     }
 
     if (invulnT > 0) { invulnT -= dt; player.y = Math.max(20, Math.min(H - 20, player.y)); }
@@ -1690,76 +2158,82 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 게이트 이동/충돌/점수
     dist += spd * dt;
     if (!reviveUsed) ghostSample();     // 부활한 런은 코스 정렬이 깨지므로 기록하지 않는다
-    for (const g of gates) {
+    // for…of는 최적화 전 단계에서 반복자 객체를 만든다 — 매 프레임 도는 루프는 인덱스로 돈다
+    for (let gi = 0; gi < gates.length; gi++) {
+      const g = gates[gi];
       g.x -= spd * dt;
       const gateW = 26;
       if (invulnT <= 0 && Math.abs(g.x - px) < gateW / 2 + 12) {
         const dy = gateDY(g);
-        let inGap = null;
-        for (const gp2 of g.gaps) {
-          const half = gapHalf(g, gp2), c = gp2.cy + dy;
-          if (player.y > c - half + 10 && player.y < c + half - 10) { inGap = { gp: gp2, c, half }; break; }
+        // 매 프레임 도는 구간이라 결과를 객체가 아닌 스칼라로 받는다
+        let igp = null, ic = 0, ihalf = 0;
+        for (let k = 0; k < g.gaps.length; k++) {
+          const gp2 = g.gaps[k], half = gapHalf(g, gp2), c = gp2.cy + dy;
+          if (player.y > c - half + 10 && player.y < c + half - 10) { igp = gp2; ic = c; ihalf = half; break; }
         }
-        if (!inGap) {
+        if (!igp) {
           // 벽 충돌: MAX면 −10★ 하고 가장 가까운 통로로 이동해 생존
           if (maxShield(10)) {
             let best = g.gaps[0], bd = Infinity;
-            for (const gp2 of g.gaps) { const d = Math.abs((gp2.cy + dy) - player.y); if (d < bd) { bd = d; best = gp2; } }
+            for (let k = 0; k < g.gaps.length; k++) { const gp2 = g.gaps[k], d = Math.abs((gp2.cy + dy) - player.y); if (d < bd) { bd = d; best = gp2; } }
             player.y = best.cy + dy; player.vy = 0;
           } else return die();
-        } else if (inGap.gp.laser && laserOn(inGap.gp.laser)) {
-          const [la, lb] = laserSeg(inGap.gp, inGap.c, inGap.half);
-          if (player.y > la && player.y < lb) {
+        } else if (igp.laser && laserOn(igp.laser)) {
+          laserSegTo(igp, ic, ihalf);
+          if (player.y > LS_A && player.y < LS_B) {
             // 레이저 충돌: MAX면 −5★ 하고 통로 반대편으로 밀려나며 생존
-            if (maxShield(5)) { player.y = inGap.gp.segTop ? (inGap.c + inGap.half - 14) : (inGap.c - inGap.half + 14); player.vy = 0; }
+            if (maxShield(5)) { player.y = igp.segTop ? (ic + ihalf - 14) : (ic - ihalf + 14); player.vy = 0; }
             else return die();
           }
         }
       }
-      if (!g.passed && g.x < px) {
+      // 줄이 기체 밑을 지나는 동안(코 px+16부터) 매 프레임 잰다. 울리기·판정보다 먼저 재므로
+      // 한 프레임에 창을 통째로 건너뛰는 아주 빠른 프레임에도 최소 한 번은 잰다. 노드는 울리기 전까지만.
+      if (!g.passed && g.x <= px + 16) sampleGate(g, !g.rung);
+      // 줄이 기체 중심(px)을 지나는 순간 울린다 — 소리·정상파·진동은 지나가는 그 순간에 나야 한다.
+      // 예전엔 꼬리가 줄을 벗어날 때 울려서, 순항 중에도 30~60ms, 브레이크 중엔 130ms 넘게 늦었다.
+      if (!g.rung && g.x < px) ringGate(g, px);
+      // 줄이 꼬리(px−12)를 벗어나면 점수·체인·하프 기록을 확정한다 (레이저 관통·부스트는 여기까지 본다)
+      if (!g.passed && g.x < px - 12) {
         g.passed = true;
         gatesPassed++;
-        // 통과한 통로를 찾아 실력 보너스를 판정한다
-        const dy2 = gateDY(g);
-        let th = null;
-        for (const gp2 of g.gaps) {
-          const half = gapHalf(g, gp2), c = gp2.cy + dy2;
-          if (player.y > c - half && player.y < c + half) { th = { gp: gp2, c, half }; break; }
-        }
-        let gain = SC_GATE * mult, skill = false, label = '';
-        if (th) {
-          // 아슬아슬한 라인 — 통로가 좁을수록 기준도 함께 좁아진다
-          const edge = Math.min(player.y - (th.c - th.half), (th.c + th.half) - player.y);
-          // 통로의 바깥쪽 절반으로 지나가면 CLOSE — 가운데는 안전하지만 점수가 없다
-          if (edge < Math.min(55, th.half * 0.5)) {
-            gain += SC_CLOSE * mult; skill = true; label = 'CLOSE';
-          }
-          // 꺼진 레이저 구간을 뚫고 통과
-          if (th.gp.laser) {
-            const [la, lb] = laserSeg(th.gp, th.c, th.half);
-            if (player.y > la && player.y < lb) {
-              gain += SC_THREAD * mult; skill = true; label = 'THREAD';
-            }
-          }
-        }
-        // 부스트를 켠 채로 통과
-        if (speedF > 1.25) { gain += SC_BOOST * mult; skill = true; label = label ? label + '+BOOST' : 'BOOST'; }
+        const kind = g.bk, mel = kind === 2 && g.bm === 1;
+        let gain = SC_GATE * mult + Math.max(0, g.bv) * mult;
+        if (g.thr) gain += SC_THREAD * mult;
+        if (g.bst) gain += SC_BOOST * mult;
         score += gain;
+        // 체인: 5도 이상을 깨끗이, 곡 노드를 깨끗이, 레이저 관통, 부스트 통과 = 실력.
+        // 가운데 옥타브나 버즈는 체인을 지키기만 하고, 아무것도 못 울리면 깎인다.
+        const skill = (kind === 2 && (g.bn >= 3 || mel)) || g.thr || g.bst;
+        let label = kind === 2 ? HARM_LABEL[g.bn] : (kind === 1 ? 'buzz' : '');
+        if (mel) label = '♪ ' + label;
+        if (g.thr) label = label ? label + '+THREAD' : 'THREAD';
+        if (g.bst) label = label ? label + '+BOOST' : 'BOOST';
+        const col = HARM_COL[kind === 2 ? g.bn : kind];
         if (skill) {
-          chain += CHAIN_SKILL;
+          chain += CHAIN_SKILL + (kind === 2 && g.bn === 5 ? 1 : 0);   // 골드는 한 칸 더
           cleanGates++;
-          popup(px + 24, player.y - 46, label + ' +' + gain, '#ff2df7');
-        } else {
-          // 밋밋하게 지나가면 체인이 깎인다 — ×10을 유지하려면 계속 붙어서 달려야 한다
+        } else if (kind === 0) {
+          // 줄을 하나도 못 울리고 지나가면 체인이 깎인다 — ×10을 유지하려면 계속 노드를 노려야 한다
           if (chain > 0 && mult > 1) popup(px + 24, player.y - 46, 'CHAIN −', '#8f9ac4');
           chain = Math.max(0, chain - CHAIN_PENALTY);
-          popup(px + 24, player.y - 26, '+' + gain, g.color);
         }
+        if (label) popup(px + 24, player.y - 46, label + ' +' + gain, col);
+        else popup(px + 24, player.y - 26, '+' + gain, col);
+        // 하프 기록: 게이트 하나에 한 칸 (음높이는 울릴 때 정해 둔 값)
+        if (harpN < HARP_MAX) {
+          harpLog[harpN] = kind === 2 ? g.bn + (mel ? 8 : 0) : kind;
+          harpHz[harpN] = g.hz;
+          harpN++;
+        }
+        if (mel) tuneHits++;
+        // 배율·피니시·10게이트 깃발은 점수를 매긴 뒤에 — 피니시 게이트의 배음도 공식 점수에 들어간다
         const nm = syncMult();
         if (nm !== mult) {
-          const up = nm > mult;
+          const up = nm > mult, was = mult;
           mult = nm;
-          popup(px, player.y - 86, mult >= 10 ? '★ MAX POWER!' : '×' + mult, mult >= 10 ? '#ff2df7' : (up ? '#ffe14d' : '#8f9ac4'));
+          popup(px, player.y - 86, mult >= 10 ? 'SYMPATHY ×10' : (up && mult >= 5 && was < 5 ? 'RINGING ×' + mult : '×' + mult),
+            mult >= 10 ? '#ff2df7' : (up ? '#ffe14d' : '#8f9ac4'));
           if (up) { multSfx(); if (mult >= 10) burst(px, player.y, '#ff2df7', 24); }
         }
         if (g.finish) onFinish();
@@ -1767,16 +2241,34 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
           popup(W * 0.5, H * 0.3, '🚩 ' + g.idx + ' / ' + CUR.len, '#ffe14d');
           multSfx();
         }
-        passSfx();
-        burst(px, player.y, g.color, 14);
         updateHud();
       }
     }
     while (gates.length && gates[0].x < -60) gates.shift();
     while (gates.length < 6) pushNextGate();
 
+    // ×10(공명)에서는 박마다 지나온 줄들을 다시 친다 (sympathyStrike). 박은 배경 음악의 킥이 센다(musicTick) —
+    // 소리가 꺼져 음악 시계가 없을 때만 여기서 게임 시간으로 센다.
+    if (!musicLive(performance.now() / 1000)) {
+      const beat = Math.floor(elapsed / BEAT);
+      if (beat !== beatIdx) { beatIdx = beat; if (mult >= 10) sympathyStrike(); }
+    }
+    // 울리는 줄의 감쇠. 깨끗한 울림은 ×5부터 여운이 두 배로 길다.
+    for (let i = 0; i < gates.length; i++) {
+      const gs = gates[i].gaps;
+      for (let k = 0; k < gs.length; k++) {
+        const r = gs[k].ring;
+        if (!r.on) continue;
+        const tau = r.kind === 2 ? (mult >= 5 ? 3.6 : 1.8) : (r.kind === 1 ? 0.8 : 0.4);
+        r.amp *= Math.exp(-dt / tau);
+        r.on = r.amp > 0.02;
+        r.flash = Math.max(0, r.flash - dt * 4);
+      }
+    }
+
     // 별 수집
-    for (const c of coins) {
+    for (let ci = 0; ci < coins.length; ci++) {
+      const c = coins[ci];
       c.x -= spd * dt;
       if (!c.taken && Math.hypot(c.x - px, c.y - player.y) < 28) {
         c.taken = true;
@@ -1786,8 +2278,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         chain++;                              // 별도 체인을 이어준다
         const nm = syncMult();
         if (nm !== mult) {
+          const was = mult;
           mult = nm;
-          popup(c.x, c.y - 52, mult >= 10 ? '★ MAX POWER!' : '×' + mult, mult >= 10 ? '#ff2df7' : '#ffe14d');
+          popup(c.x, c.y - 52, mult >= 10 ? 'SYMPATHY ×10' : (mult >= 5 && was < 5 ? 'RINGING ×' + mult : '×' + mult),
+            mult >= 10 ? '#ff2df7' : '#ffe14d');
           if (mult >= 10) burst(c.x, c.y, '#ff2df7', 24);
         }
         coinSfx();
@@ -1797,17 +2291,25 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
     while (coins.length && coins[0].x < -40) coins.shift();
 
-    // 파티클
+    // 파티클 — 다 탄 것은 맨 뒤 원소로 자리를 메우고(splice는 지울 때마다 배열을 하나 만든다) 객체는 풀로 돌려준다.
+    // 뒤에서부터 도므로 옮겨 오는 맨 뒤 원소는 이번 프레임에 이미 움직인 것이다. 그리는 순서는 상관없다.
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-      if (p.life <= 0) particles.splice(i, 1);
+      if (p.life <= 0) {
+        const last = particles.pop();
+        if (last !== p) particles[i] = last;
+        partPool.push(p);
+      }
     }
-    // 점수 팝업
+    // 점수 팝업 (같은 방식으로 지운다)
     for (let i = popups.length - 1; i >= 0; i--) {
       const p = popups[i];
       p.y -= 65 * dt; p.x -= speed * speedF * dt * 0.25; p.life -= dt;
-      if (p.life <= 0) popups.splice(i, 1);
+      if (p.life <= 0) {
+        const last = popups.pop();
+        if (last !== p) popups[i] = last;
+      }
     }
     if (shakeT > 0) shakeT -= dt;
   }
@@ -1829,10 +2331,17 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     try { if (window.CrazyGames) CrazyGames.SDK.game.happytime(); } catch (_) {}
   }
 
+  // 파티클 객체 풀 — ×10 스파클은 거의 매 프레임 생기므로 다 탄 객체를 다시 쓴다
+  const partPool = [];
+  function spawnParticle(x, y, vx, vy, life, color) {
+    const p = partPool.length ? partPool.pop() : { x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '' };
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = life; p.color = color;
+    particles.push(p);
+  }
   function burst(x, y, color, n) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 220;
-      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.5, color });
+      spawnParticle(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.4 + Math.random() * 0.5, color);
     }
   }
 
@@ -1976,6 +2485,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       ml.classList.add('hidden');
       ml.textContent = '';
     }
+    // 이번 런의 하프 띠와 오늘의 곡 적중 수
+    const hl = document.getElementById('harp-line');
+    hl.classList.toggle('hidden', !r.harp);
+    hl.textContent = r.harp ? r.harp + '\n' + T('tuneLine').replace('{n}', r.tune).replace('{m}', r.tuneOf) : '';
+    // 다시 들을 연주가 없으면(첫 게이트 전에 끝난 런) 버튼도 숨긴다
+    document.getElementById('btn-harp').classList.toggle('hidden', !r.harp);
     const ol = document.getElementById('overdrive-line');
     ol.classList.toggle('hidden', !r.overdrive);
     ol.textContent = r.overdrive ? T('overdriveLine').replace('{n}', r.overdrive) : '';
@@ -2031,8 +2546,19 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         } catch (_) {}
       }
     }
+    // 하프 띠: 화면용 글자와 저장용 코드('0'..'9','a'..'d' = 코드 0..13).
+    // 런 베스트를 세웠을 때만 저장한다 — 공유 문구는 런마다 최고 기록의 띠를 보여 준다.
+    let harpGlyphs = '', harpCodes = '';
+    for (let i = 0; i < harpN; i++) {
+      harpGlyphs += HARP_GLYPH[harpLog[i] & 7];
+      harpCodes += harpLog[i].toString(14);
+    }
+    if (isNewBest) {
+      try { localStorage.setItem(harpKey(runIdx), JSON.stringify({ h: harpCodes, u: tuneHits, m: harpN })); } catch (_) {}
+    }
     lastRun = { best, gatesPassed, isNewBest, official, overdrive, medal, nextCut, finished, clearTime,
-                run: runIdx, len: CUR.len, justUnlocked, dayDone, total: submitScore };
+                run: runIdx, len: CUR.len, justUnlocked, dayDone, total: submitScore,
+                harp: harpGlyphs, tune: tuneHits, tuneOf: harpN };
     renderOverTexts();
     document.getElementById('new-best').classList.toggle('hidden', !isNewBest);
     document.getElementById('rank-hint').textContent = '';
@@ -2061,7 +2587,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     ctx.fillStyle = '#cfeaff';
     ctx.globalAlpha = 0.4 + 0.12 * Math.sin(t * 1.5);   // 전체 은은한 반짝임 (한 번의 배칭 fill)
     ctx.beginPath();
-    for (const s of stars) {
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
       const x = ((s.x * cssW - scroll0 * s.depth * 0.5) % (cssW * 1.2) + cssW * 1.2) % (cssW * 1.2) - cssW * 0.1;
       ctx.moveTo(x + s.r, s.y * cssH);
       ctx.arc(x, s.y * cssH, s.r * 0.8, 0, 7);
@@ -2083,7 +2610,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     ctx.fillStyle = '#cfeaff';
     ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t * 1.5);
     ctx.beginPath();
-    for (const s of stars) {
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
       const x = ((s.x * W - scroll * s.depth) % (W * 1.2) + W * 1.2) % (W * 1.2) - W * 0.1;
       ctx.moveTo(x + s.r, s.y * H);
       ctx.arc(x, s.y * H, s.r, 0, 7);
@@ -2105,8 +2633,59 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
     // 게이트 (글로우는 shadowBlur 대신 저비용 반투명 레이어)
     if (state !== 'idle') {
+      // 줄(현): 통로마다 위 캡에서 아래 캡까지. 기둥·레이저보다 먼저 깔아서 레이저가 줄 위에 보이게 한다.
+      // 화면 안의 통로를 STR_*에 적어 두고 쉬는 줄·울림·노드 표식을 종류별로 몰아서 그린다.
+      let nStr = 0, nRing = 0;
+      for (let gi = 0; gi < gates.length; gi++) {
+        const g = gates[gi];
+        if (g.x < -40 || g.x > W + 40) continue;
+        const dy = gateDY(g);
+        for (let k = 0; k < g.gaps.length && nStr < STR_MAX; k++) {
+          const gp2 = g.gaps[k], half = gapHalf(g, gp2);
+          STR_X[nStr] = g.x; STR_T[nStr] = gp2.cy + dy - half; STR_B[nStr] = gp2.cy + dy + half;
+          STR_GP[nStr] = gp2; STR_G[nStr] = g; STR_K[nStr] = k;
+          // 울림 파형은 프레임당 8줄까지 — 넘치는 건 쉬는 줄로 그려 사라지지 않게 한다
+          STR_W[nStr] = gp2.ring.on && nRing < 8 ? 1 : 0;
+          nRing += STR_W[nStr];
+          nStr++;
+        }
+      }
+      // 쉬는 줄: 전부 한 번의 stroke
+      ctx.strokeStyle = PAL.string;
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      for (let i = 0; i < nStr; i++) {
+        if (STR_W[i]) continue;
+        ctx.moveTo(STR_X[i], STR_T[i] + 3); ctx.lineTo(STR_X[i], STR_B[i] - 3);
+      }
+      ctx.stroke();
+      // 울리는 줄: n차 정상파 (양 끝은 캡에 묶여 있고 배가 n개). 글로우 한 번 + 코어 한 번.
+      for (let i = 0; i < nStr; i++) {
+        if (!STR_W[i]) continue;
+        const r = STR_GP[i].ring;
+        const w = (r.kind === 2 ? 10 : 5) * r.amp * Math.cos(2 * Math.PI * 7 * (elapsed - r.t0));
+        const x0 = STR_X[i], y0 = STR_T[i] + 3, len = (STR_B[i] - 3) - y0;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        for (let k = 1; k <= 20; k++) {
+          const s = k / 20;
+          ctx.lineTo(x0 + w * Math.sin(r.n * Math.PI * s), y0 + len * s);
+        }
+        // 색은 팔레트의 뜻대로: 빈 통과 0 · 버즈 1 · 깨끗하면 그 차수 (모양의 차수 r.n과 따로 — 빈 통과는 n=1 기음 모양)
+        ctx.strokeStyle = HARM_COL[r.kind === 2 ? r.n : r.kind];
+        ctx.globalAlpha = 0.22 * r.amp;
+        ctx.lineWidth = 6 + 4 * r.flash;
+        ctx.stroke();
+        ctx.globalAlpha = 0.35 + 0.65 * r.amp;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
       let nCap = 0;            // 모든 게이트의 통로 끝 캡을 CAPS에 모아 한 번에 그린다
-      for (const g of gates) {
+      for (let gi = 0; gi < gates.length; gi++) {
+        const g = gates[gi];
         if (g.x < -40 || g.x > W + 40) continue;
         const dy = gateDY(g);
         const pulse = 0.75 + 0.25 * Math.sin(t * 5 + g.pulse);
@@ -2197,6 +2776,57 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         }
       }
 
+      // 노드 표식: 아직 울리지 않은 게이트에만 (기체 중심을 지나 울리면 표식 대신 정상파가 그려진다).
+      // 차수마다 모양이 달라 색을 못 봐도 구분된다. 차수별로 한 번씩, 많아야 4번의 fill.
+      // 박에 맞춰 살짝 맥박친다 — 소리가 켜져 있으면 배경 음악의 킥(beatWall)에, 아니면 게임 시간(멈춘 화면에선 실시간 t)에.
+      const beatPh = musicLive(t) ? (Math.max(0, t - beatWall) / BEAT) % 1
+        : ((state === 'play' || state === 'paused' ? elapsed : t) / BEAT) % 1;
+      ctx.globalAlpha = 0.7 + 0.3 * Math.max(0, 1 - beatPh * 3);
+      for (let n = 2; n <= 5; n++) {
+        let any = false;
+        ctx.beginPath();
+        for (let i = 0; i < nStr; i++) {
+          if (STR_G[i].rung) continue;
+          const nodes = STR_GP[i].nodes, top = STR_T[i], len = STR_B[i] - top, x = STR_X[i];
+          for (let ni = 0; ni < nodes.length; ni++) {
+            if (nodes[ni].n !== n) continue;
+            const y = top + nodes[ni].f * len;
+            any = true;
+            if (n === 2) { ctx.moveTo(x + 4, y); ctx.arc(x, y, 4, 0, 7); }
+            else if (n === 3) { ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); }
+            else if (n === 4) ctx.rect(x - 4.5, y - 4.5, 9, 9);
+            else {
+              for (let q = 0; q < 10; q++) {
+                const rr = q & 1 ? 3.5 : 8, a = q * Math.PI / 5 - Math.PI / 2;
+                if (q) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+                else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+              }
+              ctx.closePath();
+            }
+          }
+        }
+        if (any) { ctx.fillStyle = HARM_COL[n]; ctx.fill(); }
+      }
+      // 오늘의 곡 노드: 흰 고리 — 전부 한 번의 stroke
+      let anyMel = false;
+      ctx.beginPath();
+      for (let i = 0; i < nStr; i++) {
+        const g = STR_G[i];
+        if (g.rung || g.mg !== STR_K[i]) continue;
+        const nd = STR_GP[i].nodes[g.mn];
+        if (!nd) continue;
+        const y = STR_T[i] + nd.f * (STR_B[i] - STR_T[i]);
+        ctx.moveTo(STR_X[i] + 9.5, y); ctx.arc(STR_X[i], y, 9.5, 0, 7);
+        anyMel = true;
+      }
+      if (anyMel) {
+        ctx.strokeStyle = PAL.mel;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.85;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
       // 모든 게이트의 통로 끝 캡을 한 번의 fill로
       if (nCap) {
         ctx.fillStyle = '#fff';
@@ -2210,7 +2840,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       }
 
       // 별
-      for (const c of coins) {
+      for (let ci = 0; ci < coins.length; ci++) {
+        const c = coins[ci];
         if (c.taken || c.x < -30 || c.x > W + 30) continue;
         ctx.save();
         ctx.translate(c.x, c.y);
@@ -2230,7 +2861,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
 
     // 파티클
-    for (const p of particles) {
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       ctx.globalAlpha = Math.max(0, p.life * 1.6);
       ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 7); ctx.fill();
@@ -2241,7 +2873,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (popups.length) {
       ctx.font = '800 19px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      for (const p of popups) {
+      for (let i = 0; i < popups.length; i++) {
+        const p = popups[i];
         ctx.globalAlpha = Math.min(1, p.life * 1.8);
         ctx.fillStyle = p.color;
         ctx.fillText(p.txt, p.x, p.y);
@@ -2323,7 +2956,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
     ctx.restore();
 
-    // 에너지 바 + 비행거리 (우주 스케일)
+    // 에너지 바 + 하프 띠 (예전 비행거리 자리)
     if (state === 'play' || state === 'paused') {
       const bw = 200, bx = (W - bw) / 2, by = H - 30;
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -2334,12 +2967,34 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       ctx.font = '700 13px "Segoe UI", sans-serif';
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
       ctx.fillText('⚡', bx - 14, by + 8);
-      ctx.font = '700 15px "Segoe UI", sans-serif';
-      ctx.fillStyle = '#9fd8ff';
-      const km = Math.floor(dist / 10);
-      if (km !== kmVal) { kmVal = km; kmStr = '🛸 ' + kmFmt.format(km) + ' km'; }
-      ctx.fillText(kmStr, W / 2, 66);
       ctx.textAlign = 'start';
+      // 최근 16게이트의 연주를 막대로 — 높을수록 높은 배음. 색마다 한 번의 fill.
+      const nb = Math.min(16, harpN);
+      if (nb > 0) {
+        const i0 = harpN - nb, x0 = W / 2 - (nb * 11 - 3) / 2;
+        for (let ci = 0; ci < 6; ci++) {
+          let any = false;
+          ctx.beginPath();
+          for (let j = 0; j < nb; j++) {
+            const c = harpLog[i0 + j] & 7;
+            if (c !== ci) continue;
+            ctx.rect(x0 + j * 11, 70 - HARP_BAR_H[c], 8, HARP_BAR_H[c]);
+            any = true;
+          }
+          if (any) { ctx.fillStyle = HARM_COL[ci]; ctx.fill(); }
+        }
+        // 오늘의 곡을 울린 막대 위에 작은 상아색 점
+        let anyDot = false;
+        ctx.beginPath();
+        for (let j = 0; j < nb; j++) {
+          const c = harpLog[i0 + j];
+          if (!(c & 8)) continue;
+          const cx = x0 + j * 11 + 4, cy = 70 - HARP_BAR_H[c & 7] - 4;
+          ctx.moveTo(cx + 2, cy); ctx.arc(cx, cy, 2, 0, 7);
+          anyDot = true;
+        }
+        if (anyDot) { ctx.fillStyle = PAL.string; ctx.fill(); }
+      }
     }
     // 일시정지 오버레이
     if (state === 'paused') {
@@ -2380,26 +3035,36 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       const fade = elapsed > 4.5 ? Math.max(0, (6.5 - elapsed) / 2) : 1;
       const R = Math.min(cssW, cssH) * 0.13;             // 버튼 크기
-      const zones = [
-        [cssW * 0.25, cssH * 0.27, '⏩', 'BOOST', '#39ff88'],   // 왼쪽 위 = 가속
-        [cssW * 0.25, cssH * 0.73, '⏪', 'BRAKE', '#00f0ff'],   // 왼쪽 아래 = 감속
-        [cssW * 0.75, cssH * 0.5,  '☝', 'UP',    '#ffe14d'],   // 오른쪽 = 상승
-      ];
+      // 글꼴 문자열은 버튼 크기가 바뀔 때(화면 회전·리사이즈)만 다시 만든다
+      if (R !== zoneR) {
+        zoneR = R;
+        zoneFontIcon = Math.round(R * 0.9) + 'px "Segoe UI", sans-serif';
+        zoneFontLabel = '700 ' + Math.round(R * 0.32) + 'px "Segoe UI", sans-serif';
+      }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (const [x, y, icon, label, c] of zones) {
+      for (let z = 0; z < TOUCH_ZONES.length; z++) {
+        const zn = TOUCH_ZONES[z], x = cssW * zn.fx, y = cssH * zn.fy, c = zn.color;
         ctx.globalAlpha = 0.16 * fade; ctx.fillStyle = c;
         ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
         ctx.globalAlpha = 0.7 * fade; ctx.strokeStyle = c; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
         ctx.globalAlpha = 0.95 * fade; ctx.fillStyle = '#fff';
-        ctx.font = `${Math.round(R * 0.9)}px "Segoe UI", sans-serif`;
-        ctx.fillText(icon, x, y - R * 0.12);
-        ctx.fillStyle = c; ctx.font = `700 ${Math.round(R * 0.32)}px "Segoe UI", sans-serif`;
-        ctx.fillText(label, x, y + R * 0.62);
+        ctx.font = zoneFontIcon;
+        ctx.fillText(zn.icon, x, y - R * 0.12);
+        ctx.fillStyle = c; ctx.font = zoneFontLabel;
+        ctx.fillText(zn.label, x, y + R * 0.62);
       }
       ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
     }
   }
+
+  // 터치 존 안내 표 (화면 비율 위치) — 그릴 때마다 배열을 새로 만들지 않게 한 번만 둔다
+  const TOUCH_ZONES = [
+    { fx: 0.25, fy: 0.27, icon: '⏩', label: 'BOOST', color: '#39ff88' },   // 왼쪽 위 = 가속
+    { fx: 0.25, fy: 0.73, icon: '⏪', label: 'BRAKE', color: '#00f0ff' },   // 왼쪽 아래 = 감속
+    { fx: 0.75, fy: 0.5,  icon: '☝', label: 'UP',    color: '#ffe14d' },   // 오른쪽 = 상승
+  ];
+  let zoneR = -1, zoneFontIcon = '', zoneFontLabel = '';
 
   function drawGhost(g, color, alpha) {
     const y = ghostY(g, dist);
@@ -2527,6 +3192,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (typeof ri !== 'number') ri = nextRun();
     if (!runUnlocked(ri)) return;
     ensureAudio();
+    stopHarp();                            // 지난 런의 '내 연주 듣기'가 새 런 위로 흘러들지 않게
     reset(ri);
     submitScore = 0;
     ghostMine = ghostDecode(localStorage.getItem(ghostKey(ri)) || '');
@@ -2561,11 +3227,34 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   document.getElementById('btn-skip-revive').addEventListener('pointerdown', e => e.stopPropagation());
 
   // ---------- 점수 공유 ----------
+  // 런마다 저장된 베스트 하프 띠를 한 줄씩 ('R1 ' + 글자). 메신저에서 한 줄에 들어가도록
+  // 최대 30글자로 묶고, 묶음마다 가장 높은 배음을 보여 준다. 오늘의 곡 적중은 런 합계로.
+  function shareStrips() {
+    let lines = '', u = 0, m = 0;
+    for (let i = 0; i < RUN_N; i++) {
+      let o = null;
+      try { o = JSON.parse(localStorage.getItem(harpKey(i)) || 'null'); } catch (_) {}
+      if (!o || typeof o.h !== 'string' || !o.h.length) continue;
+      u += +o.u || 0; m += +o.m || 0;
+      const len = o.h.length, b = Math.ceil(len / 30);
+      let s = 'R' + (i + 1) + ' ';
+      for (let j = 0; j < len; j += b) {
+        let best = 0;
+        for (let q = j; q < Math.min(len, j + b); q++) best = Math.max(best, (parseInt(o.h[q], 14) || 0) & 7);
+        s += HARP_GLYPH[best];
+      }
+      lines += (lines ? '\n' : '') + s;
+    }
+    return { lines, tune: u + '/' + m };
+  }
   document.getElementById('btn-share').addEventListener('click', async e => {
     e.stopPropagation();
     // 어디서 플레이하든(포털 임베드 포함) 공유는 항상 대표 주소로 보낸다.
     // 실행 주소를 쓰면 포털 도메인이나 옛 주소가 퍼진다.
-    const text = T('shareText').replace('{date}', dateStr).replace('{score}', submitScore).replace('{url}', 'https://neon.habitschool.kr/');
+    const st = shareStrips();
+    const text = T('shareText').replace('{date}', dateStr).replace('{score}', submitScore)
+      .replace('{tune}', st.tune).replace('{strips}', st.lines).replace('{url}', 'https://neon.habitschool.kr/')
+      .replace(/\n{2,}/g, '\n');          // 저장된 띠가 없으면 빈 줄이 남지 않게
     try {
       if (navigator.share) {
         await navigator.share({ text });
@@ -2575,6 +3264,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       }
     } catch (_) { /* 사용자가 공유 취소 */ }
   });
+  // 내 연주 듣기 — 이번 런의 줄들을 다시 친다 (소리가 꺼져 있으면 켠다)
+  const harpBtn = document.getElementById('btn-harp');
+  harpBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  harpBtn.addEventListener('click', e => { e.stopPropagation(); playHarp(); });
 
   let toastTimer;
   function toast(msg) {
