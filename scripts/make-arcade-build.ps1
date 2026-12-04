@@ -31,7 +31,8 @@ $swPattern = "(?s)// PWA 서비스워커 등록.*?\n\}\n"
 if ($html -notmatch $swPattern) { throw '서비스 워커 등록 블록을 찾지 못했습니다' }
 $html = [regex]::Replace($html, $swPattern, '', 1)
 
-# --- 3. Arcade SDK 로드: 첫 인라인 스크립트(방금 비운 로더 자리) 바로 앞에 넣는다 ---
+# --- 3. Arcade SDK 로드: 방금 비운 로더 자리(옛 주소 기록 받기 스크립트 다음 인라인 스크립트) 바로 앞에 넣는다 ---
+#     기록 받기 스크립트는 이 빌드에도 남지만 오리진이 달라 아무것도 하지 않는다.
 $marker = "<script>`n// Arcade SDK는"
 $html = Replace-Once $html $marker ("<script src=`"/__sdk/v1.js`"></script>`n" + $marker) 'SDK 삽입 지점'
 

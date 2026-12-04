@@ -525,7 +525,7 @@
 // 게임 스크립트보다 먼저 돌아야 한다 — 게임은 시작하자마자 오늘 날짜로 스트릭을 새로 적기 때문이다.
 // 아무 링크에나 이 조각을 붙여 남의 닉네임을 바꾸지 못하게 세 겹으로 막는다:
 // 옛 주소에서 넘어온 이동만 받고(referrer), 값마다 형식을 검사하고, 여기 이미 있는 값은 덮어쓰지 않는다
-// (달력은 없는 날짜만 보태고, 스트릭은 더 긴 쪽을 남긴다 — 이 주소를 먼저 열어 봤던 사람도 나중에 옛 주소를 거치면 받을 수 있게).
+// (달력은 없는 날짜만 보태고, 스트릭은 이어 붙인다 — 이 주소를 먼저 열어 봤던 사람도 나중에 옛 주소를 거치면 받을 수 있게).
 // 옛 주소를 한 번도 거치지 않는 사람에게 일부러 들르게 하지는 않는다: 새 플레이어 첫 접속이 매번 한 번 더 돌고,
 // 검색 봇이 이 첫 화면을 '옛 주소로 넘기는 페이지'로 읽을 수 있어서다. Play 앱은 실행 주소를 옛 주소로 두어 해결한다.
 (function () {
@@ -558,15 +558,32 @@
   }
   if (['en', 'ko', 'ja', 'zh', 'es', 'pt', 'fr', 'de', 'ru'].indexOf(d.lang) >= 0) put('ng-lang', d.lang);
   if (d.sound === '0' || d.sound === '1') put('neonglide-sound', d.sound);
-  // 출석 스트릭: 게임은 부팅할 때마다 오늘 날짜로 다시 적으므로(이 주소를 먼저 한 번 열었으면 {오늘, 1}),
-  // '없을 때만'이 아니라 오늘 기준으로 더 긴 쪽을 남긴다. 계산은 게임의 출석 스트릭 코드와 같다(UTC 날짜).
+  // 출석 스트릭 {last, n} = last 날짜까지 n일 연속. 게임은 부팅할 때마다 오늘 날짜로 다시 적으므로
+  // (이 주소를 먼저 열어 봤으면 {그날, 1}부터 따로 세고 있다) '없을 때만'으로는 옛 기록을 못 받는다.
+  // 두 기록을 날짜 구간으로 보고, 이어지거나 겹치면 하나로 합치고, 떨어져 있으면 오늘 기준으로 더 긴 쪽을 남긴다.
+  // 계산은 게임의 출석 스트릭 코드와 같은 UTC 날짜 기준이다. 오늘보다 뒤인 날짜(옛 기기 시계가 앞섰던 경우)는 받지 않는다.
+  var DAYMS = 86400000, today = new Date().toISOString().slice(0, 10);
+  var dnum = function (str) { return Math.round(Date.parse(str + 'T00:00:00Z') / DAYMS); };
+  var ok1 = function (x) { return x && typeof x === 'object' && typeof x.last === 'string' && DATE.test(x.last) && x.last <= today && int(x.n, 1, 100000); };
   var s = d.streak;
-  if (s && typeof s === 'object' && typeof s.last === 'string' && DATE.test(s.last) && int(s.n, 1, 100000)) {
-    var today = new Date().toISOString().slice(0, 10), yest = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    var eff = function (x) { return !x || typeof x !== 'object' ? 0 : x.last === today ? (x.n || 1) : x.last === yest ? (x.n || 1) + 1 : 1; };
+  if (ok1(s)) {
     var cs = null;
     try { cs = JSON.parse(ls.getItem('ng-streak') || 'null'); } catch (e) {}
-    if (eff(s) > eff(cs)) { try { ls.setItem('ng-streak', JSON.stringify({ last: s.last, n: s.n })); } catch (e) {} }
+    var out = s;
+    if (ok1(cs)) {
+      var tn = dnum(today);
+      var sE = dnum(s.last), sS = sE - (s.n - 1), cE = dnum(cs.last), cS = cE - (cs.n - 1);
+      if (Math.max(sS, cS) <= Math.min(sE, cE) + 1) {
+        var hi = Math.max(sE, cE);
+        out = { last: hi === sE ? s.last : cs.last, n: Math.min(100000, hi - Math.min(sS, cS) + 1) };
+      } else {
+        var eff = function (e, n) { return e === tn ? n : e === tn - 1 ? n + 1 : 1; };
+        out = eff(sE, s.n) > eff(cE, cs.n) ? s : cs;
+      }
+    }
+    if (!ok1(cs) || out.last !== cs.last || out.n !== cs.n) {
+      try { ls.setItem('ng-streak', JSON.stringify({ last: out.last, n: out.n })); } catch (e) {}
+    }
   }
   // 달력(ng-days): 날짜별 { s 점수, m 메달 0..4, g 게이트, r 런별 최고점, t 완주 시간 }. 여기 없는 날짜만 보탠다.
   // 같은 날짜가 이미 있으면 기록은 그대로 두고 메달만 높은 쪽을 남긴다 (게임의 saveDay와 같은 규칙 — 완주한 날이 지워지지 않게).
@@ -577,7 +594,7 @@
     var added = 0;
     Object.keys(d.days).forEach(function (k) {
       var r = d.days[k];
-      if (!DATE.test(k) || !r || typeof r !== 'object') return;
+      if (!DATE.test(k) || k > today || !r || typeof r !== 'object') return;
       if (!num(r.s, 0, 1e7) || !int(r.m, 0, 4)) return;
       if (cur[k]) {
         if (cur[k] && typeof cur[k] === 'object' && r.m > (cur[k].m || 0)) { cur[k].m = r.m; added++; }
