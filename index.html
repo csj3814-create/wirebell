@@ -517,6 +517,86 @@
 </div><!-- /#rotator -->
 
 <script>
+// 옛 주소에서 넘어온 플레이어 기록 받기.
+// localStorage는 주소(오리진)마다 따로라, 주소를 옮기면 닉네임·언어·소리 설정·출석 스트릭·달력이 새 주소에선 비어 보인다.
+// 옛 주소(neon.habitschool.kr)는 이제 이리로 넘겨주는 안내 페이지이고, 그 페이지가 자기 저장소에 남은 값을
+// #wbimport=… 조각(base64url JSON)에 실어 보낸다. 조각은 서버로 가지 않고, 읽자마자 주소창과 세션 기록에서 지운다
+// (브라우저 방문 기록에는 남는다 — 그래서 토큰 같은 비밀은 절대 싣지 않는다).
+// 게임 스크립트보다 먼저 돌아야 한다 — 게임은 시작하자마자 오늘 날짜로 스트릭을 새로 적기 때문이다.
+// 아무 링크에나 이 조각을 붙여 남의 닉네임을 바꾸지 못하게 세 겹으로 막는다:
+// 옛 주소에서 넘어온 이동만 받고(referrer), 값마다 형식을 검사하고, 여기 이미 있는 값은 덮어쓰지 않는다
+// (달력은 없는 날짜만 보태고, 스트릭은 더 긴 쪽을 남긴다 — 이 주소를 먼저 열어 봤던 사람도 나중에 옛 주소를 거치면 받을 수 있게).
+// 옛 주소를 한 번도 거치지 않는 사람에게 일부러 들르게 하지는 않는다: 새 플레이어 첫 접속이 매번 한 번 더 돌고,
+// 검색 봇이 이 첫 화면을 '옛 주소로 넘기는 페이지'로 읽을 수 있어서다. Play 앱은 실행 주소를 옛 주소로 두어 해결한다.
+(function () {
+  var HOME = 'https://wirebell.habitschool.kr', OLD = 'https://neon.habitschool.kr';
+  var h = location.hash;
+  if (h.indexOf('#wbimport=') !== 0) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  if (location.origin !== HOME) return;
+  var ref = '';
+  try { ref = new URL(document.referrer).origin; } catch (e) {}
+  if (ref !== OLD) return;
+  var ls;
+  try { ls = window.localStorage; } catch (e) { return; }
+  var d;
+  try {
+    var bin = atob(h.slice(10).replace(/-/g, '+').replace(/_/g, '/'));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    d = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) { return; }
+  if (!d || typeof d !== 'object' || d.v !== 1) return;
+  function put(k, v) { try { if (ls.getItem(k) === null) ls.setItem(k, v); } catch (e) {} }
+  function num(x, lo, hi) { return typeof x === 'number' && isFinite(x) && x >= lo && x <= hi; }
+  function int(x, lo, hi) { return num(x, lo, hi) && Math.floor(x) === x; }
+  var DATE = /^\d{4}-\d{2}-\d{2}$/;
+  // 닉네임: 입력창과 같은 규칙(앞뒤 공백 제거, 12자) + 제어 문자 제거
+  if (typeof d.name === 'string') {
+    var n = d.name.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 12);
+    if (n) put('ng-name', n);
+  }
+  if (['en', 'ko', 'ja', 'zh', 'es', 'pt', 'fr', 'de', 'ru'].indexOf(d.lang) >= 0) put('ng-lang', d.lang);
+  if (d.sound === '0' || d.sound === '1') put('neonglide-sound', d.sound);
+  // 출석 스트릭: 게임은 부팅할 때마다 오늘 날짜로 다시 적으므로(이 주소를 먼저 한 번 열었으면 {오늘, 1}),
+  // '없을 때만'이 아니라 오늘 기준으로 더 긴 쪽을 남긴다. 계산은 게임의 출석 스트릭 코드와 같다(UTC 날짜).
+  var s = d.streak;
+  if (s && typeof s === 'object' && typeof s.last === 'string' && DATE.test(s.last) && int(s.n, 1, 100000)) {
+    var today = new Date().toISOString().slice(0, 10), yest = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    var eff = function (x) { return !x || typeof x !== 'object' ? 0 : x.last === today ? (x.n || 1) : x.last === yest ? (x.n || 1) + 1 : 1; };
+    var cs = null;
+    try { cs = JSON.parse(ls.getItem('ng-streak') || 'null'); } catch (e) {}
+    if (eff(s) > eff(cs)) { try { ls.setItem('ng-streak', JSON.stringify({ last: s.last, n: s.n })); } catch (e) {} }
+  }
+  // 달력(ng-days): 날짜별 { s 점수, m 메달 0..4, g 게이트, r 런별 최고점, t 완주 시간 }. 여기 없는 날짜만 보탠다.
+  // 같은 날짜가 이미 있으면 기록은 그대로 두고 메달만 높은 쪽을 남긴다 (게임의 saveDay와 같은 규칙 — 완주한 날이 지워지지 않게).
+  if (d.days && typeof d.days === 'object' && !Array.isArray(d.days)) {
+    var cur = {};
+    try { cur = JSON.parse(ls.getItem('ng-days') || '{}') || {}; } catch (e) { cur = {}; }
+    if (typeof cur !== 'object' || Array.isArray(cur)) cur = {};
+    var added = 0;
+    Object.keys(d.days).forEach(function (k) {
+      var r = d.days[k];
+      if (!DATE.test(k) || !r || typeof r !== 'object') return;
+      if (!num(r.s, 0, 1e7) || !int(r.m, 0, 4)) return;
+      if (cur[k]) {
+        if (cur[k] && typeof cur[k] === 'object' && r.m > (cur[k].m || 0)) { cur[k].m = r.m; added++; }
+        return;
+      }
+      var rec = { s: r.s, m: r.m, g: int(r.g, 0, 1e5) ? r.g : 0, r: [], t: num(r.t, 0, 1e5) ? r.t : 0 };
+      if (Array.isArray(r.r)) for (var j = 0; j < r.r.length && j < 3; j++) rec.r.push(num(r.r[j], 0, 1e7) ? r.r[j] : 0);
+      if (r.wb === 1) rec.wb = 1;
+      cur[k] = rec; added++;
+    });
+    if (added) {
+      var keys = Object.keys(cur).sort();
+      while (keys.length > 60) delete cur[keys.shift()];
+      try { ls.setItem('ng-days', JSON.stringify(cur)); } catch (e) {}
+    }
+  }
+})();
+</script>
+<script>
 // CrazyGames SDK — 플랫폼에 올라갔을 때만 의미 있음, 로드 실패 시 조용히 무시
 (function () {
   var s = document.createElement('script');
@@ -1582,6 +1662,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // ng-days는 전작 시절의 달력·완주 스트릭을 이어 가려고 키를 그대로 쓴다. 그래서 같은 날짜에
     // 옛 게임 기록이 있을 수 있는데(출시 당일), 점수 단위가 달라 크기를 비교할 수 없다 — wb 표시가 없는 기록은 덮어쓴다.
     if (prev && prev.wb && prev.s >= rec.s) return;
+    // 메달은 그날 딴 것 중 높은 쪽을 지킨다. WIREBELL 안에서는 점수와 함께 메달도 오르기만 하지만,
+    // 주소를 옮기는 날 옛 게임 기록(메달 있음)을 첫 WIREBELL 기록(아직 0)이 덮으면 이미 완주한 날이 지워져 완주 스트릭이 끊긴다.
+    if (prev && (prev.m || 0) > (rec.m || 0)) rec.m = prev.m;
     rec.wb = 1;
     d[dateStr] = rec;
     const keys = Object.keys(d).sort();
