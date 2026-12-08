@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://neon.habitschool.kr/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="LATCHLINE — an ink carriage clamped to a sliding slot in a cobalt wall, tracing a right-angled circuit on graph paper.">
+<meta property="og:image:alt" content="LATCHLINE wordmark and the tagline one-finger circuit run on cream graph paper, beside two cobalt walls whose slots an ink trace threads in right angles, ending at a yellow dot.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="LATCHLINE — one-finger circuit run">
 <meta name="twitter:description" content="Hold to clamp onto a sliding slot, ride it, let go to shoot dead straight. The same three courses for everyone, every day.">
@@ -38,6 +38,9 @@
     --font-display: "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-text: "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    /* 게임 화면의 1% 폭·높이. resize()가 회전된 화면(세로 폰을 가로로 돌려 그릴 때)의 폭·높이로 바꿔 넣는다 —
+       vw·vh는 회전 전의 세로 화면을 재므로 오버레이 안에서는 이 두 값만 쓴다 (#rotator 자신의 크기는 예외) */
+    --vw: 1vw; --vh: 1vh;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body {
@@ -77,7 +80,7 @@
   /* 워드마크 (명세 8.3): 굵은 검정 대문자 + 직각으로만 꺾이는 회로 밑줄(끝에 노란 점) + 모노 소문자 대문자체 태그라인 */
   #wordmark { display: flex; flex-direction: column; align-items: stretch; }
   #wordmark h1 {
-    font: 900 clamp(38px, 9vw, 72px)/1 var(--font-display);
+    font: 900 clamp(38px, calc(var(--vw) * 9), 72px)/1 var(--font-display);
     letter-spacing: .05em;
     color: var(--ink);
   }
@@ -99,14 +102,14 @@
     letter-spacing: .2em; color: var(--ink-soft); margin-top: 8px;
   }
   #howto-lead { font: 900 17px var(--font-display); color: var(--ink); letter-spacing: .01em; }
-  #howto { max-width: min(640px, 92vw); color: var(--ink); }
+  #howto { max-width: min(640px, calc(var(--vw) * 92)); color: var(--ink); }
   .sub { font-size: 15px; line-height: 1.6; color: var(--ink); }
   /* 종이 칩 (NEON GLIDE에서 넘어온 사람에게 한 번 보이는 안내) */
   .paper-chip {
     font: 700 14px var(--font-text); color: var(--ink);
     background: var(--paper); border: 3px solid var(--ink); border-radius: 3px;
     box-shadow: 5px 5px 0 var(--ink);
-    padding: 8px 14px; max-width: min(520px, 90vw);
+    padding: 8px 14px; max-width: min(520px, calc(var(--vw) * 90));
   }
   .paper-chip.hidden { display: none; }
   .seed-tag {
@@ -118,7 +121,7 @@
     color: var(--ink);
   }
   .big-score {
-    font: 900 clamp(52px, 12vw, 96px)/1.05 var(--font-display);
+    font: 900 clamp(52px, calc(var(--vw) * 12), 96px)/1.05 var(--font-display);
     color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
@@ -237,7 +240,7 @@
   }
   /* 패널: 종이 + 3px 잉크 테두리 + 5px 잉크 그림자 (흐림 0) */
   #lb-box {
-    width: min(340px, 86vw);
+    width: min(340px, calc(var(--vw) * 86));
     background: var(--paper);
     border: 3px solid var(--ink); border-radius: 3px;
     box-shadow: 5px 5px 0 var(--ink);
@@ -278,7 +281,7 @@
   #cal .d.m4 { background: var(--m4); border-color: var(--ink); }
   #cal .d.today { outline: 2px solid var(--hot); outline-offset: 1px; }
   /* 런 선택: 오늘의 세 코스를 한눈에 — 이름 / 성격 / 메달 / 내 최고점 */
-  #run-list { display: flex; flex-direction: column; gap: 7px; width: min(380px, 86vw); }
+  #run-list { display: flex; flex-direction: column; gap: 7px; width: min(380px, calc(var(--vw) * 86)); }
   button.run-row {
     display: grid; grid-template-columns: 54px 1fr auto auto; align-items: center;
     gap: 8px; width: 100%; padding: 8px 12px; margin: 0;
@@ -325,78 +328,77 @@
     box-shadow: 3px 3px 0 var(--ink);
   }
 
+  /* 화면 크기 단계는 미디어 쿼리가 아니라 <html>의 mq-* 클래스로 건다. resize()가 게임 화면의 폭·높이로 켠다:
+     mq-mid = 높이 ≤ 820 · mq-sm = 폭 ≤ 680 또는 높이 ≤ 560 · mq-xs = 높이 ≤ 430.
+     세로로 든 폰은 #rotator가 화면을 90° 돌려 가로로 그리는데, 미디어 쿼리는 돌리기 전의 세로 화면을 재서
+     압축이 걸리지 않았다 (시작 화면의 START·RUN 1, 게임오버의 다시 하기가 화면 밖으로 밀렸다).
+     :where()는 명시도가 0이라 선택자들의 우선순위는 예전 @media 블록과 똑같다 */
   /* 중간 높이(노트북 600~820px): 간격·워드마크·설명 글씨를 화면 높이에 맞춰 줄여 설치·개인정보 단추까지 한 화면에.
      아래의 작은 화면 규칙이 뒤에 오므로 같은 선택자는 그쪽이 이긴다 */
-  @media (max-height: 820px) {
-    .overlay { gap: clamp(5px, 1.1vh, 13px); padding-top: 12px; padding-bottom: 12px; }
-    #wordmark h1 { font-size: clamp(30px, 6vh, 60px); }
-    .trace { margin-top: 4px; }
-    #tagline { font-size: 12px; margin-top: 5px; }
-    #howto-lead { font-size: 15px; }
-    .sub { font-size: clamp(12px, 1.9vh, 15px); line-height: 1.42; }
-    .seed-tag { padding: 3px 10px; }
-    #cal-wrap { gap: 3px; }
-    #run-list { gap: 5px; }
-    button.run-row { padding: 6px 12px; }
-    button { padding: 9px 26px; font-size: 16px; }
-    button.linky { padding: 2px 8px; margin-top: 2px; }
-  }
+  :where(.mq-mid) .overlay { gap: clamp(5px, calc(var(--vh) * 1.1), 13px); padding-top: 12px; padding-bottom: 12px; }
+  :where(.mq-mid) #wordmark h1 { font-size: clamp(30px, calc(var(--vh) * 6), 60px); }
+  :where(.mq-mid) .trace { margin-top: 4px; }
+  :where(.mq-mid) #tagline { font-size: 12px; margin-top: 5px; }
+  :where(.mq-mid) #howto-lead { font-size: 15px; }
+  :where(.mq-mid) .sub { font-size: clamp(12px, calc(var(--vh) * 1.9), 15px); line-height: 1.42; }
+  :where(.mq-mid) .seed-tag { padding: 3px 10px; }
+  :where(.mq-mid) #cal-wrap { gap: 3px; }
+  :where(.mq-mid) #run-list { gap: 5px; }
+  :where(.mq-mid) button.run-row { padding: 6px 12px; }
+  :where(.mq-mid) button { padding: 9px 26px; font-size: 16px; }
+  :where(.mq-mid) button.linky { padding: 2px 8px; margin-top: 2px; }
   /* 모바일 / 낮은 화면: 게임오버·시작 화면이 스크롤 없이 한 번에 보이도록 압축 */
-  @media (max-width: 680px), (max-height: 560px) {
-    .overlay { gap: 7px; padding: 12px; }
-    #wordmark h1 { font-size: clamp(30px, 12vw, 52px); }
-    .big-score { font-size: clamp(38px, 15vw, 60px); }
-    .sub { font-size: 12.5px; line-height: 1.45; }
-    #howto-lead { font-size: 14px; }
-    .best { font-size: 12.5px; }
-    #new-best, #ybadge { font-size: 15px; }
-    .seed-tag { font-size: 11px; padding: 3px 9px; }
-    #next-course { font-size: 11px; }
-    button { padding: 9px 22px; font-size: 15px; }
-    #lb-box { width: min(300px, 90vw); padding: 9px 11px; font-size: 12.5px; }
-    #lb-list { max-height: 108px; line-height: 1.55; }
-    #lb-name, #lb-send { font-size: 12.5px; padding: 6px 9px; }
-    #hud { top: 8px; }
-    #score-live { font-size: 24px; }
-    #mult-badge { font-size: 14px; padding: 2px 6px; }
-    #gate-badge { font-size: 11px; }
-    #mute { font-size: 20px; top: 8px; right: 12px; }
-    #pause-btn { font-size: 19px; top: 8px; right: 46px; }
-    #lang { top: 8px; left: 8px; font-size: 12px; padding: 3px 5px; }
-    .paper-chip { font-size: 12.5px; padding: 6px 10px; }
-  }
+  :where(.mq-sm) .overlay { gap: 7px; padding: 12px; }
+  :where(.mq-sm) #wordmark h1 { font-size: clamp(30px, calc(var(--vw) * 12), 52px); }
+  :where(.mq-sm) .big-score { font-size: clamp(38px, calc(var(--vw) * 15), 60px); }
+  :where(.mq-sm) .sub { font-size: 12.5px; line-height: 1.45; }
+  :where(.mq-sm) #howto-lead { font-size: 14px; }
+  :where(.mq-sm) .best { font-size: 12.5px; }
+  :where(.mq-sm) #new-best, :where(.mq-sm) #ybadge { font-size: 15px; }
+  :where(.mq-sm) .seed-tag { font-size: 11px; padding: 3px 9px; }
+  :where(.mq-sm) #next-course { font-size: 11px; }
+  :where(.mq-sm) button { padding: 9px 22px; font-size: 15px; }
+  :where(.mq-sm) #lb-box { width: min(300px, calc(var(--vw) * 90)); padding: 9px 11px; font-size: 12.5px; }
+  :where(.mq-sm) #lb-list { max-height: 108px; line-height: 1.55; }
+  :where(.mq-sm) #lb-name, :where(.mq-sm) #lb-send { font-size: 12.5px; padding: 6px 9px; }
+  :where(.mq-sm) #hud { top: 8px; }
+  :where(.mq-sm) #score-live { font-size: 24px; }
+  :where(.mq-sm) #mult-badge { font-size: 14px; padding: 2px 6px; }
+  :where(.mq-sm) #gate-badge { font-size: 11px; }
+  :where(.mq-sm) #mute { font-size: 20px; top: 8px; right: 12px; }
+  :where(.mq-sm) #pause-btn { font-size: 19px; top: 8px; right: 46px; }
+  :where(.mq-sm) #lang { top: 8px; left: 8px; font-size: 12px; padding: 3px 5px; }
+  :where(.mq-sm) .paper-chip { font-size: 12.5px; padding: 6px 10px; }
   /* 아주 낮은 가로 화면(모바일 landscape)에서 리더보드 더 축소 */
-  @media (max-height: 430px) {
-    .overlay { gap: 4px; padding: 8px; }
-    .big-score { font-size: clamp(30px, 11vh, 44px); }
-    #lb-list { max-height: 64px; }
-    .sub, .best { font-size: 11px; }
-    /* 메달 달력은 낮은 화면에서 라벨을 접고 칸을 줄여 시작 버튼을 밀어내지 않게 한다 */
-    #cal-label { display: none; }
-    #cal .d { width: 11px; height: 11px; line-height: 9px; font-size: 7px; }
-    #run-list { gap: 3px; width: min(330px, 84vw); }
-    button.run-row { padding: 3px 9px; grid-template-columns: 44px 1fr auto auto; box-shadow: 2px 2px 0 var(--ink); }
-    .run-row .rn, .run-row .rl, .run-row .rs { font-size: 10.5px; }
-    .run-row .rm { font-size: 12px; }
-    #day-total { font-size: 12px; }
-    #medal-line { font-size: 15px; }
-    /* 런 목록이 주 UI가 됐으므로 설명문·부가 줄을 먼저 줄인다 */
-    #start-screen #wordmark h1 { font-size: clamp(20px, 6vh, 28px); letter-spacing: .1em; }
-    #start-screen .trace { height: 8px; margin-top: 3px; }
-    #start-screen .trace::before { height: 8px; border-width: 3px; }
-    #start-screen .trace::after { border-top-width: 3px; left: calc(38% - 3px); }
-    #start-screen .trace i { width: 10px; height: 10px; top: -4px; border-width: 2px; }
-    #start-screen #tagline { display: none; }          /* 태그라인은 접고 워드마크·회로 밑줄만 남긴다 */
-    #start-screen #howto-lead { font-size: 11px; }
-    #start-screen #howto { font-size: 9.5px; line-height: 1.32; max-width: min(560px, 92vw); }
-    #start-screen .seed-tag { font-size: 9.5px; padding: 1px 6px; }
-    #start-screen #next-course { font-size: 9.5px; }
-    #start-screen #streak { font-size: 10px; }
-    #start-screen #btn-start { padding: 6px 18px; font-size: 14px; }
-    #start-screen #btn-install { padding: 4px 14px; font-size: 12px; }
-    #start-screen .linky { font-size: 10px; }
-    .paper-chip { font-size: 10.5px; padding: 3px 8px; box-shadow: 3px 3px 0 var(--ink); }
-  }
+  :where(.mq-xs) .overlay { gap: 4px; padding: 8px; }
+  :where(.mq-xs) .big-score { font-size: clamp(30px, calc(var(--vh) * 11), 44px); }
+  :where(.mq-xs) #lb-list { max-height: 64px; }
+  :where(.mq-xs) .sub, :where(.mq-xs) .best { font-size: 11px; }
+  /* 메달 달력은 낮은 화면에서 라벨을 접고 칸을 줄여 시작 버튼을 밀어내지 않게 한다 */
+  :where(.mq-xs) #cal-label { display: none; }
+  :where(.mq-xs) #cal .d { width: 11px; height: 11px; line-height: 9px; font-size: 7px; }
+  :where(.mq-xs) #run-list { gap: 3px; width: min(330px, calc(var(--vw) * 84)); }
+  :where(.mq-xs) button.run-row { padding: 3px 9px; grid-template-columns: 44px 1fr auto auto; box-shadow: 2px 2px 0 var(--ink); }
+  :where(.mq-xs) .run-row .rn, :where(.mq-xs) .run-row .rl, :where(.mq-xs) .run-row .rs { font-size: 10.5px; }
+  :where(.mq-xs) .run-row .rm { font-size: 12px; }
+  :where(.mq-xs) #day-total { font-size: 12px; }
+  :where(.mq-xs) #medal-line { font-size: 15px; }
+  /* 런 목록이 주 UI가 됐으므로 설명문·부가 줄을 먼저 줄인다 */
+  :where(.mq-xs) #start-screen #wordmark h1 { font-size: clamp(20px, calc(var(--vh) * 6), 28px); letter-spacing: .1em; }
+  :where(.mq-xs) #start-screen .trace { height: 8px; margin-top: 3px; }
+  :where(.mq-xs) #start-screen .trace::before { height: 8px; border-width: 3px; }
+  :where(.mq-xs) #start-screen .trace::after { border-top-width: 3px; left: calc(38% - 3px); }
+  :where(.mq-xs) #start-screen .trace i { width: 10px; height: 10px; top: -4px; border-width: 2px; }
+  :where(.mq-xs) #start-screen #tagline { display: none; }          /* 태그라인은 접고 워드마크·회로 밑줄만 남긴다 */
+  :where(.mq-xs) #start-screen #howto-lead { font-size: 11px; }
+  :where(.mq-xs) #start-screen #howto { font-size: 9.5px; line-height: 1.32; max-width: min(560px, calc(var(--vw) * 92)); }
+  :where(.mq-xs) #start-screen .seed-tag { font-size: 9.5px; padding: 1px 6px; }
+  :where(.mq-xs) #start-screen #next-course { font-size: 9.5px; }
+  :where(.mq-xs) #start-screen #streak { font-size: 10px; }
+  :where(.mq-xs) #start-screen #btn-start { padding: 6px 18px; font-size: 14px; }
+  :where(.mq-xs) #start-screen #btn-install { padding: 4px 14px; font-size: 12px; }
+  :where(.mq-xs) #start-screen .linky { font-size: 10px; }
+  :where(.mq-xs) .paper-chip { font-size: 10.5px; padding: 3px 8px; box-shadow: 3px 3px 0 var(--ink); }
   /* 그래도 넘치면 잘라내지 말고 스크롤 — 시작 버튼이 사라지는 것이 최악이다 */
   #start-screen { overflow-y: auto; overscroll-behavior: contain; }
   #lb-submit-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -418,19 +420,17 @@
   /* 가로 화면(모바일은 항상 가로): 좌=정보 · 우=리더보드 2단 분할 */
   body.landscape #over-screen {
     flex-direction: row; align-items: flex-start; justify-content: flex-start;
-    gap: 5vw; flex-wrap: nowrap;
+    gap: calc(var(--vw) * 5); flex-wrap: nowrap;
   }
   /* 세로 가운데는 위아래 auto 여백으로 — align-items: center는 왼쪽 칸이 화면보다 길면 위를 잘라 버린다 */
   body.landscape #over-screen > #over-left, body.landscape #over-screen > #lb-box { margin-top: auto; margin-bottom: auto; }
   body.landscape #over-left { gap: 9px; }
   body.landscape #lb-list { max-height: 260px; }   /* Top 10 전체가 스크롤 없이 */
   /* 아주 낮은 가로 화면의 게임오버: 왼쪽 칸 간격·단추를 줄여 한 화면에 */
-  @media (max-height: 430px) {
-    body.landscape #over-left { gap: 3px; }
-    #over-left button { padding: 5px 16px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
-    #over-left .seed-tag { font-size: 9.5px; padding: 1px 6px; }
-    #stats-line { font-size: 10px; }
-  }
+  :where(.mq-xs) body.landscape #over-left { gap: 3px; }
+  :where(.mq-xs) #over-left button { padding: 5px 16px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
+  :where(.mq-xs) #over-left .seed-tag { font-size: 9.5px; padding: 1px 6px; }
+  :where(.mq-xs) #stats-line { font-size: 10px; }
 </style>
 </head>
 <body>
@@ -1265,10 +1265,14 @@ window.LLCore = (() => {
   // KEY_NS는 웹에선 비어 있고, Daily Arcade 빌드는 같은 CDN 오리진(/g/{id}/ 경로 모드)의 다른 게임과 키를 나누려고 접두사를 붙인다
   const KEY_NS = '';
   // ↑ 이 줄은 Arcade 빌드 앵커 — 빌드가 'latchline/'로 바꿔 같은 오리진의 다른 게임과 키를 나눈다
-  const LS = { get: k => { try { return localStorage.getItem(KEY_NS + k); } catch (_) { return null; } },
-               set: (k, v) => { try { localStorage.setItem(KEY_NS + k, v); } catch (_) {} },
-               del: k => { try { localStorage.removeItem(KEY_NS + k); } catch (_) {} } };
-  // 부팅 때 한 번: KEY_NS 아래 키만 본다.
+  // 개발용 매개변수(?date·?dbg·?autoplay·?fps·?hs)로 연 판은 저장소 전체를 KEY_NS 아래 'dev/'에 따로 둔다.
+  // 봇·시험 판의 기록이 진짜 키(ll-runs·ll-ghost·ng-days…)에 남으면, 나중에 매개변수 없이 연 같은 오리진이
+  // 그 점수를 오늘 합계로 읽어 실제 리더보드에 올린다
+  const LS_NS = DEV ? KEY_NS + 'dev/' : KEY_NS;
+  const LS = { get: k => { try { return localStorage.getItem(LS_NS + k); } catch (_) { return null; } },
+               set: (k, v) => { try { localStorage.setItem(LS_NS + k, v); } catch (_) {} },
+               del: k => { try { localStorage.removeItem(LS_NS + k); } catch (_) {} } };
+  // 부팅 때 한 번: LS_NS 아래 키만 본다 (개발 판은 'dev/' 아래만, 보통 판에서 'dev/' 키는 아래 패턴에 걸리지 않는다).
   //  - NEON GLIDE의 날짜별 키(ng-runs·ng-ghost·ng-ghostscore·ng-lbcache, neonglide-bestg)는 이제 쓸모가 없으니 지운다
   //  - LATCHLINE의 날짜별 키(ll-runs·ll-ghost·ll-ghostscore·ll-lbcache·ll-bestg)는 14일보다 오래되면 지운다
   //  - ng-days·ng-streak·ng-name·ng-lang·ng-rt·neonglide-sound는 절대 건드리지 않는다 (위 패턴에 안 걸린다)
@@ -1282,8 +1286,8 @@ window.LLCore = (() => {
       const dead = [];
       for (let i = 0; i < localStorage.length; i++) {
         const full = localStorage.key(i);
-        if (!full || !full.startsWith(KEY_NS)) continue;
-        const k = full.slice(KEY_NS.length);
+        if (!full || !full.startsWith(LS_NS)) continue;
+        const k = full.slice(LS_NS.length);
         if (k.startsWith('ng-')) hadNg = true;
         if (/^(ng-(runs|ghost|ghostscore|lbcache)-|neonglide-bestg-)/.test(k)) { dead.push(full); continue; }
         const m = /^ll-(runs|ghost|ghostscore|lbcache|bestg)-(\d{4}-\d{2}-\d{2})/.exec(k);
@@ -1618,6 +1622,13 @@ window.LLCore = (() => {
     voffX = (cssW - VW * vscale) / 2;
     voffY = (cssH - VH * vscale) / 2;
     document.body.classList.toggle('landscape', cssW > cssH * 1.15);   // 게임오버 2단 분할 여부
+    // 오버레이의 화면 크기 단계와 1% 단위 (CSS 머리 주석): 회전돼 있으면 돌린 뒤의 폭·높이로 — 가로 폰과 같은 압축이 걸린다
+    const root = document.documentElement;
+    root.classList.toggle('mq-mid', cssH <= 820);
+    root.classList.toggle('mq-sm', cssW <= 680 || cssH <= 560);
+    root.classList.toggle('mq-xs', cssH <= 430);
+    root.style.setProperty('--vw', cssW / 100 + 'px');
+    root.style.setProperty('--vh', cssH / 100 + 'px');
     const vs = Math.max(vscale, 0.05);                 // 크기 0인 순간(숨은 iframe 등)에도 나눗셈이 터지지 않게
     MK = Math.min(1.5, Math.max(1, 0.75 / vs));
     STR_LW = Math.max(1.5, 1.3 / vs);
@@ -1675,8 +1686,9 @@ window.LLCore = (() => {
   let lastRun = null, yRankIdx = -1;       // 언어 재적용용 마지막 게임오버 데이터
   let submitScore = 0;                     // 리더보드에 올라가는 공식 점수 (오늘 세 런 최고점의 합)
   let worldTop = 0, worldTopName = '', worldTopLoaded = false;   // 오늘 세계 1위 합계
-  const BESTG_KEY = 'll-bestg-' + dateStr;
-  let bestG = +(LS.get(BESTG_KEY) || 0);   // 오늘 최고 도달 게이트
+  // 오늘 최고 도달 게이트 (BEST 깃발) — 런마다 코스가 다르므로 런마다 따로 센다. bestG는 지금 달리는 런의 값 (startGame이 읽는다)
+  function bestGKey(ri) { return 'll-bestg-' + dateStr + '-' + RUNS[ri].key; }
+  let bestG = 0;
 
   // ---------- 오늘의 세 코스 ----------
   // 세 코스는 시작할 때 한 번에 만든다 (ll-core buildCourse: 날짜 + 런 키 시드, 오버드라이브 12게이트 포함).
@@ -2228,14 +2240,16 @@ window.LLCore = (() => {
     if (!res.ok) throw new Error('lb fetch failed');
     const fresh = await res.json();
     const cap = dayAbsMax(date), t0 = Date.parse(date + 'T00:00:00Z');
-    const bestByName = {};
+    // 이름별 최고 기록은 Map에 — 보통 객체면 'constructor'·'toString'·'__proto__' 같은 이름이 프로토타입과 부딪혀 목록에서 빠진다
+    const bestByName = new Map();
     const add = e => {
       if (!e || typeof e.s !== 'number' || !e.n || e.d !== date || e.v !== 1) return;
       if (e.s < 0 || e.s > cap || !(e.t >= t0 - 3600000 && e.t <= t0 + 90000000)) return;
-      if (!bestByName[e.n] || e.s > bestByName[e.n].s) bestByName[e.n] = e;
+      const prev = bestByName.get(e.n);
+      if (!prev || e.s > prev.s) bestByName.set(e.n, e);
     };
     if (fresh && typeof fresh === 'object') Object.values(fresh).forEach(add);
-    return Object.values(bestByName)
+    return [...bestByName.values()]
       .sort((a, b) => b.s - a.s)
       .slice(0, 150);
   }
@@ -2316,19 +2330,25 @@ window.LLCore = (() => {
   document.getElementById('lb-prev').addEventListener('pointerdown', e => e.stopPropagation());
   document.getElementById('lb-next').addEventListener('pointerdown', e => e.stopPropagation());
   let submittedThisRun = false;
+  let postP = null;                        // 진행 중인 점수 전송 (날짜 넘김 새로고침이 기다린다)
   const submitRow = document.getElementById('lb-submit-row');
+  // 이 페이지 날짜(dateStr)의 보드가 아직 받아 주는가. lbAll은 서버 시각 t가 그날 UTC 00:00 + 25시간을 넘은 줄을
+  // 모든 화면에서 거른다 — 그 뒤에 보내면 아무도 못 보는 '성공'이 되므로 (5분 여유를 두고) 보내지 않는다.
+  // 자정을 걸친 런을 멈춰 둔 채 한참 뒤에 끝낸 경우다: 기록은 이 기기의 그날 기록으로만 남는다
+  function dayOpen() { return Date.now() < Date.parse(dateStr + 'T00:00:00Z') + 90000000 - 300000; }
   function resetSubmitUI() {
     submittedThisRun = false;
     const btn = document.getElementById('lb-send');
     btn.disabled = false;
     btn.textContent = T('submit');
     lbName.disabled = false;
-    submitRow.style.display = '';
+    submitRow.style.display = dayOpen() ? '' : 'none';
   }
   // 실제 점수 전송: 익명 인증 신원으로 ll1/<날짜>/<uid>에만 기록 (규칙이 경신만 허용, t는 서버 시각).
   // g = 세 런 베스트 로그의 하루 페이로드 — 1위가 되면 모두가 그 고스트와 달린다 (2300자 이하일 때만)
   async function postScore(name) {
     if (NO_SUBMIT) throw new Error('submit disabled');   // 개발용 매개변수: 실제 리더보드에 쓰지 않는다
+    if (!dayOpen()) throw new Error('day closed');       // 그날 보드의 시간 창이 닫혔다 (위 dayOpen)
     const body = { n: name, s: submitScore, d: dateStr, t: { '.sv': 'timestamp' }, v: 1 };
     const g = dayLogPayload();
     if (g && g.length <= 2300) body.g = g;
@@ -2358,6 +2378,7 @@ window.LLCore = (() => {
   // 게임오버 시 자동 등록: 이름이 이미 있으면 입력창 없이 바로 전송
   async function autoSubmit() {
     if (!LB_URL || NO_SUBMIT || submittedThisRun || !submitScore) return;
+    if (!dayOpen()) { submitRow.style.display = 'none'; return; }
     const name = (LS.get('ng-name') || '').trim().slice(0, 12);
     if (name) {
       submitRow.style.display = 'none';       // 자동 등록 → 입력 UI 숨김
@@ -2375,7 +2396,7 @@ window.LLCore = (() => {
     const btn = document.getElementById('lb-send');
     btn.disabled = true;
     try {
-      await postScore(name);
+      await (postP = postScore(name));
       btn.textContent = T('saved');
       lbName.disabled = true;
     } catch (_) {
@@ -3079,7 +3100,7 @@ window.LLCore = (() => {
     const reached = Math.min(S.k, C.len);
     if (reached > bestG) {
       bestG = reached;
-      LS.set(BESTG_KEY, String(bestG));
+      LS.set(bestGKey(runIdx), String(bestG));
     }
     if (submitScore > 0) saveDay({ s: submitScore, m: medalOfDay(), g: reached, r: runBest.slice() });
     // 충돌 팁: 튜토리얼 중(2번 게이트를 떠나기 전) · 레이저(연소) · 사출 직후의 충돌 · 그 밖의 벽
@@ -3106,7 +3127,7 @@ window.LLCore = (() => {
     setTimeout(() => {
       if (state === 'over') hudClear();
       document.getElementById('over-screen').classList.remove('hidden');
-      refreshLb().then(autoSubmit);   // 리더보드 표시 후 자동 등록 → 내 기록 강조
+      postP = refreshLb().then(autoSubmit);   // 리더보드 표시 후 자동 등록 → 내 기록 강조
     }, 450);
     if (AUTOPLAY) setTimeout(autoNext, 1500);
   }
@@ -3363,7 +3384,11 @@ window.LLCore = (() => {
       const g = C.list[GV_I[v]];
       if (g.idx !== 1 && g.idx !== C.len) continue;
       // 위 기둥에 세로 표지 — DOM HUD 아래쪽부터 (HUD_HALF 안이면 더 내린다)
-      const x = GV_X[v], top = Math.abs(x - W / 2) < HUD_HALF ? 84 : 20, bot = GV_C[v] - GV_H[v] - 14;
+      const x = GV_X[v], top = Math.abs(x - W / 2) < HUD_HALF ? 84 : 20;
+      let bot = GV_C[v] - GV_H[v] - 14;
+      // 1번 게이트의 START는 기체 위에 뜨는 튜토리얼·사출 팁 칩에 가리지 않게 칩 윗변보다 위에서 끝낸다
+      // (칩 윗변 = 기체 y − 34·MK − 38·PS, chip()과 같은 값). 폰 배율에선 칩이 커서 'S'가 칩 밑에 들어갔다
+      if (g.idx === 1 && (tutOn || ejTipT < 1.6)) bot = Math.min(bot, shipDrawY() - 34 * MK - 38 * PS - 6);
       if (bot - top < 60) continue;
       ctx.save();
       ctx.translate(x + 4.5, bot); ctx.rotate(-1.5707963267948966);
@@ -3820,10 +3845,29 @@ window.LLCore = (() => {
   applyLang();
   renderRuns();
 
-  // 다음 코스 카운트다운 (UTC 자정에 코스 교체)
+  // ---------- UTC 날짜 넘김 ----------
+  // dateStr은 부팅 때 한 번 정한다 (코스·저장 키·리더보드 노드가 모두 여기서 나온다). 탭·PWA를 UTC 자정 넘어 열어 두면
+  // 이 페이지는 어제 코스를 들고 있다. 시작 화면에 있으면 곧바로(1초 타이머 · 화면 복귀 · bfcache 복원) 새로고침해 새 날로 간다.
+  // 달리는 중이면 런을 끊지 않는다 — 그 런은 시작한 날짜로 저장·제출되고, 다음 START·RETRY·'오늘의 런'에서 새 날로 넘어간다.
+  // ?date= 개발 판은 날짜가 고정이라 건너뛴다
+  function dayStale() { return !DEV_DATE && new Date().toISOString().slice(0, 10) !== dateStr; }
+  let rolling = false;
+  function rollover() {
+    if (rolling) return;
+    rolling = true;
+    // 어제 날짜로 가는 점수 전송이 진행 중이면 끝날 때까지 (길어야 5초) 기다린다 — 새로고침이 그 요청을 끊지 않게
+    Promise.race([Promise.resolve(postP).catch(() => {}), new Promise(r => setTimeout(r, 5000))]).then(() => location.reload());
+  }
+  function rolloverIfIdle() { if (state === 'idle' && dayStale()) rollover(); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) rolloverIfIdle(); });
+  window.addEventListener('pageshow', rolloverIfIdle);
+
+  // 다음 코스 카운트다운 (UTC 자정에 코스 교체). 남은 시간은 이 페이지가 든 코스의 날짜로 센다 —
+  // 자정을 넘긴 옛 코스에서 23:59로 다시 돌지 않고 0에서 멈춘다 (그 사이 시작 화면이면 새 날로 넘어간다). ?date= 판은 오늘 기준
   function updateCourseTimer() {
+    rolloverIfIdle();
     const now = new Date();
-    const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    const next = DEV_DATE ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) : Date.parse(dateStr + 'T00:00:00Z') + 86400000;
     let s = Math.max(0, ((next - now.getTime()) / 1000) | 0);
     const t = `${String((s / 3600) | 0).padStart(2, '0')}:${String(((s % 3600) / 60) | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     document.getElementById('next-course').textContent = T('nextCourse').replace('{t}', t);
@@ -3912,10 +3956,12 @@ window.LLCore = (() => {
   loadWorldTop();
 
   function startGame(ri) {
+    if (dayStale()) { rollover(); return; }               // 자정을 넘긴 페이지: 어제 코스로 새 런을 시작하지 않고 새 날로 다시 뜬다
     if (typeof ri !== 'number') ri = nextRun();
     if (!runUnlocked(ri)) return;
     ensureAudio();
     runIdx = ri;
+    bestG = +(LS.get(bestGKey(ri)) || 0);
     C = courses[ri];
     courseMax = courseMaxes[ri];
     // 첫 판(튜토리얼 키 없음)의 RUN 1은 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다 + 튜토리얼 칩·정지·슬로모션
@@ -3949,6 +3995,7 @@ window.LLCore = (() => {
     startScreen.classList.remove('hidden');
     state = 'idle';
     renderRuns();
+    rolloverIfIdle();
   });
   document.getElementById('btn-runs').addEventListener('pointerdown', e => e.stopPropagation());
 
