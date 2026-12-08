@@ -598,7 +598,7 @@ window.LLCore = (() => {
   const SC = { GATE: 6, THREAD: 18, STRAIGHT: 10, HOT: 30, LAST: 12, STAR: 10, FIN: 1000 };
   // 메달 컷 (공식 점수 / refMax) — scripts/ll-bots.mjs 보정값 (명세 17.4: 2026-12-01부터 60일, 브론즈 0.02 · 실버 SAFE σ.06 p75 ·
   // 골드 GREEDY σ.06 p50 · 플래티넘 0.85 × LINER σ0 p50). 배포 뒤에 바꾸려면 날짜로 가른다(MEDAL_CUT_FROM) — 지난 날의 메달은 그대로
-  const MEDAL_CUT = [0.02, 0.15, 0.37, 0.43];
+  const MEDAL_CUT = [0.02, 0.13, 0.31, 0.41];
 
   // ---------- 상태·이벤트·FX 코드 ----------
   const CRUISE = 0, DART = 1, LATCH = 2, PEND = 3, DEAD = 4, DONE = 5;
@@ -744,7 +744,11 @@ window.LLCore = (() => {
       const line = a <= 3 && lineOK;
       const useLas = gi.lasFlag && a <= 7, usePulse = gn.pulseFlag && a <= 7;
       const Ascale = a === 8 ? 0.6 : a === 9 ? 0 : 1, hAdd = a >= 8 ? 8 : 0;
-      Dg = a <= 7 ? lo + (hi - lo) * (0.1 + 0.8 * r[4]) : slowestD(gi, lo + m, hi - m);
+      // 황금 놓기: 시도 0–3은 [lo,hi]의 앞 10–60%에서 뽑는다. 창은 Dg 앞뒤로 길게 퍼지므로, 예전처럼 10–90%에서 뽑으면
+      // 보장 창 끝이 LAST CALL 구역(x ≤ LAST_X)까지 닿는 링크가 약 60%라 '빨간 구역까지 그냥 타기'가 공짜 전략이 됐다 (명세 18-1).
+      // 앞쪽으로 당기면 그 비율이 25–50%(A4)로 내려와 LAST CALL이 위험을 지는 선택이 된다.
+      // 빠른 슬롯이라 앞쪽 창이 짧은 링크(R2 끝·오버드라이브)는 시도 4–7에서 예전 범위로 넓혀 폴백 B를 낮게 지킨다
+      Dg = a <= 7 ? lo + (hi - lo) * (0.1 + (a <= 3 ? 0.5 : 0.8) * r[4]) : slowestD(gi, lo + m, hi - m);
       gi.las = useLas;
       gi.Don = useLas ? min(gi.D0 + RIDE_D - 10, Dg + 70 + 80 * r[10]) : INF;
       const yT = line ? gi.lineOut : slotY(gi, Dg), DT = line ? gn.D0 : arriveD(gi, Dg, gn);

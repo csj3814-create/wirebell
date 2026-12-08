@@ -208,7 +208,8 @@ const BOTS = [REF, HOLD, TAP, GREEDY0];
 // FUZZ (A3 전용, 점수 기준 없음): 게이트마다 무작위 계획 — 누르고 있기·탭·탭 뒤 다시 쥐기·늦은 누름(코요테)·안 누름,
 // 놓기는 gold ± 잡음 · LAST CALL/사출 근처 · 연소선 근처. 계획은 그 게이트로 날기 시작한 순간의 정확한 D 값(접촉 D, gold)만으로
 // 정하므로 프레임과 무관하다. 코요테·방패(벽·연소)·튜토리얼 끈끈한 무장·재잡기 경로까지 프레임 불변성과 리플레이를 덮는다.
-// lateK: 그 게이트 번호(0부터) 전까지는 REF처럼 완벽하게 (×10까지 쌓아 방패를 쓰게), burn: 레이저 게이트에서 연소선 너머로 놓을 확률
+// lateK: 그 게이트 번호(0부터) 전까지는 GREEDY0처럼 완벽하게 (×10까지 쌓아 방패를 쓰게 — gold 놓기만으로는 LAST CALL이 드물어
+// ×10에 잘 못 닿는다), burn: 레이저 게이트에서 연소선 너머로 놓을 확률
 function makeFuzz(seed, chaos, tut, lateK = 0, burn = 0.15) {
   const gauss = (u, v) => Math.sqrt(-2 * Math.log(u || 1e-12)) * Math.cos(2 * Math.PI * v);
   return {
@@ -232,7 +233,7 @@ function makeFuzz(seed, chaos, tut, lateK = 0, burn = 0.15) {
       if (!rel || !(g.gold === g.gold)) return;
       const r = this.rnd(k, 3);
       let D;
-      if (perfect) D = g.gold;
+      if (perfect) D = greedyTarget(g, C.list[k + 1], c, 0);                         // GREEDY0처럼: 체인을 ×10까지 쌓는다 (잡은 D = 접촉 D)
       else if (g.las && r < this.burn) D = g.Don + (0.05 - 0.2 * this.rnd(k, 7)) * v;   // HOT SLOT·연소 근처
       else if (r < 0.75) D = g.gold + gauss(this.rnd(k, 4), this.rnd(k, 5)) * 0.06 * v;
       else D = g.G - (40 + 120 * this.rnd(k, 6));                                      // LAST CALL·사출 근처
