@@ -148,17 +148,35 @@ function main() {
   if (dayAbsMax > 150000) fail(`하루 absMax ${dayAbsMax} > 150000 (Firebase 규칙 s 상한)`);
 
   // ---- A2: 해시 목록 ----
+  // 파일 내용 = index.html의 ?llhash=1 페이지가 <pre>에 찍는 글자 그대로. 그 페이지가 보여 주는 '목록 요약값'(hashStr)도 여기서 찍는다
+  const list365 = () => {
+    const a = [];
+    for (let k = 0; k < HASH_DAYS; k++) { const d = dateAdd(FROM, k); a.push(d + ' ' + (k < hashes.length ? hashes[k][1] : L.courseHash(d))); }
+    return '# LATCHLINE courseHash (ll-core ' + L.COURSE_VER + ') — 날짜 해시. 브라우저 ?llhash=1 출력과 대조한다\n' + a.join('\n') + '\n';
+  };
+  const digest = (text) => L.hashStr(text).toString(16).padStart(8, '0');
+  const llhashUrl = '?llhash=1' + (FROM === '2026-12-01' ? '' : '&from=' + FROM);
   if (WRITE_HASHES) {
-    const L365 = [];
-    for (let k = 0; k < HASH_DAYS; k++) { const d = dateAdd(FROM, k); L365.push(d + ' ' + (k < hashes.length ? hashes[k][1] : L.courseHash(d))); }
-    fs.writeFileSync(HASH_FILE, '# LATCHLINE courseHash (ll-core ' + L.COURSE_VER + ') — 날짜 해시. 브라우저 ?llhash=1 출력과 대조한다\n' + L365.join('\n') + '\n');
-    console.log(`A2: ${HASH_FILE} 에 ${HASH_DAYS}일 해시를 썼습니다`);
+    const text = list365();
+    fs.writeFileSync(HASH_FILE, text);
+    console.log(`A2: ${HASH_FILE} 에 ${HASH_DAYS}일 해시를 썼습니다 · 브라우저 ${llhashUrl} 목록 요약값 ${digest(text)}`);
   } else if (fs.existsSync(HASH_FILE)) {
     const ref = new Map(fs.readFileSync(HASH_FILE, 'utf8').split(/\r?\n/).filter((s) => /^\d{4}-/.test(s)).map((s) => s.split(' ')));
     let n = 0, bad = 0;
     for (const [d, h] of hashes) if (ref.has(d)) { n++; if (ref.get(d) !== h) { bad++; if (bad <= 3) fail(`A2: ${d} 해시 ${h} ≠ ll-hashes.txt ${ref.get(d)} (코스가 바뀌었다면 시드 버전을 올리고 --write-hashes)`); } }
-    console.log(`A2: ll-hashes.txt 대조 ${n}일 · 불일치 ${bad}`);
+    let tail = '';
+    if (hashes.length >= HASH_DAYS) {
+      const text = list365();
+      tail = ` · 브라우저 ${llhashUrl} 목록 요약값 ${digest(text)}`;
+      // 기본 시작일이면 파일 글자 전체(머리줄 포함, 줄바꿈은 LF로)가 페이지 <pre>와 같아야 요약값 대조가 뜻이 있다
+      if (FROM === '2026-12-01' && fs.readFileSync(HASH_FILE, 'utf8').replace(/\r\n/g, '\n') !== text) fail('A2: ll-hashes.txt 글자가 ?llhash=1 목록과 다르다 (--write-hashes로 다시 쓴다)');
+    }
+    console.log(`A2: ll-hashes.txt 대조 ${n}일 · 불일치 ${bad}` + tail);
   } else console.log('A2: ll-hashes.txt 없음 (--write-hashes로 만든다)');
+  // ?llhash=1 페이지 (index.html 메인 스크립트, 개발 호스트 전용): 위 머리줄을 똑같이 찍어야 한다
+  const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  if (!page.includes("QS.get('llhash') === '1'") || !page.includes("') — 날짜 해시. 브라우저 ?llhash=1 출력과 대조한다'"))
+    fail('A2: index.html에 ?llhash=1 해시 목록 페이지가 없거나 머리줄이 ll-hashes.txt와 다르다');
 
   if (fails.length) { console.log('\nFAIL'); for (const f of fails) console.log('  ' + f); process.exit(1); }
   console.log('\nPASS — A1 생성 게이트 전부 통과');

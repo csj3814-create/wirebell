@@ -862,7 +862,7 @@ window.LLCore = (() => {
       chain: 0, maxHold: 0, mult: 1, score: 0, official: 0, finished: 0, unl: 0, crashKind: 0, ejected: 0,
       nLatch: 0, nFree: 0, nThread: 0, bestStraight: 0, nLast: 0, nHot: 0, nSnag: 0, nEject: 0, nRow: 0, nShield: 0, maxMult: 1,
       log: new Uint8Array(512), logN: 0, logLat: -1,
-      rd: new Uint8Array(512), rdN: 0, rdPos: 0, replay: 0,
+      rd: new Uint8Array(512), rdN: 0, rdPos: 0, replay: 0, bad: 0,
       cf: new Uint8Array(64), cfN: 0, cfLat: -1,
       fxOn: fxOn ? 1 : 0, fxT: new Int8Array(FX_N), fxA: new Float64Array(FX_N), fxB: new Float64Array(FX_N),
       fxX: new Float64Array(FX_N), fxY: new Float64Array(FX_N), fxW: 0,
@@ -877,13 +877,14 @@ window.LLCore = (() => {
     S.chain = 0; S.maxHold = 0; S.mult = 1; S.score = 0; S.official = 0; S.finished = 0; S.unl = 0; S.crashKind = 0; S.ejected = 0;
     S.nLatch = 0; S.nFree = 0; S.nThread = 0; S.bestStraight = 0; S.nLast = 0; S.nHot = 0; S.nSnag = 0; S.nEject = 0;
     S.nRow = 0; S.nShield = 0; S.maxMult = 1;
-    S.logN = 0; S.logLat = -1; S.rdN = 0; S.rdPos = 0; S.replay = 0; S.cfN = 0; S.cfLat = -1; S.fxW = 0;
+    S.logN = 0; S.logLat = -1; S.rdN = 0; S.rdPos = 0; S.replay = 0; S.bad = 0; S.cfN = 0; S.cfLat = -1; S.fxW = 0;
   }
   // 리플레이 바이트를 싣는다 (resetState 뒤에). 그 뒤로는 press/release가 무시되고 로그가 입력을 대신한다
+  // S.bad: 라이브 플레이로는 쓸 수 없는 로그 (버퍼보다 긺 · 접촉 바이트가 0/1이 아님 · x16 범위 밖 · 런 전에 끝남 · 꼬리 쓰레기)
   function loadReplay(S, bytes, n) {
     const m = n < S.rd.length ? n : S.rd.length;
     for (let i = 0; i < m; i++) S.rd[i] = bytes[i];
-    S.rdN = m; S.rdPos = 0; S.replay = 1;
+    S.rdN = m; S.rdPos = 0; S.replay = 1; S.bad = n > S.rd.length ? 1 : 0;
   }
 
   function fx(S, t, a) {
@@ -921,8 +922,8 @@ window.LLCore = (() => {
     fx(S, FX_FINISH, SC.FIN);
   }
   // 잡기 공통 (깨끗 0 · 스내그/코요테 1 · 방패 강제 2): 슬롯 중심으로 스냅, 로그 0x01 뒤 x16 두 바이트 자리
-  function latchAt(S, C, g, Dl, kind) {
-    const m = S.mult;
+  // m: GATE 점수의 배율 — 체인이 바뀌기 전 값 (방패는 체인을 먼저 깎으므로 부르는 쪽이 넘긴다, 7.1)
+  function latchAt(S, C, g, Dl, kind, m) {
     award(S, SC.GATE, m);
     contactHold(S);
     if (kind === 1) { addChain(S, -1); S.nSnag++; }
@@ -934,9 +935,14 @@ window.LLCore = (() => {
     if (S.replay) {
       const hi = readByte(S), lo = readByte(S);
       const x16 = (hi < 0 || lo < 0) ? 0xFFFF : (hi << 8) | lo;
+      // 라이브가 쓰는 x16은 0xFFFF(잡힌 채 끝) 아니면 [960, 지금 곧바로 뗀 값] 뿐이다 — 그 밖이면 조작된 로그
+      if (hi < 0 || lo < 0 || (x16 !== 0xFFFF && (x16 < 960 || x16 > max(960, floor((g.G - max(S.D, Dl + MIN_RIDE_D)) * 16))))) S.bad = 1;
       S.relX16 = x16; S.relAt = x16 === 0xFFFF ? INF : g.G - x16 / 16;
     } else if (S.held) { S.relX16 = 0xFFFF; S.relAt = INF; }
-    else setRelease(S, g, max(S.D, Dl + MIN_RIDE_D));            // 탭 통과 (탭 버퍼·끈끈한 무장·방패)
+    // 방패 강제 잡기를 쥐지 않은 채 받으면 황금 놓기에서 저절로 놓는다 — 보장 창 안이라 다음 게이트에 깨끗하게 닿는다 (G1).
+    // 탭 통과(Dl + 8)로 놓으면 창보다 한참 이르거나 코요테 만료 D에서 바로 놓여 다음 게이트에서 죽기 일쑤다. 다시 쥐면 계속 탄다
+    else if (kind === 2 && g.gold === g.gold) setRelease(S, g, max(S.D, g.gold));
+    else setRelease(S, g, max(S.D, Dl + MIN_RIDE_D));            // 탭 통과 (탭 버퍼·끈끈한 무장)
     cfPush(S, kind === 0 ? CF_LATCH : CF_SNAG); S.cfLat = S.cfN - 1;
     fx(S, kind === 1 ? FX_SNAG : FX_LATCH, SC.GATE * m);
     syncMult(S);
@@ -969,15 +975,16 @@ window.LLCore = (() => {
     S.mode = DEAD; S.crashKind = kind; S.starAt = INF;
     fx(S, kind === CR_BURN ? FX_BURN : FX_CRASH, kind);
   }
-  // MAX 방패: 실효 ×10일 때 한 번 — 체인 max(12, c − cost), 유지 0
+  // MAX 방패: 실효 ×10일 때 한 번 — 체인 max(12, c − cost)를 12..14로 묶고 유지 0.
+  // 그래서 방패 뒤의 날것 배율은 언제나 ×5다 (7.2): 체인이 아무리 높아도 다음 방패는 ×10을 다시 쌓아야 생긴다
   function shield(S, cost) {
-    S.chain = max(SHIELD_FLOOR, S.chain - cost); S.maxHold = 0; S.nShield++;
+    S.chain = min(max(SHIELD_FLOOR, S.chain - cost), SHIELD_FLOOR + 2); S.maxHold = 0; S.nShield++;
     fx(S, FX_SHIELD, cost);
     syncMult(S);
   }
-  // 벽 충돌 (접촉 또는 코요테 만료): 방패가 있으면 접촉 D에서 슬롯 중심에 강제로 잡힌다
+  // 벽 충돌 (접촉 또는 코요테 만료): 방패가 있으면 접촉 D에서 슬롯 중심에 강제로 잡힌다. GATE는 방패 전 배율(×10)로
   function wallCrash(S, C, g, Dc) {
-    if (S.mult === 10) { shield(S, 30); latchAt(S, C, g, Dc, 2); }
+    if (S.mult === 10) { const m = S.mult; shield(S, 30); latchAt(S, C, g, Dc, 2, m); }
     else { cfPush(S, CF_CRASH); die(S, CR_WALL); }
   }
   // 접촉 판정 (3.3). armed: 라이브는 누름·탭 버퍼·끈끈한 무장, 리플레이는 로그 바이트
@@ -986,15 +993,15 @@ window.LLCore = (() => {
     S.starAt = INF;
     if (S.k === C.N - 1) { S.mode = DONE; fx(S, FX_DONE, 0); return; }   // 배열의 마지막 게이트 = 런 끝 (OVERDRIVE CLEAR)
     let armed;
-    if (S.replay) armed = readByte(S) === 1;
+    if (S.replay) { const b = readByte(S); if (b !== 0 && b !== 1) S.bad = 1; armed = b === 1; }   // 0/1 밖(끝남 포함)이면 조작된 로그
     else armed = !!(S.held || S.sticky || (!S.pressUsed && Dc - S.pressD <= TAP_T * g.v));
     S.sticky = 0;
     const e = abs(S.y - slotY(g, Dc)), h = slotH(g, Dc);
     if (e <= h - SHIP_R) {
-      if (armed) { logByte(S, 1); latchAt(S, C, g, Dc, 0); }
+      if (armed) { logByte(S, 1); latchAt(S, C, g, Dc, 0, S.mult); }
       else { logByte(S, 0); passGate(S, C, g, Dc); }
     } else if (e <= h + SNAG) {
-      if (armed) { logByte(S, 1); latchAt(S, C, g, Dc, 1); }
+      if (armed) { logByte(S, 1); latchAt(S, C, g, Dc, 1, S.mult); }
       else { S.mode = PEND; S.Dc = Dc; S.pendEnd = Dc + COYOTE_T * g.v; fx(S, FX_PEND, 0); }   // 코요테: 바이트는 결판날 때 쓴다
     } else { logByte(S, armed ? 1 : 0); wallCrash(S, C, g, Dc); }
   }
@@ -1099,7 +1106,7 @@ window.LLCore = (() => {
     S.held = 1;
     if (S.mode >= DEAD) return;
     S.pressD = S.D; S.pressUsed = 0;
-    if (S.mode === PEND) { logByte(S, 1); latchAt(S, C, C.list[S.k], S.Dc, 1); }       // 코요테 안의 누름 → 접촉 D에서 스내그
+    if (S.mode === PEND) { logByte(S, 1); latchAt(S, C, C.list[S.k], S.Dc, 1, S.mult); }   // 코요테 안의 누름 → 접촉 D에서 스내그
     else if (S.mode === LATCH) { S.pressUsed = 1; if (S.relAt !== INF) { S.relAt = INF; S.relX16 = 0xFFFF; } }   // 탭 통과 중 다시 쥐면 계속 탄다
     else { if (S.tut && S.k === 0) S.sticky = 1; fx(S, FX_ARM, 0); }
   }
@@ -1162,12 +1169,14 @@ window.LLCore = (() => {
     }
     return n;
   }
-  // 로그만으로 런을 다시 돌린다 — 같은 advance라 공식 점수까지 비트 단위로 같다. 공식 점수를 돌려준다
+  // 로그만으로 런을 다시 돌린다 — 같은 advance라 공식 점수까지 비트 단위로 같다. 공식 점수를 돌려준다.
+  // 라이브 플레이가 만들 수 없는 로그(S.bad · 런이 끝났는데 남은 바이트 · 끝나지 않는 런)면 −1 — 부르는 쪽은 버린다
   function simulateRun(C, bytes, n, S) {
     resetState(S, C, false);
     loadReplay(S, bytes, n);
     for (let guard = 0; guard < 10000 && S.mode < DEAD; guard++) advance(S, C, INF);
-    return S.official;
+    if (S.mode < DEAD || S.rdPos !== S.rdN) S.bad = 1;
+    return S.bad ? -1 : S.official;
   }
   // 하루 페이로드: 'L1.' + hash6 + ':' + r1 + '|' + r2 + '|' + r3 (Firebase g · Arcade replay)
   function dayPayload(logs, hash6) {
@@ -1217,6 +1226,36 @@ window.LLCore = (() => {
   const HS_OFF = !!QS && QS.get('hs') === '0';           // ?hs=0 히트스톱 끄기 — 연출이 결과를 바꾸지 않는지 비교하는 시험용
   const DEV = !!(DEV_DATE || DBG || AUTOPLAY || FPS_CAP || HS_OFF);
   const NO_SUBMIT = DEV;
+
+  // ?llhash=1 (명세 17.2 A2): scripts/ll-hashes.txt와 똑같은 머리줄 + 365줄(첫 날 2026-12-01, ?from=YYYY-MM-DD로 바꿈)을
+  // <pre>로 찍는다. 다른 엔진(Chrome Android · Firefox · Safari iOS)에서 열어 파일과 대조하는 개발용 페이지 — 게임은 시작하지 않는다.
+  // 목록 전체의 FNV 요약값도 함께 보여 준다 (ll-check.mjs가 같은 값을 찍는다: 눈으로 8글자만 맞춰 보면 된다)
+  if (QS && QS.get('llhash') === '1') {
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(QS.get('from') || '') ? QS.get('from') : '2026-12-01';
+    const [y0, m0, d0] = from.split('-').map(Number);
+    const st = document.createElement('style');
+    st.textContent = 'html,body{height:auto;overflow:auto;touch-action:auto;-webkit-user-select:text;user-select:text}' +
+      'body{padding:12px;font:12px/1.4 var(--font-mono)}pre{font:inherit}';
+    document.head.appendChild(st);
+    document.title = 'LATCHLINE llhash';
+    document.body.textContent = '';
+    const info = document.createElement('p'), pre = document.createElement('pre');
+    document.body.append(info, pre);
+    const lines = ['# LATCHLINE courseHash (ll-core ' + L.COURSE_VER + ') — 날짜 해시. 브라우저 ?llhash=1 출력과 대조한다'];
+    let k = 0;
+    const step = () => {                                 // 하루 2–4 ms × 365 — 휴대폰에서도 멈춘 듯 보이지 않게 나눠서
+      for (const end = Math.min(365, k + 15); k < end; k++) {
+        const ds = new Date(Date.UTC(y0, m0 - 1, d0 + k)).toISOString().slice(0, 10);
+        lines.push(ds + ' ' + L.courseHash(ds));
+      }
+      if (k < 365) { info.textContent = k + ' / 365'; setTimeout(step, 0); return; }
+      const text = lines.join('\n') + '\n';
+      pre.textContent = text;
+      info.textContent = '365 days from ' + from + ' · ll-core ' + L.COURSE_VER + ' · list digest ' + L.hashStr(text).toString(16).padStart(8, '0');
+    };
+    step();
+    return;
+  }
 
   // ---------- 데일리 시드 (UTC 00:00 기준: 전 세계가 같은 날 같은 코스) ----------
   const dateStr = DEV_DATE || new Date().toISOString().slice(0, 10);
@@ -1694,10 +1733,13 @@ window.LLCore = (() => {
     LS.set(ghostKey(ri), logPrefix() + log);
     LS.set(ghostScoreKey(ri), String(official));
   }
-  // 저장된 런 ri의 베스트 로그 (base64url) — 없거나 접두사·해시가 다르면 ''
+  // 저장된 런 ri의 베스트 로그 (base64url) — 없거나 접두사·해시가 다르거나, 다시 돌려 봐서 라이브로 못 만드는 로그(−1)면 ''.
+  // 내 고스트·하루 페이로드(Firebase g · Arcade replay)·공유 글리프가 모두 여기서 받으므로 무효 로그는 어디에도 안 나간다
   function bestLog(ri) {
     const v = LS.get(ghostKey(ri)), pre = logPrefix();
-    return v && v.startsWith(pre) ? v.slice(pre.length) : '';
+    if (!v || !v.startsWith(pre) || !courses[ri]) return '';
+    const log = v.slice(pre.length), n = L.decodeRun(log, RBUF);
+    return n > 0 && L.simulateRun(courses[ri], RBUF, n, RS) >= 0 ? log : '';
   }
   // 하루 페이로드 'L1.' + hash6 + ':' + r1|r2|r3 (Firebase g · Arcade replay). 저장된 로그가 하나도 없으면 ''
   function dayLogPayload() {
@@ -2814,7 +2856,9 @@ window.LLCore = (() => {
       if (!parts[i]) continue;
       const n = L.decodeRun(parts[i], RBUF);
       if (n <= 0) return null;
-      sum += L.simulateRun(courses[i], RBUF, n, RS);
+      const off = L.simulateRun(courses[i], RBUF, n, RS);
+      if (off < 0) return null;                          // 라이브로 못 만드는 로그 (조작)
+      sum += off;
     }
     return sum === row.s ? parts : null;
   }
@@ -3024,7 +3068,7 @@ window.LLCore = (() => {
     // 다음 런이 방금 열렸는지 / 오늘 세 런을 방금 다 끝냈는지
     const justUnlocked = finished && !hadCleared && runIdx + 1 < RUN_N;
     const dayDone = finished && !hadAll && allCleared();
-    // 자기 로그를 다시 돌려 공식 점수가 비트까지 같은지 본다 (같을 때만 베스트 로그로 남긴다)
+    // 자기 로그를 다시 돌려 공식 점수가 비트까지 같은지 본다 (같을 때만 베스트 로그로 남긴다 — 무효 로그는 −1이라 언제나 다르다)
     const runLog = L.encodeRun(S);
     const nb = L.decodeRun(runLog, RBUF);
     const replayed = nb >= 0 ? L.simulateRun(C, RBUF, nb, RS) : -1;
@@ -3926,8 +3970,7 @@ window.LLCore = (() => {
       const log = bestLog(i);
       if (!log) continue;
       const n = L.decodeRun(log, RBUF);
-      if (n <= 0) continue;
-      L.simulateRun(courses[i], RBUF, n, RS);
+      if (n <= 0 || L.simulateRun(courses[i], RBUF, n, RS) < 0) continue;
       lines.push(glyphLine(i, RS));
     }
     // 저장된 로그가 하나도 없으면(저장 실패 등) 방금 달린 런이라도

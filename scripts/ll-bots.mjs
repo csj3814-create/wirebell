@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // LATCHLINE 봇 플레이테스트 (명세 17.3 · 17.4) — REF · HOLD · TAP · SAFE(σ) · GREEDY(σ) · LINER(σ) 봇,
-// A3 프레임 불변성, A4 합격 표, 메달 컷 보정.
+// A3 프레임 불변성, SHIELD(방패 뒤 G1 · ×5 · GATE 배율), 조작 로그 거르기(15.1), A4 합격 표, 메달 컷 보정.
 // index.html 안의 <script id="ll-core"> 바이트를 vm에서 그대로 돌린다 (ll-check.mjs의 loadCore).
 //
 //   node scripts/ll-bots.mjs                       # 2026-12-01부터 60일 × 3런, 모든 dt 프로필 + A4 + 메달 보정
@@ -319,10 +319,12 @@ for (let di = 0; di < DATES; di++) {
           const d1 = diff(ref, r, FIELDS) || (ref.log !== r.log ? 'log 문자열' : '') || diffEvents(ref.events, r.events);
           if (d1) fail(`A3 ${date} ${C.key} ${bot.name} ${prof.name} vs 60Hz: ${d1}`);
         }
-        // 리플레이 동일성: encodeRun → decodeRun → simulateRun
+        // 리플레이 동일성: encodeRun → decodeRun → simulateRun (라이브 로그는 언제나 유효 = 공식 점수를 돌려준다, −1이 아니다)
         const n = L.decodeRun(r.log, rbuf);
         if (n !== r.logN) fail(`${date} ${C.key} ${bot.name} ${prof.name}: decodeRun 길이 ${n} ≠ ${r.logN}`);
-        L.simulateRun(C, rbuf, n, R);
+        const ret = L.simulateRun(C, rbuf, n, R);
+        if (ret !== r.official) fail(`리플레이 ${date} ${C.key} ${bot.name} ${prof.name}: simulateRun ${ret} ≠ 공식 ${r.official} (라이브 로그를 무효로 봤다)`);
+        if (r.official > C.absMax) fail(`${date} ${C.key} ${bot.name} ${prof.name}: 공식 ${r.official} > absMax ${C.absMax}`);
         replayN++;
         const rs = snap(R);
         const d2 = diff(r, rs, FIELDS.filter((f) => f !== 'D' || r.mode === L.DEAD || r.mode === L.DONE));
@@ -340,7 +342,9 @@ for (let di = 0; di < FUZZ_DATES; di++) {
   for (let ri = 0; ri < 3; ri++) {
     const C = L.buildCourse(date, ri);
     const FV = [[0.1, 0, 0.15], [0.3, 0, 0.15], [0.6, 0, 0.15], [0.9, 0, 0.15],
-      [0.5, Math.round(0.6 * C.len), 0.7], [0.6, C.len + 2, 0.9], [0.8, C.len + 6, 0.9]];   // [chaos, lateK, burn] — 뒤 둘은 ×10에서 방패를 쓰게
+      [0.5, Math.round(0.6 * C.len), 0.7], [0.6, C.len + 2, 0.9], [0.8, C.len + 6, 0.9],
+      [0.4, Math.round(0.45 * C.len), 0.95]];   // [chaos, lateK, burn] — 뒤 넷은 lateK까지 GREEDY0처럼 ×10을 쌓아 방패를 쓰게
+                                                // (방패가 한 번뿐이라 마지막 것은 런 가운데서 연소 방패를 더 자주 부른다)
     FV.forEach(([chaos, lateK, burn], si) => {
       const bot = makeFuzz(date + ':' + ri + ':' + si, chaos, si % 2 === 1, lateK, burn);
       let ref = null;
@@ -377,12 +381,163 @@ for (let di = 0; di < FUZZ_DATES; di++) {
           if (d1) fail(`A3 FUZZ ${date} ${C.key} s${si} ${prof.name} vs 60Hz: ${d1}`);
         }
         const n = L.decodeRun(r.log, rbuf);
-        L.simulateRun(C, rbuf, n, R);
+        const ret = L.simulateRun(C, rbuf, n, R);
         replayN++;
-        const d2 = diff(r, snap(R), FIELDS);
+        const d2 = diff(r, snap(R), FIELDS) || (ret !== r.official ? `simulateRun ${ret} ≠ 공식 ${r.official}` : '');
         if (d2) fail(`리플레이 FUZZ ${date} ${C.key} s${si} ${prof.name}: ${d2}`);
+        if (r.official > C.absMax) fail(`FUZZ ${date} ${C.key} s${si} ${prof.name}: 공식 ${r.official} > absMax ${C.absMax}`);
       });
     });
+  }
+}
+
+// ---------- SHIELD (명세 7.1 · 7.2 · G1): ×10에서 일부러 벽에 부딪혀 방패를 쓴 뒤 ----------
+// GREEDY0처럼 달리다가 실효 ×10으로 잡힌 게이트 k에서 (체인 ≥ 57이 되면 — 예전 규칙이면 방패 뒤에도 ×10이 남던 곳 —, 못 가면
+// 끝에서 5번째 게이트부터) '나쁜 놓기'를 한다: 다음 게이트 K = k+1에서 벽(충돌 띠) 또는 스내그 띠(안 쥐면 코요테 → 만료)가 되는
+// 가장 이른 D. 그 뒤 계획은 잡힌 순간의 정확한 D 값만으로 정한다 (프레임과 무관):
+//  auto-wall   — 안 쥔 채 벽 접촉 → 방패 강제 잡기 → 손대지 않는다 (코어가 황금 놓기에서 저절로 놓는다) → gold+1에 다음 게이트 무장
+//  auto-pend   — 안 쥔 채 스내그 띠 → 코요테 만료 → 방패 → 손대지 않는다 → 같은 무장
+//  regrab-pend — 코요테 만료 방패 직후 다시 쥐고(계속 탄다) gold에서 뗀다 → 무장
+//  hold-wall   — 쥔 채 벽 접촉 → 방패 (쥔 채) → gold에서 뗀다 → 무장
+// 확인: 방패는 벽(비용 30) 한 번 · 방패 직후 배율 ×5 (7.2) · 방패 잡기 GATE = 6 × 10 (7.1, 체인 변화 전 배율) ·
+// 그 게이트를 떠나는 놓기 D = q16(gold) · 다음 접촉 = 깨끗한 잡기 (G1) · 완주 · 10개 프로필에서 같음(A3) · 리플레이 동일·유효
+const SHIELD_VARIANTS = ['auto-wall', 'auto-pend', 'regrab-pend', 'hold-wall'];
+function makeShieldBot(variant) {
+  const pend = variant.endsWith('pend'), hold = variant === 'hold-wall', regrab = variant === 'regrab-pend', want = pend ? 1 : 0;
+  return {
+    name: 'SHIELD-' + variant, variant, pend,
+    reset(S, C, q) { this.kLat = -1; this.K = -1; this.chain = 0; this.late = 0; q.push(L.START_D + 1, 1); },
+    observe(S, C, q) {
+      if (S.mode !== L.LATCH || this.kLat === S.k) return;
+      const k = this.kLat = S.k, g = C.list[k], gn = C.list[k + 1], Dl = S.Dl;
+      if (!gn || k === this.K) return;                    // 방패 잡기 게이트는 이미 계획해 두었다
+      if (this.K < 0 && k >= 1 && S.mult === 10 && (S.chain >= 57 || k >= C.len - 5) && k + 3 <= C.N - 1) {
+        let hi = Math.floor(g.G - L.EX - 2);
+        if (g.las) hi = Math.min(hi, Math.floor(g.Don - 2));   // 연소 방패가 아니라 벽 방패를 보려고 연소선 전에 뗀다
+        const out = (D) => L.releaseOutcome(g, L.q16(g, D), gn, 0);
+        for (let D = Math.ceil(Dl + RXN_D); D <= hi; D++) {
+          if (out(D - 1) !== want || out(D) !== want || out(D + 1) !== want) continue;   // 띠 경계에서 떨어진 곳만
+          this.K = k + 1; this.chain = S.chain;
+          const Dc = L.arriveD(g, L.q16(g, D), gn), Dsh = pend ? Dc + L.COYOTE_T * gn.v : Dc;   // 방패가 터지는 D (+1 여유로 쓴다)
+          q.push(D, 0);
+          if (hold) q.push(D + 1, 1);                     // 쥔 채 벽으로
+          if (regrab) q.push(Dsh + 1, 1);                 // 방패에 잡힌 직후 다시 쥔다
+          if (hold || regrab) q.push(gn.gold, 0);         // 쥔 채 → 황금 놓기에서 뗀다
+          q.push(gn.gold + 1, 1);                         // (저절로든 손으로든) 놓인 뒤 다음 게이트 무장
+          return;
+        }
+      }
+      let D = greedyTarget(g, gn, Dl, 0);
+      if (D < Dl + RXN_D) D = Dl + RXN_D;
+      if (D <= S.D) { this.late++; D = S.D; }
+      q.push(D, 0); q.push(D + 1, 1);
+    },
+  };
+}
+const CONTACT_FX = new Set([L.FX_LATCH, L.FX_SNAG, L.FX_PEND, L.FX_CRASH, L.FX_FREE, L.FX_SHIELD, L.FX_BURN, L.FX_DONE]);
+function shieldProblem(C, bot, r) {
+  const e = r.events, gK = C.list[bot.K];
+  let i = 0;
+  while (i < e.length && e[i] !== L.FX_SHIELD) i += 5;
+  if (i >= e.length) return `방패가 나오지 않았다 (k=${r.k}, mode=${r.mode})`;
+  if (e[i + 1] !== 30) return `방패 비용 ${e[i + 1]} (벽 30이어야)`;
+  if (bot.pend && e[i - 5] !== L.FX_PEND) return '코요테 만료 방패가 아니다';
+  if (e[i + 5] !== L.FX_MULT || e[i + 6] !== 5) return `방패 직후 배율 ${e[i + 5] === L.FX_MULT ? '×' + e[i + 6] : '그대로'} (×5이어야, 7.2)`;
+  if (e[i + 10] !== L.FX_LATCH || e[i + 11] !== L.SC.GATE * 10) return `방패 잡기 GATE ${e[i + 11]} (${L.SC.GATE * 10}이어야, 7.1)`;
+  let j = i + 15;
+  while (j < e.length && e[j] !== L.FX_RELEASE) j += 5;
+  if (j >= e.length || e[j + 2] !== L.q16(gK, gK.gold)) return `방패 게이트 놓기 D ${e[j + 2]} ≠ q16(gold) ${L.q16(gK, gK.gold)}`;
+  let c = j + 5;
+  while (c < e.length && !CONTACT_FX.has(e[c])) c += 5;
+  if (e[c] !== L.FX_LATCH) return `방패 다음 게이트 접촉이 깨끗한 잡기가 아니다 (fx ${e[c]})`;
+  if (r.nShield !== 1) return `방패 ${r.nShield}번`;
+  if (!r.finished) return `완주 실패 (k=${r.k}, crash=${r.crashKind})`;
+  return '';
+}
+const shStat = {};
+for (const v of SHIELD_VARIANTS) shStat[v] = { runs: 0, planned: 0, ok: 0, high: 0 };
+for (let di = 0; di < DATES; di++) {
+  const date = dateAdd(FROM, di);
+  for (let ri = 0; ri < 3; ri++) {
+    const C = L.buildCourse(date, ri);
+    for (const v of SHIELD_VARIANTS) {
+      const bot = makeShieldBot(v), st = shStat[v];
+      let ref = null;
+      PROFILES.forEach((prof, pi) => {
+        const r = runLive(C, bot, prof);
+        if (r.overflow) fail(`SHIELD ${v} ${date} ${C.key} ${prof.name}: FX 링 넘침`);
+        if (r.late) fail(`SHIELD ${v} ${date} ${C.key} ${prof.name}: 늦은 입력 ${r.late}개`);
+        if (r.official > C.absMax) fail(`SHIELD ${v} ${date} ${C.key} ${prof.name}: 공식 ${r.official} > absMax ${C.absMax}`);
+        if (pi === 0) {
+          ref = r; st.runs++;
+          if (bot.K >= 0) {
+            st.planned++;
+            if (bot.chain >= 57) st.high++;
+            const p = shieldProblem(C, bot, r);
+            if (p) fail(`SHIELD ${v} ${date} ${C.key} K=${bot.K}: ${p}`); else st.ok++;
+          }
+        } else {
+          identN++;
+          const d1 = diff(ref, r, FIELDS) || (ref.log !== r.log ? 'log 문자열' : '') || diffEvents(ref.events, r.events);
+          if (d1) fail(`A3 SHIELD ${v} ${date} ${C.key} ${prof.name} vs 60Hz: ${d1}`);
+        }
+        const n = L.decodeRun(r.log, rbuf);
+        const ret = L.simulateRun(C, rbuf, n, R);
+        replayN++;
+        const d2 = diff(r, snap(R), FIELDS) || (ret !== r.official ? `simulateRun ${ret} ≠ 공식 ${r.official}` : '');
+        if (d2) fail(`리플레이 SHIELD ${v} ${date} ${C.key} ${prof.name}: ${d2}`);
+      });
+    }
+  }
+}
+// 방패 시나리오가 실제로 일어났는가: 변형마다 날짜·런의 90% 이상에서 계획되고, (날짜가 20일 이상이면) 체인 ≥ 57에서 쓴 방패도 있어야 한다
+let shHigh = 0;
+for (const v of SHIELD_VARIANTS) {
+  const st = shStat[v];
+  shHigh += st.high;
+  if (st.planned < 0.9 * st.runs) fail(`SHIELD ${v}: 방패 계획 ${st.planned}/${st.runs} < 90%`);
+}
+if (!shHigh && DATES >= 20) fail('SHIELD: 체인 ≥ 57에서 쓴 방패가 하나도 없다 (7.2 한 번만 규칙을 시험하지 못한다)');
+
+// ---------- 조작된 로그 (명세 15.1): 라이브 플레이로 못 만드는 로그는 simulateRun이 −1을 돌려준다 ----------
+// REF 60Hz 로그(유효, 모든 접촉이 잡기 3바이트)를 바꿔 본다. 같은 바이트 수의 무작위 로그는 −1이 아니면 absMax를 넘지 않아야 한다
+const CRAFT = [
+  ['원본', (b) => b, 'ok'],
+  ['접촉 바이트 2', (b) => { b = b.slice(); b[0] = 2; return b; }],
+  ['x16 0xFFFE (Dl 앞에서 놓기)', (b) => { b = b.slice(); b[1] = 0xFF; b[2] = 0xFE; return b; }],
+  ['x16 959 (사출선 밖)', (b) => { b = b.slice(); b[1] = 959 >> 8; b[2] = 959 & 255; return b; }],
+  ['x16 = Dl + 8에서 뗀 값 + 1', (b, C) => { const g = C.list[0], x = Math.floor((g.G - (g.D0 + L.MIN_RIDE_D)) * 16) + 1; b = b.slice(); b[1] = x >> 8; b[2] = x & 255; return b; }],
+  ['꼬리 쓰레기 1바이트', (b) => b.concat([0])],
+  ['마지막 바이트 잘림', (b) => b.slice(0, -1)],
+  ['마지막 접촉 3바이트 잘림', (b) => b.slice(0, -3)],
+  ['버퍼보다 긴 로그 (513바이트)', (b) => b.concat(new Array(513 - b.length).fill(0))],
+];
+const craftN = new Array(CRAFT.length).fill(0), cbuf = new Uint8Array(600);
+let craftRand = 0, craftRandOk = 0;
+for (let di = 0; di < FUZZ_DATES; di++) {
+  const date = dateAdd(FROM, di);
+  for (let ri = 0; ri < 3; ri++) {
+    const C = L.buildCourse(date, ri);
+    const r = runLive(C, REF, PROFILES[0]);
+    const n0 = L.decodeRun(r.log, cbuf), base = Array.from(cbuf.subarray(0, n0));
+    CRAFT.forEach(([name, make, want], ci) => {
+      const b = make(base, C);
+      cbuf.set(b);
+      const ret = L.simulateRun(C, cbuf, b.length, R);
+      const good = want === 'ok' ? ret === r.official : ret === -1;
+      if (good) craftN[ci]++; else fail(`조작 로그 ${date} ${C.key} '${name}': simulateRun ${ret} (${want === 'ok' ? '공식 ' + r.official : '−1'}이어야)`);
+    });
+    const rng = L.mulberry32(L.hashStr('craft:' + date + ':' + ri));
+    for (let t = 0; t < 50; t++) {
+      // 반은 완전 무작위 바이트, 반은 그럴듯한 모양 (접촉 0 · 또는 1 + x16 ∈ [960, 5960))
+      let m = 0;
+      if (t & 1) for (; m < n0; m++) cbuf[m] = Math.floor(rng() * 256);
+      else while (m < n0) { if (rng() < 0.3) cbuf[m++] = 0; else { const x = 960 + Math.floor(rng() * 5000); cbuf[m++] = 1; cbuf[m++] = x >> 8; cbuf[m++] = x & 255; } }
+      let ret = L.simulateRun(C, cbuf, m, R);
+      if (ret < 0 && R.mode >= L.DEAD && R.rdPos < m) ret = L.simulateRun(C, cbuf, R.rdPos, R);   // 런이 끝난 바이트에서 자르면 유효할 수 있다
+      craftRand++;
+      if (ret >= 0) { craftRandOk++; if (ret > C.absMax) fail(`무작위 로그 ${date} ${C.key} #${t}: 공식 ${ret} > absMax ${C.absMax}`); }
+    }
   }
 }
 
@@ -414,7 +569,7 @@ function ridesOf(C, e, X) {
   }
 }
 const t1 = Date.now();
-let replayA4 = 0;
+let replayA4 = 0, maxOffAbs = 0, maxOffRef = 0;
 for (let di = 0; di < DATES; di++) {
   const date = dateAdd(FROM, di);
   for (let ri = 0; ri < 3; ri++) {
@@ -437,10 +592,13 @@ for (let di = 0; di < DATES; di++) {
         if (r.overflow) fail(`A4 ${date} ${C.key} ${c.name} #${a}: FX 링 넘침`);
         if (r.late) fail(`A4 ${date} ${C.key} ${c.name} #${a}: 늦은 입력 ${r.late}개`);
         const n = L.decodeRun(r.log, rbuf);
-        L.simulateRun(C, rbuf, n, R);
+        const ret = L.simulateRun(C, rbuf, n, R);
         replayA4++;
-        const d2 = diff(r, snap(R), FIELDS);
+        const d2 = diff(r, snap(R), FIELDS) || (ret !== r.official ? `simulateRun ${ret} ≠ 공식 ${r.official}` : '');
         if (d2) fail(`리플레이 A4 ${date} ${C.key} ${c.name} #${a}: ${d2}`);
+        if (r.official > C.absMax) fail(`A4 ${date} ${C.key} ${c.name} #${a}: 공식 ${r.official} > absMax ${C.absMax}`);
+        if (r.official > maxOffAbs * C.absMax) maxOffAbs = r.official / C.absMax;
+        if (r.official > maxOffRef * C.refMax) maxOffRef = r.official / C.refMax;
         X.n++; X.clear += r.finished; X.ratio.push(r.official / C.refMax); X.maxM.push(r.maxMult);
         X.last += r.nLast; X.hot += r.nHot; X.row += r.nRow; X.thread += r.nThread; X.free += r.nFree;
         X.str2 += r.bestStraight >= 2 ? 1 : 0; X.snag += r.nSnag; X.eject += r.nEject; X.shield += r.nShield;
@@ -473,10 +631,17 @@ for (const b of BOTS) for (let ri = 0; ri < 3; ri++) {
     (A.snag / A.n).toFixed(2).padStart(8), (A.rows / A.n).toFixed(2).padStart(7), avg(A.maxM).toFixed(1).padStart(8)].join(' '));
 }
 console.log('REF 완주 (프로필별): ' + PROFILES.map((p, i) => `${p.name} ${perProf[i].clear}/${perProf[i].n}`).join(' · '));
-console.log(`A3 (REF·HOLD·TAP·GREEDY0·FUZZ): 프로필 비교 ${identN}건 · 리플레이 비교 ${replayN + replayA4}건 (A4 ${replayA4}) · 늦은 예약 ${lateTotal}`);
+console.log(`A3 (REF·HOLD·TAP·GREEDY0·FUZZ·SHIELD): 프로필 비교 ${identN}건 · 리플레이 비교 ${replayN + replayA4}건 (A4 ${replayA4}) · 늦은 예약 ${lateTotal}`);
 console.log(`FUZZ 경로 (60Hz 기준 ${fuzzN}런): ` + Object.entries(cov).map(([k, v]) => `${k} ${v}`).join(' · '));
-for (const k of ['튜토리얼 끈끈한 잡기', '코요테 잡기', '코요테 만료→충돌', '방패(벽)', '방패(연소)', '연소 충돌', '벽 충돌', '사출', 'HOT SLOT', '풀린 통과'])
+for (const k of ['튜토리얼 끈끈한 잡기', '코요테 잡기', '코요테 만료→충돌', '연소 충돌', '벽 충돌', '사출', 'HOT SLOT', '풀린 통과'])
   if (!cov[k]) console.log(`  경고: FUZZ가 '${k}' 경로를 한 번도 지나지 않았다`);
+// 방패 경로는 A3(프레임 불변)·리플레이로 꼭 덮어야 한다 — 방패가 한 번만 나오게 된 뒤로 드물어졌으니 빠지면 실패로 친다
+for (const k of ['방패(벽)', '방패(연소)', '코요테 만료→방패'])
+  if (!cov[k]) fail(`FUZZ가 '${k}' 경로를 한 번도 지나지 않았다`);
+console.log('SHIELD (×10에서 일부러 벽·코요테 → 방패 → 다음 게이트, 깨끗/계획/날짜·런): ' +
+  SHIELD_VARIANTS.map((v) => `${v} ${shStat[v].ok}/${shStat[v].planned}/${shStat[v].runs}`).join(' · ') + ` · 체인 ≥ 57에서 쓴 방패 ${shHigh}`);
+console.log('조작 로그 (기대대로 / ' + FUZZ_DATES * 3 + '): ' + CRAFT.map(([name], ci) => `${name} ${craftN[ci]}`).join(' · ') +
+  ` · 무작위 ${craftRand}개 중 −1 아님 ${craftRandOk} (전부 ≤ absMax)`);
 
 console.log(`\nA4 점수 봇 (60Hz · σ>0은 런마다 ${ATTEMPTS}번 시도 · ${((Date.now() - t1) / 1000).toFixed(1)} s) — 값은 시도당 평균, best = 날짜별 ${ATTEMPTS}번 중 최고 공식 점수/refMax`);
 console.log('bot          run  tries  clear/try  ratio mean  best p25/p50/p75      maxMult  LAST   HOT    ROW    THREAD FREE   STR≥2  SNAG   EJECT  ride p50 s');
@@ -487,6 +652,7 @@ for (const c of CFG) for (let ri = 0; ri < 3; ri++) {
     f(X.last), f(X.hot), f(X.row), f(X.thread), f(X.free), pc(X.str2 / X.n).padStart(6), f(X.snag), f(X.eject),
     (X.rides.length ? quant(X.rides, 0.5).toFixed(3) : '-').padStart(10)].join(' '));
 }
+console.log(`A4 공식 점수 최대: refMax의 ${pc(maxOffRef)} · absMax의 ${pc(maxOffAbs)} (absMax는 엄격한 상한 — 모든 봇·FUZZ·SHIELD 런에서 검사)`);
 
 // ---------- A4 합격 표 ----------
 const rows = [];
@@ -555,4 +721,4 @@ for (const [n, v, t, ok] of rows) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${n.pa
 }
 
 if (fails.length) { console.log('\nFAIL'); for (const f of fails) console.log('  ' + f); process.exit(1); }
-console.log('\nPASS — REF 100% 완주 (모든 날짜·프로필), A3 프레임 불변·리플레이 동일, A4 기준 전부 충족, MEDAL_CUT = 보정값');
+console.log('\nPASS — REF 100% 완주 (모든 날짜·프로필), A3 프레임 불변·리플레이 동일·유효, 방패 뒤 G1, 조작 로그 −1, A4 기준 전부 충족, MEDAL_CUT = 보정값');
