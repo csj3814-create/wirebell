@@ -1,17 +1,38 @@
-﻿# Daily Arcade 플랫폼 전용 빌드 생성.
+﻿# Daily Arcade 플랫폼 전용 빌드 생성 (LATCHLINE).
 #
 # 웹/Play용 index.html은 그대로 두고, 여기서 Arcade SDK를 쓰는 별도 빌드를 찍어낸다.
 #  - CrazyGames SDK 로더와 서비스 워커 등록을 빼고 Arcade SDK(/__sdk/v1.js)를 넣는다.
 #    (플랫폼 게임 CDN은 서비스 워커 스크립트 요청을 403으로 막는다)
 #  - Firebase 리더보드를 끈다 (LB_URL=''). 순위는 플랫폼이 맡는다.
+#  - 저장 키 앞에 'latchline/'를 붙인다 (KEY_NS). /g/{id}/ 경로 모드에선 NEON GLIDE·WIREBELL 빌드와 오리진이 같다.
+#  - 공유 문구의 주소(SITE_URL)를 -ShareUrl로 바꾼다. 기본 '' = 주소 없이 공유 (게임이 '👉 {url}' 꼬리를 지운다).
+#  - 개인정보 문구(privacyText, 영어·한국어)를 플랫폼 빌드에 맞게 바꾼다. 다른 언어는 T()가 영어로 폴백한다.
 #  - 게임 시작/종료를 Arcade.gameplay에 연결한다. 게임오버 때 공식 점수(세 런 합계)가 오늘 저장된
-#    기록보다 높을 때만 Arcade.score.submit으로 알아서 제출하고, 결과("신기록 제출 완료")를 게임오버
-#    화면에 직접 띄운다 (플랫폼은 게임 위에 결과 창을 띄우지 않는다). 그리고 판 사이 광고(Arcade.ad.break)를 요청한다.
+#    기록보다 높을 때만 Arcade.score.submit으로 알아서 제출하고(하루 리플레이 로그 llDayLog()를 replay로 함께),
+#    결과("신기록 제출 완료")를 게임오버 화면에 직접 띄운다 (플랫폼은 게임 위에 결과 창을 띄우지 않는다).
+#    그리고 판 사이 광고(Arcade.ad.break)를 요청하고, 광고가 끝날 때까지 소리를 줄인다 (llDuck).
 #    플랫폼 밖에서 열면 SDK가 로컬 모드로 돌아가므로 이 빌드도 단독으로 열린다.
+#  - 빌드 전에 코스 생성 하드 게이트(scripts/ll-check.mjs --days 60)를 돌린다. -SkipChecks면 건너뛴다.
 #
 #   .\scripts\make-arcade-build.ps1
+#   .\scripts\make-arcade-build.ps1 -ShareUrl 'https://{플랫폼 호스트}/g/latchline'
+#   .\scripts\make-arcade-build.ps1 -SkipChecks
+param(
+  [string]$ShareUrl = '',
+  [switch]$SkipChecks
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+
+# 공유 주소는 JS 작은따옴표 문자열에 그대로 들어간다 — http(s) 주소만 받고 따옴표·역슬래시·공백은 막는다
+if ($ShareUrl -and $ShareUrl -notmatch '^https?://[^\s''"\\]+$') { throw "-ShareUrl 형식이 잘못됐습니다: $ShareUrl" }
+
+# --- 0. 빌드 전 검사: 코스 생성 하드 게이트 60일 (생성·보장 창·폴백·해시). 깨졌으면 빌드하지 않는다 ---
+if (-not $SkipChecks) {
+  node "$root\scripts\ll-check.mjs" --days 60
+  if ($LASTEXITCODE -ne 0) { throw 'll-check.mjs --days 60 실패 — 코스 생성 게이트가 깨졌습니다 (빌드 중단)' }
+}
+
 $html = [System.IO.File]::ReadAllText("$root\index.html", [System.Text.Encoding]::UTF8)
 # 줄바꿈을 LF로 통일한다. 체크아웃 설정(CRLF/LF)에 따라 아래 패턴이 어긋나지 않게.
 $html = $html -replace "`r`n", "`n"
@@ -38,14 +59,20 @@ $html = Replace-Once $html $marker ("<script src=`"/__sdk/v1.js`"></script>`n" +
 # --- 4. Firebase 리더보드 끄기 ---
 $html = Replace-Once $html "const LB_URL = 'https://neon-glide-6e378-default-rtdb.firebaseio.com/neonglide';" "const LB_URL = '';   // Daily Arcade 빌드: 순위는 플랫폼이 맡는다" 'LB_URL'
 
+# --- 4b. 저장 키 이름공간과 공유 주소 ---
+$html = Replace-Once $html "  const KEY_NS = '';" "  const KEY_NS = 'latchline/';   // Daily Arcade 빌드: 같은 오리진(/g/{id}/ 경로 모드)의 다른 게임과 키를 나눈다" 'KEY_NS'
+$html = Replace-Once $html "  const SITE_URL = 'https://neon.habitschool.kr/';" ("  const SITE_URL = '" + $ShareUrl + "';   // Daily Arcade 빌드: 플랫폼의 게임 페이지 (비면 주소 없이 공유)") 'SITE_URL'
+
 # --- 5. 게임플레이 구간과 점수 제출 ---
-# 제출 결과 문구(영어·한국어; 다른 언어는 T()가 영어로 폴백)와 오늘 저장된 기록.
+# 제출 결과 문구와 개인정보 문구(영어·한국어; 다른 언어는 T()가 영어로 폴백)와 오늘 저장된 기록.
 $tLine = "  const T = key => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || '';"
 $tNew = $tLine + @"
 
-  // Daily Arcade 빌드: 게임오버 화면에 띄우는 기록 제출 결과
-  Object.assign(I18N.en, { arcadeNew: '✅ New record submitted · today {s} pts', arcadeSaved: '✅ Record saved · today {s} pts', arcadeGuest: 'Sign in to save your record' });
-  Object.assign(I18N.ko, { arcadeNew: '✅ 신기록 제출 완료 · 오늘 {s}점', arcadeSaved: '✅ 기록 저장됨 · 오늘 {s}점', arcadeGuest: '로그인하면 기록이 저장돼요' });
+  // Daily Arcade 빌드: 게임오버 화면에 띄우는 기록 제출 결과, 플랫폼 빌드에 맞춘 개인정보 문구
+  Object.assign(I18N.en, { arcadeNew: '✅ New record submitted · today {s} pts', arcadeSaved: '✅ Record saved · today {s} pts', arcadeGuest: 'Sign in to save your record',
+    privacyText: 'Scores and sign-in are handled by Daily Arcade. This game keeps only your settings and best runs on this device, and the platform may show ads between rounds.' });
+  Object.assign(I18N.ko, { arcadeNew: '✅ 신기록 제출 완료 · 오늘 {s}점', arcadeSaved: '✅ 기록 저장됨 · 오늘 {s}점', arcadeGuest: '로그인하면 기록이 저장돼요',
+    privacyText: '점수와 로그인은 Daily Arcade가 맡습니다. 이 게임은 설정과 최고 기록만 이 기기에 저장하며, 플랫폼이 판 사이에 광고를 보여 줄 수 있습니다.' });
   let arcadeBest = 0, arcadeDay = '';   // 오늘 플랫폼에 저장된 공식 점수 (같은 날 더 낮은 점수는 다시 보내지 않는다)
 "@ -replace "`r`n", "`n"
 $html = Replace-Once $html $tLine $tNew 'T 함수'
@@ -59,11 +86,12 @@ $stopNew = $stopLine + @"
     try { if (window.Arcade) window.Arcade.gameplay.stop(); } catch (_) {}
     // 공식 점수 = 오늘 세 런 최고점의 합. 어느 런을 개선해도 단조 증가하므로 그대로 최고점 보드에 맞는다.
     // 오늘 저장된 기록보다 높을 때만 알아서 제출하고, 결과를 게임오버 화면(rank-hint)에 알린다.
+    // replay = 하루 리플레이 로그 ('L1.' + 코스 해시 6자리 + 런별 로그, 8000자 넘으면 undefined) — 플랫폼이 나중에 검증할 수 있게
     try {
       if (arcadeDay !== dateStr) { arcadeDay = dateStr; arcadeBest = 0; }
       if (window.Arcade && submitScore > arcadeBest) {
         const day = dateStr;
-        Promise.all([window.Arcade.score.submit({ score: submitScore }), window.Arcade.init()]).then(([r, ctx]) => {
+        Promise.all([window.Arcade.score.submit({ score: submitScore, replay: llDayLog() }), window.Arcade.init()]).then(([r, ctx]) => {
           const el = document.getElementById('rank-hint');
           if (!r || !r.ok || day !== dateStr || !el) return;
           if (r.saved) {
@@ -76,7 +104,8 @@ $stopNew = $stopLine + @"
       }
     } catch (_) {}
     // 판 사이 광고 요청. 첫 판 전 금지·90초 간격 같은 빈도 제한은 플랫폼이 판단한다.
-    try { if (window.Arcade) window.Arcade.ad.break('next'); } catch (_) {}
+    // 광고 동안 게임 소리를 줄이고(llDuck) 광고가 끝나면(성공·실패 모두) 되돌린다. 동기 예외에도 덕킹이 남지 않게 catch에서 푼다
+    try { if (window.Arcade) { llDuck(true); Promise.resolve(window.Arcade.ad.break('next')).finally(() => llDuck(false)); } } catch (_) { llDuck(false); }
 "@ -replace "`r`n", "`n"
 $html = Replace-Once $html $stopLine $stopNew 'gameplayStop'
 
@@ -85,6 +114,15 @@ if ($html -match 'sdk\.crazygames\.com') { throw 'CrazyGames SDK가 남아 있�
 if ($html -match 'serviceWorker\.register') { throw '서비스 워커 등록이 남아 있습니다' }
 if ($html -match 'neon-glide-6e378') { throw 'Firebase 리더보드 주소가 남아 있습니다' }
 if ($html -notmatch 'Arcade\.score\.submit' -or $html -notmatch '/__sdk/v1\.js') { throw 'Arcade SDK 연결 실패' }
+if ($html -notmatch "const KEY_NS = 'latchline/';") { throw "KEY_NS = 'latchline/' 치환이 빠졌습니다" }
+if ($html -notmatch 'replay: llDayLog\(\)') { throw 'score.submit에 replay: llDayLog()가 없습니다' }
+if ($html -notmatch 'llDuck\(true\); Promise\.resolve\(window\.Arcade\.ad\.break') { throw '광고 요청이 llDuck으로 감싸이지 않았습니다' }
+if ($html -notmatch 'id="ll-core"') { throw '<script id="ll-core"> 블록이 없습니다' }
+# ll-core 금지 API (명세 0장): 엔진마다 비트가 다르거나 바깥 상태를 읽는 것 — 코어 텍스트에 아예 없어야 한다
+$core = [regex]::Match($html, '(?s)<script id="ll-core">(.*?)</script>')
+if (-not $core.Success) { throw 'll-core 블록을 떼어 내지 못했습니다' }
+$banned = [regex]::Matches($core.Groups[1].Value, 'Math\.(random|sin|cos|tan|asin|acos|atan2?|exp|pow|log|hypot)\b|toFixed|\bDate\b|localStorage|\bdocument\.')
+if ($banned.Count -gt 0) { throw ('ll-core에 금지 API: ' + (($banned | ForEach-Object { $_.Value } | Select-Object -Unique) -join ', ')) }
 
 # --- 출력 ---
 $out = "$root\dist\arcade"
@@ -93,14 +131,16 @@ New-Item -ItemType Directory -Path $out -Force | Out-Null
 [System.IO.File]::WriteAllText("$out\index.html", $html, (New-Object System.Text.UTF8Encoding $false))
 'manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png' | ForEach-Object { Copy-Item "$root\$_" $out }
 
-# 인라인 스크립트 문법 검사 — 깨진 빌드를 내보내지 않는다
-$i = 0
-foreach ($m in [regex]::Matches($html, '(?s)<script>(.*?)</script>')) {
+# 인라인 스크립트 문법 검사 — 깨진 빌드를 내보내지 않는다 (ll-core 블록 포함)
+$i = 0; $coreChecked = $false
+foreach ($m in [regex]::Matches($html, '(?s)<script(?: id="ll-core")?>(.*?)</script>')) {
   $i++
+  if ($m.Value.StartsWith('<script id="ll-core">')) { $coreChecked = $true }
   $tmp = [System.IO.Path]::GetTempFileName() + '.js'
   [System.IO.File]::WriteAllText($tmp, $m.Groups[1].Value, [System.Text.Encoding]::UTF8)
   node --check $tmp
   if ($LASTEXITCODE -ne 0) { throw "Arcade 빌드 인라인 스크립트 $i 문법 오류" }
   Remove-Item $tmp -Force
 }
-"Arcade 빌드 생성 완료: $out (인라인 스크립트 $($i)개 검사 통과)"
+if (-not $coreChecked) { throw 'll-core 인라인 스크립트가 문법 검사에서 빠졌습니다' }
+"Arcade 빌드 생성 완료: $out (인라인 스크립트 $($i)개 검사 통과, ll-core 포함)"

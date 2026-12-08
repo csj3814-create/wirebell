@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// LATCHLINE 봇 플레이테스트 (명세 17.3) — 1단계: REF · HOLD · TAP 봇과 A3 프레임 불변성.
+// LATCHLINE 봇 플레이테스트 (명세 17.3 · 17.4) — REF · HOLD · TAP · SAFE(σ) · GREEDY(σ) · LINER(σ) 봇,
+// A3 프레임 불변성, A4 합격 표, 메달 컷 보정.
 // index.html 안의 <script id="ll-core"> 바이트를 vm에서 그대로 돌린다 (ll-check.mjs의 loadCore).
 //
-//   node scripts/ll-bots.mjs                       # 2026-12-01부터 60일 × 3런, 모든 dt 프로필
+//   node scripts/ll-bots.mjs                       # 2026-12-01부터 60일 × 3런, 모든 dt 프로필 + A4 + 메달 보정
 //   node scripts/ll-bots.mjs --dates 10 --from 2027-03-01
 //
 // 봇은 실제 게임과 같은 경로(LLCore.frameStep)로 돈다. 입력은 D 공간에서 정해지고, 프레임마다
 // (이전 D, D1] 안에 든 입력만 그 프레임의 이벤트 큐로 넘긴다 — 프레임 경계가 어디든 결과가 같아야 한다.
+// REF·HOLD·TAP·GREEDY(0)은 dt 프로필 10개 전부로(A3), 점수 봇(SAFE·GREEDY·LINER)은 60Hz에서 런마다 4번 시도한다
+// (σ > 0이면 시도마다 다른 잡음 씨앗, σ = 0이면 결정론이라 한 번). 마지막에 ll-core에 붙여 넣을 MEDAL_CUT 줄을 찍는다.
 // 실패하면 종료 코드 1.
 import { loadCore, dateAdd } from './ll-check.mjs';
 
@@ -98,7 +101,110 @@ const TAP = {
     q.push(d, 1); q.push(d + 2, 0);
   },
 };
-const BOTS = [REF, HOLD, TAP];
+// ---------- 점수 봇 (17.3): SAFE(σ) · GREEDY(σ) · LINER(σ) ----------
+// 공통: 잡힌 순간 정확한 Dl만 보고 놓기 목표 D를 정한 뒤 실행 오차 N(0, σ·g.v)를 더해 예약한다.
+// 다시 누르기(다음 게이트 무장)도 그때 함께 예약한다. 결정에 프레임의 S.D를 쓰지 않으므로 GREEDY(0)은 A3에서 프레임 불변이어야 한다.
+//  SAFE   — 실제 잡은 D부터 쓸 수 있는 가장 긴 깨끗한 창(bestWindow: 정수 D · GEN_PAD)의 가운데에서 뗀다
+//  GREEDY — ±σ·v 안의 정수 D가 전부 깨끗한 놓기 중에서 바로 얻는 점수(LAST CALL · HOT SLOT · ROW)가 가장 큰 곳.
+//           σ > 0이면 D−m · D · D+m (1:2:1) 평균 점수로 고른다. 같으면 SAFE 가운데에 가까운 쪽
+//  LINER  — 놓기는 GREEDY와 같다. 접촉마다 실제 착지 눈금(놓는 순간 정해지는 정확한 도착 높이)으로 풀고 지날지 정한다:
+//           깨끗한 통과 여유가 6px 이상이고, 지난 뒤 만날 다음 게이트가 충돌(스내그 띠 밖)로 예측되지 않을 때만 통과
+const RXN_D = 24;                                       // 잡자마자는 못 뗀다 (가장 이른 놓기 = Dl + 24, 50Hz 두 배 프레임보다 길다)
+const MASK = new Uint8Array(400), PSUM = new Int32Array(401), WIN = new Float64Array(2);
+function gauss(rng) { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); }
+// 놓기 한 번으로 바로 얻는 점수 (배율 전): 코어 onRelease·onStar와 같은 조건
+function relPts(g, Dq) {
+  let p = 0;
+  if (g.G - Dq <= L.LAST_X) p += L.SC.LAST;
+  if (g.las && g.Don - Dq >= 0 && g.Don - Dq <= L.HOT_T * g.v) p += L.SC.HOT;
+  if (g.star && Math.abs(L.slotY(g, Dq) - g.star.y) < L.STAR_R) p += L.SC.STAR * g.star.n;
+  return p;
+}
+// 실제 놓기 D (코어 release·setRelease와 같은 식): 사출선에 닿으면 사출 D, 아니면 max(D, Dl+8)의 1/16 격자 내림
+function actualRel(g, Dl, Dr) {
+  const ej = g.G - L.EX;
+  if (Dr >= ej) return ej;
+  const d = L.q16(g, Math.max(Dr, Dl + L.MIN_RIDE_D));
+  return d >= ej ? ej : d;
+}
+function safeTarget(g, gn, Dl) {
+  const len = L.bestWindow(g, gn, Dl + L.SNAP_D, g.D0 + L.RIDE_D - 4, WIN);
+  return len >= 0 ? (WIN[0] + WIN[1]) / 2 : g.gold;
+}
+function greedyTarget(g, gn, Dl, sigma) {
+  const c = safeTarget(g, gn, Dl);
+  const a = Math.ceil(Dl + L.MIN_RIDE_D);
+  let b = Math.floor(g.D0 + L.RIDE_D - 4);
+  if (g.las && g.Don - 1 < b) b = Math.floor(g.Don - 1);
+  if (b < a) return c;
+  PSUM[0] = 0;
+  for (let i = 0; i <= b - a; i++) { MASK[i] = L.releaseOutcome(g, a + i, gn, L.GEN_PAD) === 2 ? 1 : 0; PSUM[i + 1] = PSUM[i] + MASK[i]; }
+  const m = Math.ceil(sigma * g.v);
+  let best = -1, bestD = c;
+  for (let D = Math.max(a + m, Math.ceil(Dl + L.SNAP_D)); D + m <= b; D++) {
+    const i = D - a;
+    if (PSUM[i + m + 1] - PSUM[i - m] !== 2 * m + 1) continue;          // ±σ·v 전부 깨끗
+    const v = m ? (relPts(g, L.q16(g, D - m)) + 2 * relPts(g, L.q16(g, D)) + relPts(g, L.q16(g, D + m))) / 4 : relPts(g, L.q16(g, D));
+    const s = v - 1e-6 * Math.abs(D - c);
+    if (s > best) { best = s; bestD = D; }
+  }
+  return bestD;                                         // 튼튼한 후보가 없으면 SAFE 가운데
+}
+// 지금 비행(다트·순항)으로 게이트 j에 닿는 D — 코어 contactD와 같은 닫힌 해, 아무 게이트나
+function flyArrive(S, C, j) {
+  const g = C.list[j];
+  if (S.mode === L.DART) { const hit = S.Dr + (g.G - S.Dr - S.x0) / (1 + S.q); if (hit <= S.Dr + L.DOCK_D) return hit; }
+  return g.D0;
+}
+// LINER: 높이 y로 게이트 j에 Daj에 닿고, 풀고 지나면 게이트 j+1에 Daj1에 닿는다 — 풀고 지날까?
+function linerPass(C, j, y, Daj, Daj1) {
+  if (j >= C.N - 1) return false;                       // 배열 마지막 게이트(런 끝)는 아무래도 같다
+  const g = C.list[j];
+  if (Math.abs(y - L.slotY(g, Daj)) > L.slotH(g, Daj) - L.SHIP_R - 6) return false;
+  if (j + 1 >= C.N - 1) return true;
+  const g1 = C.list[j + 1];
+  return Math.abs(y - L.slotY(g1, Daj1)) <= L.slotH(g1, Daj1) + L.SNAG;
+}
+function makeScorer(kind, sigma, seed) {
+  const liner = kind === 'LINER', greedy = kind !== 'SAFE';
+  return {
+    name: sigma ? `${kind}${sigma}` : `${kind}0`, kind, sigma,
+    reset(S, C, q) { this.kLat = -1; this.kFly = -1; this.late = 0; if (!liner) q.push(L.START_D + 1, 1); },
+    observe(S, C, q) {
+      if (S.mode === L.LATCH) {
+        if (this.kLat === S.k) return;
+        const k = this.kLat = S.k, g = C.list[k], gn = C.list[k + 1];
+        if (!gn) return;
+        const Dl = S.Dl, ej = g.G - L.EX;
+        let D = greedy ? greedyTarget(g, gn, Dl, sigma) : safeTarget(g, gn, Dl);
+        if (sigma > 0) D += gauss(L.mulberry32(L.hashStr(kind + ':' + sigma + ':' + seed + ':' + k))) * sigma * g.v;
+        if (D < Dl + RXN_D) D = Dl + RXN_D;
+        if (D > ej + 1) D = ej + 1;                      // 그보다 늦은 뗌은 사출과 같다
+        if (D <= S.D) { this.late++; D = S.D; }
+        q.push(D, 0);
+        this.kFly = k + 1;
+        let pass = false;
+        if (liner) {
+          const Dq = actualRel(g, Dl, D), y = L.slotY(g, Dq);
+          pass = linerPass(C, k + 1, y, L.arriveD(g, Dq, gn), k + 2 < C.N ? L.arriveD(g, Dq, C.list[k + 2]) : 0);
+        }
+        if (!pass) q.push(D + 1, 1);                     // 다음 게이트 무장 (날면서 누르고 있기)
+        return;
+      }
+      // LINER: 출발(순항)이나 풀린 통과 뒤 — 다음 접촉을 같은 규칙으로 정하고, 잡을 거면 접촉 40D 전에 누른다
+      if (liner && (S.mode === L.CRUISE || S.mode === L.DART) && this.kFly !== S.k) {
+        const j = this.kFly = S.k, cD = L.contactD(S, C);
+        if (!linerPass(C, j, S.y, cD, j + 1 < C.N ? flyArrive(S, C, j + 1) : 0)) {
+          let d = cD - 40;
+          if (d <= S.D) { this.late++; d = S.D; }
+          q.push(d, 1);
+        }
+      }
+    },
+  };
+}
+const GREEDY0 = makeScorer('GREEDY', 0, 'a3');
+const BOTS = [REF, HOLD, TAP, GREEDY0];
 // FUZZ (A3 전용, 점수 기준 없음): 게이트마다 무작위 계획 — 누르고 있기·탭·탭 뒤 다시 쥐기·늦은 누름(코요테)·안 누름,
 // 놓기는 gold ± 잡음 · LAST CALL/사출 근처 · 연소선 근처. 계획은 그 게이트로 날기 시작한 순간의 정확한 D 값(접촉 D, gold)만으로
 // 정하므로 프레임과 무관하다. 코요테·방패(벽·연소)·튜토리얼 끈끈한 무장·재잡기 경로까지 프레임 불변성과 리플레이를 덮는다.
@@ -169,10 +275,10 @@ function snap(X) {
   for (let i = 0; i < X.cfN; i++) if (X.cf[i] !== L.CF_CRASH) survived++;
   return { score: X.score, official: X.official, finished: X.finished, mode: X.mode, k: X.k, crashKind: X.crashKind, D: X.D,
     nLatch: X.nLatch, nFree: X.nFree, nThread: X.nThread, nLast: X.nLast, nHot: X.nHot, nSnag: X.nSnag, nEject: X.nEject,
-    nRow: X.nRow, nShield: X.nShield, maxMult: X.maxMult, chain: X.chain, logN: X.logN, survived,
+    nRow: X.nRow, nShield: X.nShield, maxMult: X.maxMult, bestStraight: X.bestStraight, chain: X.chain, logN: X.logN, survived,
     logBytes: Array.from(X.log.subarray(0, X.logN)).join(',') };
 }
-const FIELDS = ['score', 'official', 'finished', 'mode', 'k', 'crashKind', 'D', 'nLatch', 'nFree', 'nThread', 'nLast', 'nHot', 'nSnag', 'nEject', 'nRow', 'nShield', 'maxMult', 'chain', 'logN', 'logBytes'];
+const FIELDS = ['score', 'official', 'finished', 'mode', 'k', 'crashKind', 'D', 'nLatch', 'nFree', 'nThread', 'nLast', 'nHot', 'nSnag', 'nEject', 'nRow', 'nShield', 'maxMult', 'bestStraight', 'chain', 'logN', 'logBytes'];
 function diff(a, b, fields) { for (const f of fields) if (!Object.is(a[f], b[f])) return `${f} ${a[f]} ≠ ${b[f]}`; return ''; }
 function diffEvents(a, b) {
   if (a.length !== b.length) return `이벤트 수 ${a.length / 5} ≠ ${b.length / 5}`;
@@ -199,6 +305,8 @@ for (let di = 0; di < DATES; di++) {
         if (r.late) fail(`${date} ${C.key} ${bot.name} ${prof.name}: 늦은 입력 예약 ${r.late}개 (프레임 의존)`);
         if (bot === REF) { perProf[pi].n++; if (r.finished) perProf[pi].clear++; }
         if (bot === REF && !r.finished) fail(`${date} ${C.key} REF ${prof.name}: 완주 실패 (k=${r.k}, mode=${r.mode}, crash=${r.crashKind})`);
+        // GREEDY(0)은 깨끗한(GEN_PAD) 정수 표본 안에서만 뗀다 — G1이 맞으면 언제나 완주
+        if (bot === GREEDY0 && !r.finished) fail(`${date} ${C.key} GREEDY0 ${prof.name}: 완주 실패 (k=${r.k}, mode=${r.mode}, crash=${r.crashKind})`);
         if (pi === 0) {
           ref = r;
           const A = agg[bot.name][ri];
@@ -277,33 +385,173 @@ for (let di = 0; di < FUZZ_DATES; di++) {
   }
 }
 
+// ---------- A4 점수 봇: 60Hz, 런마다 σ > 0이면 4번 시도 (시도마다 다른 잡음 씨앗) ----------
+const ATTEMPTS = 4;
+const CFG = [
+  { kind: 'SAFE', sigma: 0 }, { kind: 'SAFE', sigma: 0.06 }, { kind: 'SAFE', sigma: 0.08 },
+  { kind: 'GREEDY', sigma: 0 }, { kind: 'GREEDY', sigma: 0.06 },
+  { kind: 'LINER', sigma: 0 }, { kind: 'LINER', sigma: 0.06 },
+];
+for (const c of CFG) {
+  c.name = c.kind + ' σ' + (c.sigma ? String(c.sigma).slice(1) : '0');
+  c.run = [0, 1, 2].map(() => ({ n: 0, clear: 0, ratio: [], best: [], bestOff: [], bestFin: [], maxM: [], rides: [], ejectRides: 0,
+    last: 0, hot: 0, row: 0, thread: 0, free: 0, str2: 0, snag: 0, eject: 0, shield: 0 }));
+}
+const cfgOf = (kind, sigma) => CFG.find((c) => c.kind === kind && c.sigma === sigma);
+const lastStat = [0, 1, 2].map(() => ({ links: 0, win: 0, any: 0 }));
+// 타기 시간 (초): 잡은 D → 직접 놓은 D, 그 구간 카메라 속도로 나눈다. 사출은 따로 센다
+function ridesOf(C, e, X) {
+  let Dl = NaN;
+  for (let i = 0; i < e.length; i += 5) {
+    const t = e[i];
+    if (t === L.FX_LATCH || t === L.FX_SNAG) Dl = e[i + 2];
+    else if (t === L.FX_RELEASE) {
+      if (i + 5 < e.length && e[i + 5] === L.FX_EJECT) X.ejectRides++;
+      else if (Dl === Dl) X.rides.push((e[i + 2] - Dl) / L.camV(C, (Dl + e[i + 2]) / 2));
+      Dl = NaN;
+    }
+  }
+}
+const t1 = Date.now();
+let replayA4 = 0;
+for (let di = 0; di < DATES; di++) {
+  const date = dateAdd(FROM, di);
+  for (let ri = 0; ri < 3; ri++) {
+    const C = L.buildCourse(date, ri);
+    // LAST CALL (A4): 보장 창(bestWindow, 생성기가 검증한 최장 깨끗한 창)의 끝이 x ≤ LAST_X에 닿는 링크 비율.
+    // 참고로 [lo, hi] 안의 깨끗한 놓기가 하나라도 x ≤ LAST_X인 비율도 센다
+    for (let i = 0; i < C.len - 1; i++) {
+      const g = C.list[i], gn = C.list[i + 1], P = lastStat[ri];
+      P.links++;
+      if (g.G - g.win1 <= L.LAST_X) P.win++;
+      let hi = Math.floor(g.D0 + L.RIDE_D - 4);
+      if (g.las && g.Don - 1 < hi) hi = Math.floor(g.Don - 1);
+      for (let D = hi; D >= g.G - L.LAST_X; D--) if (L.releaseOutcome(g, D, gn, L.GEN_PAD) === 2) { P.any++; break; }
+    }
+    for (const c of CFG) {
+      const X = c.run[ri], tries = c.sigma ? ATTEMPTS : 1;
+      let best = -1, bestFin = 0;
+      for (let a = 0; a < tries; a++) {
+        const r = runLive(C, makeScorer(c.kind, c.sigma, date + ':' + ri + ':' + a), PROFILES[0]);
+        if (r.overflow) fail(`A4 ${date} ${C.key} ${c.name} #${a}: FX 링 넘침`);
+        if (r.late) fail(`A4 ${date} ${C.key} ${c.name} #${a}: 늦은 입력 ${r.late}개`);
+        const n = L.decodeRun(r.log, rbuf);
+        L.simulateRun(C, rbuf, n, R);
+        replayA4++;
+        const d2 = diff(r, snap(R), FIELDS);
+        if (d2) fail(`리플레이 A4 ${date} ${C.key} ${c.name} #${a}: ${d2}`);
+        X.n++; X.clear += r.finished; X.ratio.push(r.official / C.refMax); X.maxM.push(r.maxMult);
+        X.last += r.nLast; X.hot += r.nHot; X.row += r.nRow; X.thread += r.nThread; X.free += r.nFree;
+        X.str2 += r.bestStraight >= 2 ? 1 : 0; X.snag += r.nSnag; X.eject += r.nEject; X.shield += r.nShield;
+        ridesOf(C, r.events, X);
+        if (r.official > best) best = r.official;
+        if (r.finished) bestFin = 1;                     // 게임과 같다: 최고점(runBest)과 완주 여부(runClear)는 따로
+      }
+      X.best.push(best / C.refMax); X.bestOff.push(best); X.bestFin.push(bestFin);
+    }
+  }
+}
+
 // ---------- 보고 ----------
 const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 const mx = (a) => a.length ? Math.max(...a) : 0;
 const pc = (x) => (100 * x).toFixed(1) + '%';
+// 분위수 (선형 보간)
+const quant = (a, f) => {
+  if (!a.length) return NaN;
+  const s = Float64Array.from(a).sort(), x = f * (s.length - 1), i = Math.floor(x);
+  return i + 1 < s.length ? s[i] + (s[i + 1] - s[i]) * (x - i) : s[i];
+};
 console.log(`LATCHLINE ll-bots · ${FROM}부터 ${DATES}일 × 3런 · 프로필 ${PROFILES.length}개 · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-console.log('bot   run  clear   overdrive  score/refMax mean (max)   reach mean (max)   LAST/run HOT/run EJECT/run SNAG/run ROW/run  maxMult');
+console.log('bot      run  clear   overdrive  score/refMax mean (max)   reach mean (max)   LAST/run HOT/run EJECT/run SNAG/run ROW/run  maxMult');
 for (const b of BOTS) for (let ri = 0; ri < 3; ri++) {
   const A = agg[b.name][ri];
-  console.log([b.name.padEnd(5), L.RUNS[ri].key.padEnd(4), pc(A.clear / A.n).padStart(6), pc(A.done / A.n).padStart(10),
+  console.log([b.name.padEnd(8), L.RUNS[ri].key.padEnd(4), pc(A.clear / A.n).padStart(6), pc(A.done / A.n).padStart(10),
     (pc(avg(A.ratio)) + ' (' + pc(mx(A.ratio)) + ')').padStart(25), (pc(avg(A.reach)) + ' (' + pc(mx(A.reach)) + ')').padStart(18),
     (A.last / A.n).toFixed(2).padStart(9), (A.hot / A.n).toFixed(2).padStart(7), (A.eject / A.n).toFixed(2).padStart(9),
     (A.snag / A.n).toFixed(2).padStart(8), (A.rows / A.n).toFixed(2).padStart(7), avg(A.maxM).toFixed(1).padStart(8)].join(' '));
 }
 console.log('REF 완주 (프로필별): ' + PROFILES.map((p, i) => `${p.name} ${perProf[i].clear}/${perProf[i].n}`).join(' · '));
-console.log(`A3: 프로필 비교 ${identN}건 · 리플레이 비교 ${replayN}건 · 늦은 예약 ${lateTotal}`);
+console.log(`A3 (REF·HOLD·TAP·GREEDY0·FUZZ): 프로필 비교 ${identN}건 · 리플레이 비교 ${replayN + replayA4}건 (A4 ${replayA4}) · 늦은 예약 ${lateTotal}`);
 console.log(`FUZZ 경로 (60Hz 기준 ${fuzzN}런): ` + Object.entries(cov).map(([k, v]) => `${k} ${v}`).join(' · '));
 for (const k of ['튜토리얼 끈끈한 잡기', '코요테 잡기', '코요테 만료→충돌', '방패(벽)', '방패(연소)', '연소 충돌', '벽 충돌', '사출', 'HOT SLOT', '풀린 통과'])
   if (!cov[k]) console.log(`  경고: FUZZ가 '${k}' 경로를 한 번도 지나지 않았다`);
 
-// ---------- A4 (이 단계에서 보는 것) ----------
-for (let ri = 1; ri < 3; ri++) {
-  const H = agg.HOLD[ri], T = agg.TAP[ri], key = L.RUNS[ri].key;
-  if (avg(H.reach) > 0.25) fail(`A4 HOLD ${key}: 평균 도달 ${pc(avg(H.reach))} > 25%`);
-  if (avg(H.ratio) > 0.02) fail(`A4 HOLD ${key}: 평균 점수 ${pc(avg(H.ratio))} > refMax의 2%`);
-  if (T.clear > 0) fail(`A4 TAP ${key}: 완주 ${T.clear}/${T.n} (0%여야 한다)`);
+console.log(`\nA4 점수 봇 (60Hz · σ>0은 런마다 ${ATTEMPTS}번 시도 · ${((Date.now() - t1) / 1000).toFixed(1)} s) — 값은 시도당 평균, best = 날짜별 ${ATTEMPTS}번 중 최고 공식 점수/refMax`);
+console.log('bot          run  tries  clear/try  ratio mean  best p25/p50/p75      maxMult  LAST   HOT    ROW    THREAD FREE   STR≥2  SNAG   EJECT  ride p50 s');
+for (const c of CFG) for (let ri = 0; ri < 3; ri++) {
+  const X = c.run[ri], f = (v) => (v / X.n).toFixed(2).padStart(6);
+  console.log([c.name.padEnd(12), L.RUNS[ri].key.padEnd(4), String(X.n).padStart(5), pc(X.clear / X.n).padStart(10), pc(avg(X.ratio)).padStart(11),
+    (pc(quant(X.best, 0.25)) + '/' + pc(quant(X.best, 0.5)) + '/' + pc(quant(X.best, 0.75))).padStart(20), avg(X.maxM).toFixed(2).padStart(8),
+    f(X.last), f(X.hot), f(X.row), f(X.thread), f(X.free), pc(X.str2 / X.n).padStart(6), f(X.snag), f(X.eject),
+    (X.rides.length ? quant(X.rides, 0.5).toFixed(3) : '-').padStart(10)].join(' '));
 }
-for (let ri = 0; ri < 3; ri++) if (agg.REF[ri].clear !== agg.REF[ri].n) fail(`A4 REF ${L.RUNS[ri].key}: 완주 ${agg.REF[ri].clear}/${agg.REF[ri].n}`);
+
+// ---------- A4 합격 표 ----------
+const rows = [];
+const check = (name, value, thr, ok) => { rows.push([name, value, thr, ok]); if (!ok) fail(`A4 ${name}: ${value} (기준 ${thr})`); };
+{
+  const tot = perProf.reduce((s, p) => s + p.n, 0), clr = perProf.reduce((s, p) => s + p.clear, 0);
+  check('REF clear, all dates/runs/profiles', `${clr}/${tot}`, '100%', clr === tot);
+}
+{
+  const S8 = cfgOf('SAFE', 0.08), need = [0.99, 0.80, 0.55];
+  for (let ri = 0; ri < 3; ri++) { const X = S8.run[ri], v = X.clear / X.n; check(`SAFE σ.08 clear/attempt ${L.RUNS[ri].key}`, `${pc(v)} (${X.clear}/${X.n})`, '≥ ' + pc(need[ri]), v >= need[ri]); }
+}
+for (let ri = 1; ri < 3; ri++) {
+  const H = agg.HOLD[ri], key = L.RUNS[ri].key;
+  check(`HOLD ${key} reach (mean)`, pc(avg(H.reach)), '≤ 25%', avg(H.reach) <= 0.25);
+  check(`HOLD ${key} score/refMax (mean)`, pc(avg(H.ratio)), '≤ 2%', avg(H.ratio) <= 0.02);
+}
+for (let ri = 1; ri < 3; ri++) { const T = agg.TAP[ri]; check(`TAP ${L.RUNS[ri].key} clear`, `${T.clear}/${T.n}`, '0%', T.clear === 0); }
+{
+  const Lr = cfgOf('LINER', 0), Sf = cfgOf('SAFE', 0), rat = [];
+  for (let ri = 0; ri < 3; ri++) for (let i = 0; i < Lr.run[ri].bestOff.length; i++) rat.push(Lr.run[ri].bestOff[i] / Sf.run[ri].bestOff[i]);
+  const per = [0, 1, 2].map((ri) => quant(Lr.run[ri].bestOff.map((v, i) => v / Sf.run[ri].bestOff[i]), 0.5).toFixed(2)).join('/');
+  check('LINER σ0 / SAFE σ0 median score ratio', `${quant(rat, 0.5).toFixed(2)}× (r1/r2/r3 ${per})`, '≥ 3×', quant(rat, 0.5) >= 3);
+}
+{
+  const X = cfgOf('SAFE', 0.06).run, all = X.flatMap((r) => r.maxM);
+  check('SAFE σ.06 mean max mult', `×${avg(all).toFixed(2)} (r1/r2/r3 ${X.map((r) => avg(r.maxM).toFixed(2)).join('/')})`, '≤ ×5', avg(all) <= 5);
+}
+{
+  const X = cfgOf('SAFE', 0).run, all = X.flatMap((r) => r.rides), md = quant(all, 0.5);
+  check('SAFE σ0 voluntary ride median', `${md.toFixed(3)} s (r1/r2/r3 ${X.map((r) => quant(r.rides, 0.5).toFixed(3)).join('/')}, n=${all.length})`, '0.35–0.80 s', md >= 0.35 && md <= 0.80);
+}
+for (let ri = 1; ri < 3; ri++) {
+  const P = lastStat[ri], v = P.win / P.links;
+  check(`LAST CALL window reaches x ≤ ${L.LAST_X}, ${L.RUNS[ri].key} links`, `${pc(v)} (${P.win}/${P.links}; any clean ${pc(P.any / P.links)})`, '25–50%', v >= 0.25 && v <= 0.50);
+}
+console.log('\nA4 acceptance');
+for (const [n, v, t, ok] of rows) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${n.padEnd(42)} ${String(v).padEnd(46)} ${t}`);
+
+// ---------- 메달 컷 보정 (17.4) ----------
+// 런 비율 = 공식 점수 / refMax, 날짜·런마다 4번 시도 중 최고. 세 런을 모아 분위수를 잡는다.
+// 브론즈 0.02 · 실버 = SAFE σ.06 p75 · 골드 = GREEDY σ.06 p50 · 플래티넘 = 0.85 × LINER σ0 p50. 0.01로 반올림, 0.04 이상 간격으로 엄격히 증가
+{
+  const pool = (c) => c.run.flatMap((r) => r.best);
+  const raw = [0.02, quant(pool(cfgOf('SAFE', 0.06)), 0.75), quant(pool(cfgOf('GREEDY', 0.06)), 0.5), 0.85 * quant(pool(cfgOf('LINER', 0)), 0.5)];
+  const cut = raw.map((x) => Math.round(x * 100) / 100);
+  console.log('\nMedal calibration (17.4) — pooled r1–r3 best-of-attempts ratios');
+  console.log(`  raw: bronze 0.02 · silver SAFE σ.06 p75 ${raw[1].toFixed(4)} · gold GREEDY σ.06 p50 ${raw[2].toFixed(4)} · platinum 0.85×LINER σ0 p50 ${raw[3].toFixed(4)}`);
+  let okCut = true;
+  for (let i = 1; i < 4; i++) if (!(cut[i] - cut[i - 1] >= 0.04 - 1e-9)) { okCut = false; fail(`메달 컷 간격 ${cut[i - 1]} → ${cut[i]} < 0.04 (엄격히 증가해야 한다)`); }
+  // 새 컷으로 본 봇별 메달 분포 (날짜·런 최고 기록 기준, 완주 못 하면 0)
+  const medal = (r, fin) => { let m = 0; for (let i = 0; i < 4; i++) if (r >= cut[i]) m = i + 1; return fin ? Math.max(1, m) : 0; };
+  for (const c of CFG) {
+    const line = [0, 1, 2].map((ri) => {
+      const X = c.run[ri], h = [0, 0, 0, 0, 0];
+      X.best.forEach((r, i) => h[medal(r, X.bestFin[i])]++);
+      return L.RUNS[ri].key + ' ' + h.map((v) => Math.round(100 * v / X.best.length)).join('/');
+    }).join('  ');
+    console.log(`  ${c.name.padEnd(12)} medal % none/bronze/silver/gold/plat  ${line}`);
+  }
+  console.log(`\n  붙여 넣을 줄 (ll-core):\n  const MEDAL_CUT = [${cut.map((x) => x.toFixed(2)).join(', ')}];`);
+  const same = L.MEDAL_CUT.length === 4 && L.MEDAL_CUT.every((v, i) => v === cut[i]);
+  console.log(`  ll-core MEDAL_CUT = [${L.MEDAL_CUT.join(', ')}] → ${same ? '보정값과 같다' : '보정값과 다르다'}`);
+  // 보정 기준 집합(2026-12-01부터 60일)으로 돌렸을 때는 코어 값이 보정값과 같아야 한다
+  if (!same && okCut && FROM === '2026-12-01' && DATES === 60) fail('ll-core MEDAL_CUT가 보정값과 다르다 — 위 줄을 붙여 넣는다');
+}
 
 if (fails.length) { console.log('\nFAIL'); for (const f of fails) console.log('  ' + f); process.exit(1); }
-console.log('\nPASS — REF 100% 완주 (모든 날짜·프로필), A3 프레임 불변·리플레이 동일, HOLD/TAP A4 기준 충족');
+console.log('\nPASS — REF 100% 완주 (모든 날짜·프로필), A3 프레임 불변·리플레이 동일, A4 기준 전부 충족, MEDAL_CUT = 보정값');

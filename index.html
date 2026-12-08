@@ -553,7 +553,7 @@ window.LLCore = (() => {
   const MARGIN = 40;                      // 슬롯 가장자리는 화면 위·아래 40px 안쪽
   const STAR_R = 22, STAR_GAP = 46;
   const MIN_RIDE_D = 8;                   // 잡자마자 떼도 8D는 탄다 (탭 통과)
-  const LAST_X = 120;                     // 직접 놓은 x ≤ 120 → LAST CALL
+  const LAST_X = 110;                     // 직접 놓은 x ≤ 110 → LAST CALL (명세 120 → 봇 보정 17.3: 허용 범위 110–140 안에서 좁혔다)
   const HOT_T = 0.15, TAP_T = 0.22, COYOTE_T = 0.07;   // 초 — 쓸 때 g.v를 곱해 D로
   const MAX_HOLD_N = 4, SHIELD_FLOOR = 12, CHAIN_PER_LEVEL = 3;
   const START_D = 400;                    // 런 시작 D — 1번 게이트(G=1360)가 x=960에 보인다
@@ -596,8 +596,9 @@ window.LLCore = (() => {
     { key: 'r3', len: 32, v0: 310, v1: 460, dx0: 480, dx1: 400, a0: 140, a1: 220, w0: 2.4, w1: 3.2, h0: 58, h1: 48, pulse: 6,   laser: 4,   stars: 0.36, line: 0.10, wmin: 0.11, guide: 0 },
   ];
   const SC = { GATE: 6, THREAD: 18, STRAIGHT: 10, HOT: 30, LAST: 12, STAR: 10, FIN: 1000 };
-  // 메달 컷 (공식 점수 / refMax) — 잠정값. 배포 전에 ll-bots.mjs 보정 결과(명세 17.4)로 바꾼다
-  const MEDAL_CUT = [0.06, 0.14, 0.27, 0.40];
+  // 메달 컷 (공식 점수 / refMax) — scripts/ll-bots.mjs 보정값 (명세 17.4: 2026-12-01부터 60일, 브론즈 0.02 · 실버 SAFE σ.06 p75 ·
+  // 골드 GREEDY σ.06 p50 · 플래티넘 0.85 × LINER σ0 p50). 배포 뒤에 바꾸려면 날짜로 가른다(MEDAL_CUT_FROM) — 지난 날의 메달은 그대로
+  const MEDAL_CUT = [0.02, 0.15, 0.37, 0.43];
 
   // ---------- 상태·이벤트·FX 코드 ----------
   const CRUISE = 0, DART = 1, LATCH = 2, PEND = 3, DEAD = 4, DONE = 5;
@@ -1706,7 +1707,7 @@ window.LLCore = (() => {
   }
 
   const DAY_KEY = 'ng-days';
-  // 메달 컷 (공식 점수 / refMax) — ll-core의 잠정값. 봇 보정(명세 17.4) 결과로 바꾼다
+  // 메달 컷 (공식 점수 / refMax) — ll-core의 봇 보정값 (명세 17.4)
   const MEDAL_CUT = L.MEDAL_CUT;
   const MEDAL_ICON = ['', '🥉', '🥈', '🥇', '💎'];
   function loadDays() { try { return JSON.parse(LS.get(DAY_KEY) || '{}'); } catch (_) { return {}; } }
