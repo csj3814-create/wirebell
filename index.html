@@ -460,6 +460,664 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 </script>
+<script id="ll-core">
+window.LLCore = (() => {
+  'use strict';
+  // ===== LL-CORE: 게임·고스트·봇이 똑같이 쓰는 순수 코드 =====
+  // 여기엔 DOM·저장소·날짜 객체·난수, 수학 객체의 삼각·역삼각·지수·거듭제곱·로그·빗변 함수,
+  // 소수 자릿수 고정 문자열 변환을 쓰지 않는다 — 엔진마다 비트가 달라지거나 바깥 상태를 읽기 때문이다.
+  // 시간도 들어오지 않는다: 모든 결과는 카메라 스크롤 D의 순수함수라서 일시정지·히트스톱·슬로모션이 결과를 못 바꾼다.
+  // scripts/ll-check.mjs · scripts/ll-bots.mjs 가 이 블록의 바이트를 그대로 떼어 Node에서 돌린다.
+  // 전역은 여기서 한 번만 읽어 지역 상수로 둔다 — Node vm 컨텍스트(검사·봇)에선 전역 조회가 몇 배 느리다.
+  // 수학 객체에서 쓰는 함수는 이 목록이 전부다 (전부 IEEE 정확 연산이라 엔진마다 같다).
+  const { abs, ceil, floor, imul, max, min, round, sqrt } = Math, INF = Infinity, NAN = NaN;
+  const W = 1280, H = 720;
+  const HX = 358;                         // 홈 x (0.28W) — 순항·도킹 위치
+  const EX = 60;                          // 사출선 x — 여기까지 끌려가면 강제로 놓인다
+  const RIDE_D = HX - EX;                 // 298 — 한 번 잡고 탈 수 있는 최대 D
+  const DART_K = 1.5;                     // 다트 세기 q = DART_K·s/HX (s = 끌려간 거리), 세계 속도 = (1+q)·카메라
+  const DOCK_D = HX / DART_K;             // 238.67 — 놓은 뒤 홈 x에 다시 붙기까지의 D (s와 무관)
+  const Q_MAX = DART_K * RIDE_D / HX;     // 1.2486
+  const LATE_C = Q_MAX / (1 + Q_MAX);     // 0.5553 — 최대 지각 = max(0, 298 − 0.5553·dx)
+  const SHIP_R = 10;                      // 깨끗한 잡기·통과: |y − 슬롯중심| ≤ h − 10
+  const SNAG = 36;                        // 무장 상태면 슬롯 밖 36px까지 끌어당겨 잡는다
+  const SNAP_D = 40;                      // 보장 창은 가장 늦은 잡기보다 40D 뒤부터
+  const GEN_PAD = 4;                      // 생성기 검증 여유 (정수 D 표본 사이를 덮는다)
+  const MARGIN = 40;                      // 슬롯 가장자리는 화면 위·아래 40px 안쪽
+  const STAR_R = 22, STAR_GAP = 46;
+  const MIN_RIDE_D = 8;                   // 잡자마자 떼도 8D는 탄다 (탭 통과)
+  const LAST_X = 120;                     // 직접 놓은 x ≤ 120 → LAST CALL
+  const HOT_T = 0.15, TAP_T = 0.22, COYOTE_T = 0.07;   // 초 — 쓸 때 g.v를 곱해 D로
+  const MAX_HOLD_N = 4, SHIELD_FLOOR = 12, CHAIN_PER_LEVEL = 3;
+  const START_D = 400;                    // 런 시작 D — 1번 게이트(G=1360)가 x=960에 보인다
+  const COURSE_VER = 'L1';                // 코스·로그 버전 (바꾸면 시드 문자열·LB 노드도 함께)
+  const TWO_PI = 6.283185307179586, PI = 3.141592653589793, HALF_PI = 1.5707963267948966;
+
+  // ---------- 결정론 수학 ----------
+  // 결정론 삼각함수: 범위 축소 + 테일러 11차 — 엔진마다 비트가 같다
+  function sinP(x) {
+    x = x - TWO_PI * floor(x / TWO_PI + 0.5);
+    if (x > HALF_PI) x = PI - x; else if (x < -HALF_PI) x = -PI - x;
+    const x2 = x * x;
+    return x * (1 + x2 * (-1/6 + x2 * (1/120 + x2 * (-1/5040 + x2 * (1/362880 + x2 * (-1/39916800))))));
+  }
+  function cosP(x) { return sinP(x + HALF_PI); }
+  function asinP(r) { let lo = -HALF_PI, hi = HALF_PI; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (sinP(m) < r) lo = m; else hi = m; } return (lo + hi) / 2; }
+  // 메인 스크립트의 hashStr·mulberry32를 그대로 옮겨 왔다 (FNV-1a 32비트, mulberry32)
+  function hashStr(s) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = imul(a ^ (a >>> 15), 1 | a);
+      t = (t + imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- 세 런 ----------
+  const RUNS = [
+    { key: 'r1', len: 20, v0: 250, v1: 350, dx0: 610, dx1: 575, a0: 90,  a1: 150, w0: 1.8, w1: 2.3, h0: 70, h1: 58, pulse: 999, laser: 999, stars: 0.50, line: 0.14, wmin: 0.22, guide: 2 },
+    { key: 'r2', len: 40, v0: 270, v1: 420, dx0: 520, dx1: 440, a0: 110, a1: 200, w0: 2.0, w1: 2.8, h0: 64, h1: 52, pulse: 10,  laser: 8,   stars: 0.42, line: 0.12, wmin: 0.15, guide: 1 },
+    { key: 'r3', len: 32, v0: 310, v1: 460, dx0: 480, dx1: 400, a0: 140, a1: 220, w0: 2.4, w1: 3.2, h0: 58, h1: 48, pulse: 6,   laser: 4,   stars: 0.36, line: 0.10, wmin: 0.11, guide: 0 },
+  ];
+  const SC = { GATE: 6, THREAD: 18, STRAIGHT: 10, HOT: 30, LAST: 12, STAR: 10, FIN: 1000 };
+  // 메달 컷 (공식 점수 / refMax) — 잠정값. 배포 전에 ll-bots.mjs 보정 결과(명세 17.4)로 바꾼다
+  const MEDAL_CUT = [0.06, 0.14, 0.27, 0.40];
+
+  // ---------- 상태·이벤트·FX 코드 ----------
+  const CRUISE = 0, DART = 1, LATCH = 2, PEND = 3, DEAD = 4, DONE = 5;
+  const EV_CONTACT = 1, EV_DOCK = 2, EV_RELEASE = 3, EV_EJECT = 4, EV_BURN = 5, EV_PEND_END = 6, EV_STAR = 7;
+  const CR_WALL = 1, CR_BURN = 2;
+  // FX 링 (S.fxOn일 때만 코어가 쓴다 → 메인의 drainFx가 팝업·입자·소리·히트스톱으로 바꾼다)
+  // fxT 코드, fxA 값(점수·배율·N 등), fxB 그 순간의 D, fxX·fxY 그 순간의 기체 화면 좌표
+  const FX_ARM = 1, FX_LATCH = 2, FX_SNAG = 3, FX_RELEASE = 4, FX_LAST = 5, FX_HOT = 6, FX_EJECT = 7, FX_DOCK = 8,
+    FX_FREE = 9, FX_THREAD = 10, FX_STRAIGHT = 11, FX_ROW = 12, FX_MULT = 13, FX_MAX = 14, FX_SHIELD = 15,
+    FX_CRASH = 16, FX_BURN = 17, FX_FINISH = 18, FX_DONE = 19, FX_PEND = 20;
+  const FX_N = 32;
+  // 접촉별 공유 글리프 코드 (S.cf): ┃ 깨끗한 잡기 · ╋ 놓기로 LAST/HOT 또는 ROW · ━ 풀린 통과 · ╎ 스내그·사출·방패 · ✕ 충돌
+  const CF_LATCH = 1, CF_SKILL = 2, CF_PASS = 3, CF_SNAG = 4, CF_CRASH = 5;
+
+  // ---------- 코스: D의 순수함수들 ----------
+  // 게이트 n의 설계 속도 (px/s) — 오버드라이브는 게이트마다 +2.4
+  function vAt(R, n) {
+    const p = min(1, max(0, (n - 1) / (R.len - 1)));
+    return R.v0 + (R.v1 - R.v0) * p + max(0, n - R.len) * 2.4;
+  }
+  // 카메라 속도: D를 감싸는 두 게이트(D0 기준)의 설계 속도 사이 선형 — D만의 함수라 누구에게나 같은 속도
+  function camV(C, D) {
+    const a = C.d0, v = C.v, N = C.N;
+    if (D <= a[0]) return v[0];
+    if (D >= a[N - 1]) return v[N - 1];
+    let lo = 0, hi = N - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= D) lo = m; else hi = m; }
+    return v[lo] + (v[hi] - v[lo]) * (D - a[lo]) / (a[hi] - a[lo]);
+  }
+  function lateMaxOf(dx) { return max(0, RIDE_D - LATE_C * dx); }
+  // 슬롯 중심·반열림·레이저 — 전부 D의 순수함수. w = ω/g.v (rad/px of D)
+  function slotY(g, D) { return g.base + g.A * sinP(g.w * (D - g.D0) + g.phi); }
+  function slotV(g, D) { return g.A * g.w * cosP(g.w * (D - g.D0) + g.phi); }       // dy/dD
+  function slotH(g, D) { return g.pA ? g.h0 * (1 + g.pA * sinP(g.pw * (D - g.D0) + g.psi)) : g.h0; }
+  function lit(g, D) { return g.las && D >= g.Don; }                                 // 잡혀 있는 기체만 태운다
+  // 다음 게이트 도착 D (닫힌 해): 도킹 전에 닿으면 Dr + dx/(1+q), 아니면 그 게이트의 D0
+  function arriveD(gi, Dr, gn) {
+    const s = Dr - gi.D0, q = DART_K * s / HX, dx = gn.G - gi.G;
+    return dx <= DOCK_D + s ? Dr + dx / (1 + q) : gn.D0;
+  }
+  // 게이트 i에서 Dr에 놓았을 때 게이트 n에서의 결과: 2 깨끗, 1 스내그, 0 충돌(벽·연소)
+  function releaseOutcome(gi, Dr, gn, pad) {
+    if (gi.las && Dr > gi.Don) return 0;
+    const y = slotY(gi, Dr), Da = arriveD(gi, Dr, gn);
+    const e = abs(y - slotY(gn, Da)), h = slotH(gn, Da);
+    return e <= h - SHIP_R - (pad || 0) ? 2 : e <= h + SNAG ? 1 : 0;
+  }
+  // [lo,hi]의 정수 D마다 pad=GEN_PAD로 깨끗한지 보고 최장 연속 구간을 out[0..1]에 — 길이 = (개수−1) D (보수적)
+  // 레이저 게이트는 Don − 1까지만 본다: 1/16px 격자로 내림한 놓기(최대 1/16 D 늦음)도 연소 전에 끝나게.
+  function bestWindow(gi, gn, lo, hi, out) {
+    let e = floor(hi);
+    if (gi.las && gi.Don - 1 < e) e = floor(gi.Don - 1);
+    let best = -1, bs = NAN, be = NAN, rs = 0, run = false;
+    for (let D = ceil(lo); D <= e; D++) {
+      if (releaseOutcome(gi, D, gn, GEN_PAD) === 2) {
+        if (!run) { run = true; rs = D; }
+        if (D - rs > best) { best = D - rs; bs = rs; be = D; }
+      } else run = false;
+    }
+    out[0] = bs; out[1] = be;
+    return best;
+  }
+
+  // ---------- 코스 생성 (5장) ----------
+  function newGate(idx) {
+    // 생성 때 한 번 만든다 — 모양(필드 순서)을 고정해 둔다 (프레임 중 할당 없음)
+    return { idx, G: 0, D0: 0, v: 0, w: 0, A: 0, base: H / 2, phi: 0, h0: 0, pA: 0, pw: 0, psi: 0,
+      las: false, Don: INF, lateMax: 0, gold: NAN, yg: NAN, win0: NAN, win1: NAN,
+      isLine: false, lineOut: NAN, fb: 0, star: null, numStr: String(idx), pulseFlag: false, lasFlag: false };
+  }
+  function drawInto(rng, out) { for (let k = 0; k < 20; k++) out[k] = rng(); return out; }
+  // 재시도 스트림 (시도 a ≥ 1, 배치용 뽑기만): dx·A·ω·h는 언제나 본 스트림에서 온다
+  function retryDraws(dateStr, key, n, a, out) {
+    return drawInto(mulberry32(hashStr('LATCHLINE-RETRY-v1:' + dateStr + ':' + key + ':' + n + ':' + a)), out);
+  }
+  // 게이트 i에서 |slotV|가 가장 작은 정수 D (폴백 시도 8·9의 황금 놓기)
+  function slowestD(gi, a, b) {
+    let best = INF, Dg = round((a + b) / 2);
+    for (let D = ceil(a); D <= b; D++) { const s = abs(slotV(gi, D)); if (s < best) { best = s; Dg = D; } }
+    return Dg;
+  }
+  // 게이트 n 배치: 슬롯이 DT에 yT를 지나게 기준선·위상을 고른다.
+  // 돌려주는 값: 2 정확히 지남 · 1 화면 띠 때문에 가장 가까운 곳까지만 (창 검증이 채택을 가른다) · 0 실패
+  // 명세 5.3은 0.9A 범위가 띠 밖이거나 정적 슬롯이 0.5px 넘게 잘리면 실패로 쳤는데, 놓기 창 전체가 슬롯 끝(위·아래 극점)에
+  // 걸린 링크에선 10번 모두 실패해 비상 게이트가 생겼다. 프로토타입처럼 띠의 가까운 끝으로 붙이고 창 검증에 맡긴다.
+  function placeGate(g, Ap, h0, yT, DT, usePulse, r) {
+    if (Ap < 8) Ap = 0;
+    g.h0 = h0;
+    g.pA = usePulse ? 0.10 + 0.08 * r[8] : 0;
+    g.pw = (2.2 + r[9]) / g.v;
+    g.psi = r[11] * TWO_PI;
+    const hmax = h0 * (1 + g.pA);
+    let bLo = MARGIN + hmax + Ap, bHi = H - MARGIN - hmax - Ap;
+    if (bLo > bHi) {                                   // 띠가 비면 진폭을 줄여 화면 안에 맞춘다 (반 픽셀 여유)
+      Ap = (H - 2 * MARGIN - 2 * hmax) / 2 - 0.5;
+      if (Ap < 8) Ap = 0;
+      bLo = MARGIN + hmax + Ap; bHi = H - MARGIN - hmax - Ap;
+      if (bLo > bHi) return 0;
+    }
+    g.A = Ap;
+    if (Ap === 0) {                                    // 정적: 기준선이 곧 목표 높이 (띠 안으로 자른다)
+      const b = yT < bLo ? bLo : yT > bHi ? bHi : yT;
+      g.base = b; g.phi = 0;
+      return abs(b - yT) <= 0.5 ? 2 : 1;
+    }
+    let lo2 = max(bLo, yT - 0.9 * Ap), hi2 = min(bHi, yT + 0.9 * Ap);
+    if (lo2 > hi2) lo2 = hi2 = yT < bLo ? bLo : bHi;   // 0.9A 범위가 띠 밖: 띠의 가까운 끝
+    g.base = lo2 + (hi2 - lo2) * r[6];
+    let ratio = (yT - g.base) / Ap;
+    const exact = ratio >= -1 && ratio <= 1;
+    if (ratio < -1) ratio = -1; else if (ratio > 1) ratio = 1;
+    let th = asinP(ratio);
+    if (r[5] < 0.5) th = PI - th;
+    g.phi = th - g.w * (DT - g.D0);
+    return exact ? 2 : 1;
+  }
+  // 별 줄 (5.7): 깨끗한 놓기 높이 중 창 가운데에서 먼 쪽(위험을 지는 쪽)을 고른다 — 조준 힌트도 겸한다
+  function placeStars(gi, gn, lo, hi, r) {
+    const mid = (gi.win0 + gi.win1) / 2, off = 0.32 * (gi.win1 - gi.win0);
+    let nAll = 0, nOff = 0;
+    for (let D = ceil(lo); D <= hi; D += 2) {
+      if (releaseOutcome(gi, D, gn, GEN_PAD) !== 2) continue;
+      nAll++; if (abs(D - mid) >= off) nOff++;
+    }
+    if (!nAll) return;
+    const useOff = nOff > 0, pick = floor(r[14] * (useOff ? nOff : nAll));
+    let j = 0, Ds = NAN;
+    for (let D = ceil(lo); D <= hi; D += 2) {
+      if (releaseOutcome(gi, D, gn, GEN_PAD) !== 2) continue;
+      if (useOff && abs(D - mid) < off) continue;
+      if (j++ === pick) { Ds = D; break; }
+    }
+    const cnt = 3 + floor(r[15] * 3), span = (cnt - 1) * STAR_GAP, dx = gn.G - gi.G;
+    gi.star = { x: gi.G + 80 + (dx - 160 - span) * r[16], y: slotY(gi, Ds), n: cnt };
+  }
+  // 링크 i→n (5.3): 시도 0..9마다 황금 놓기 Dg → 목표 (yT, DT) → 게이트 n 배치 → 창 검증. 채택한 시도 번호를 돌려준다
+  function buildLink(C, R, dateStr, gi, gn, n, A, h, d, rr, lineOK, win) {
+    const lo = gi.D0 + gi.lateMax + SNAP_D, hi = gi.D0 + RIDE_D - 4;
+    const m = ceil(R.wmin * gi.v / 2) + 1, need = R.wmin * gi.v;
+    let Dg = 0;
+    for (let a = 0; a < 10; a++) {
+      const r = a === 0 ? d : retryDraws(dateStr, R.key, n, a, rr);
+      const line = a <= 3 && lineOK;
+      const useLas = gi.lasFlag && a <= 7, usePulse = gn.pulseFlag && a <= 7;
+      const Ascale = a === 8 ? 0.6 : a === 9 ? 0 : 1, hAdd = a >= 8 ? 8 : 0;
+      Dg = a <= 7 ? lo + (hi - lo) * (0.1 + 0.8 * r[4]) : slowestD(gi, lo + m, hi - m);
+      gi.las = useLas;
+      gi.Don = useLas ? min(gi.D0 + RIDE_D - 10, Dg + 70 + 80 * r[10]) : INF;
+      const yT = line ? gi.lineOut : slotY(gi, Dg), DT = line ? gn.D0 : arriveD(gi, Dg, gn);
+      const placed = placeGate(gn, A * Ascale, h + hAdd, yT, DT, usePulse, r);
+      if (!placed || (line && placed !== 2)) continue;  // LINE 게이트는 정확히 맞아야 한다
+      if (bestWindow(gi, gn, lo, hi, win) < need) continue;
+      // 채택: 황금 놓기가 창 안이면 그대로, 아니면 창 가운데
+      gi.gold = (!line && Dg >= win[0] && Dg <= win[1]) ? Dg : round((win[0] + win[1]) / 2);
+      gi.yg = slotY(gi, gi.gold); gi.win0 = win[0]; gi.win1 = win[1];
+      gn.isLine = line; gn.fb = a > 7 ? a - 7 : 0;
+      // 이 게이트를 풀린 채 지나는 '황금 줄'의 높이 — 정확히 맞춘 경우에만 다음 LINE 게이트가 이어 받는다
+      gn.lineOut = line ? yT : (placed === 2 && gn.fb === 0 && gi.gold === Dg) ? gi.yg : NAN;
+      if (a > 0) C.nRetry++;
+      if (gn.fb) C.nFb++;
+      if (r[13] < R.stars) placeStars(gi, gn, lo, hi, r);
+      return a;
+    }
+    // 비상 폴백 — 절대 없어야 한다 (ll-check가 730일 동안 0을 증명). 정적 슬롯, 레이저 제거, 예외는 던지지 않는다
+    gi.las = false; gi.Don = INF;
+    const y0 = slotY(gi, Dg), yE = y0 < MARGIN + 90 ? MARGIN + 90 : y0 > H - MARGIN - 90 ? H - MARGIN - 90 : y0;
+    gn.A = 0; gn.base = yE; gn.phi = 0; gn.h0 = 90; gn.pA = 0; gn.pw = 0; gn.psi = 0;
+    const len = bestWindow(gi, gn, lo, hi, win);
+    gi.gold = len >= 0 ? round((win[0] + win[1]) / 2) : Dg;
+    gi.yg = slotY(gi, gi.gold); gi.win0 = win[0]; gi.win1 = win[1];
+    gn.isLine = false; gn.fb = 3; gn.lineOut = NAN;
+    C.nEmerg++;
+    if (typeof console !== 'undefined') console.warn('LATCHLINE: emergency gate', dateStr, R.key, n);
+    return 10;
+  }
+  // 하루 코스 한 런 (순수: 전역 없음). 게이트 len + 12개(오버드라이브 포함)를 미리 다 만든다
+  function buildCourse(dateStr, ri) {
+    const R = RUNS[ri], N = R.len + 12;
+    const rng = mulberry32(hashStr('LATCHLINE-v1:' + dateStr + ':' + R.key));
+    const C = { key: R.key, ri, len: R.len, N, list: [], d0: new Float64Array(N), v: new Float64Array(N),
+      refMax: 0, absMax: 0, hash: '', date: dateStr, nRetry: 0, nFb: 0, nEmerg: 0 };
+    const d = new Float64Array(20), rr = new Float64Array(20), win = new Float64Array(2);
+    // 1번 게이트: y=360으로 순항하는 기체가 D0에 슬롯 정중앙을 만난다 (뽑기 20개는 똑같이 소비)
+    drawInto(rng, d);
+    const g1 = newGate(1);
+    g1.G = 1360; g1.D0 = g1.G - HX; g1.v = vAt(R, 1); g1.lineOut = H / 2;
+    if (ri === 0) g1.h0 = 84;
+    else {
+      g1.A = 0.7 * R.a0; g1.w = R.w0 / g1.v; g1.h0 = R.h0;
+      g1.base = H / 2 + (d[0] < 0.5 ? -1 : 1) * g1.A / 2;
+      g1.phi = asinP((H / 2 - g1.base) / g1.A);
+    }
+    C.list.push(g1);
+    for (let n = 2; n <= N; n++) {
+      drawInto(rng, d);                                 // 게이트마다 정확히 20개
+      const p = min(1, (n - 1) / (R.len - 1)), k = min(1, max(0, n - R.len) / 12);  // k: 오버드라이브 진행
+      const v = vAt(R, n);
+      const dx = (R.dx0 + (R.dx1 - R.dx0) * p) * (0.94 + 0.12 * d[0]);
+      let A = (R.a0 + (R.a1 - R.a0) * p) * (0.85 + 0.30 * d[1]);
+      let om = (R.w0 + (R.w1 - R.w0) * p) * (0.90 + 0.20 * d[2]) * (1 + 0.08 * k);
+      let h = (R.h0 + (R.h1 - R.h0) * (p * sqrt(sqrt(p)))) * (0.92 + 0.16 * d[3]);
+      if (R.key === 'r1' && n === 2) { A = 70; om = 1.6; h = 76; }                        // 튜토리얼 첫 움직이는 슬롯
+      A = min(A, 2 * (0.92 * R.h1 + 8 - SHIP_R - GEN_PAD) / (R.wmin * om));          // VCAP (5.6)
+      const gi = C.list[n - 2], gn = newGate(n);
+      gn.G = gi.G + dx; gn.D0 = gn.G - HX; gn.v = v; gn.w = om / v; gn.A = A; gn.h0 = h; gn.lateMax = lateMaxOf(dx);
+      gn.pulseFlag = n >= R.pulse && d[7] < 0.15 + 0.25 * p + 0.1 * k;
+      gn.lasFlag = n >= R.laser && n < N && d[12] < 0.12 + 0.25 * p + 0.1 * k;
+      const lineOK = R.line > 0 && n >= 3 && n <= R.len - 1 && !(ri === 0 && n === 2) && !isNaN(gi.lineOut) && d[17] < R.line;
+      buildLink(C, R, dateStr, gi, gn, n, A, h, d, rr, lineOK, win);
+      C.list.push(gn);
+    }
+    for (let i = 0; i < N; i++) { C.d0[i] = C.list[i].D0; C.v[i] = C.list[i].v; }
+    C.refMax = refMax(C); C.absMax = absMax(C);
+    C.hash = hex8(hashCourse(2166136261, C));
+    return C;
+  }
+  // 메달 분모 — 낙관적 기준값(실제 달성은 불가능에 가깝다). 컷은 봇 보정으로 정한다(17.4)
+  function refMax(C) {
+    let c = 0, t = 0;
+    for (let i = 0; i < C.len; i++) {
+      const g = C.list[i], mv = g.A > 0 && i > 0;
+      t += (SC.GATE + (mv ? SC.THREAD : 0) + (g.isLine ? 2 * SC.STRAIGHT : 0)) * multOf(c); c += mv ? 3 : 1;
+      if (i < C.len - 1) {
+        t += (SC.LAST + (g.las ? SC.HOT : 0)) * multOf(c); c += g.las ? 4 : 2;
+        if (g.star) { t += SC.STAR * g.star.n * multOf(c); c += 1; }
+      }
+    }
+    return t + SC.FIN;
+  }
+  // 엄격한 상한(리더보드 거르기): 접촉당 (6+18+50)·10 + 놓기당 (12+30)·10 + 별 100·n + 1000
+  function absMax(C) { let t = SC.FIN; for (let i = 0; i < C.len; i++) { t += 740 + (i < C.len - 1 ? 420 : 0) + (C.list[i].star ? 100 * C.list[i].star.n : 0); } return t; }
+  // 코스 해시: 세 런 모든 게이트 필드의 String()을 FNV-1a로 — 엔진 간 코스 일치 확인(?dbg, ll-hashes.txt)
+  function fnv(h, s) { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = imul(h, 16777619); } return h >>> 0; }
+  function gateStr(g) {
+    return [g.idx, g.G, g.D0, g.v, g.w, g.A, g.base, g.phi, g.h0, g.pA, g.pw, g.psi, g.las, g.Don, g.lateMax,
+      g.gold, g.yg, g.win0, g.win1, g.isLine, g.lineOut, g.fb,
+      g.star ? g.star.x + ':' + g.star.y + ':' + g.star.n : 'null'].join(',') + ';';
+  }
+  function hashCourse(h, C) { h = fnv(h, C.key + '|'); for (let i = 0; i < C.list.length; i++) h = fnv(h, gateStr(C.list[i])); return h; }
+  function hex8(h) { return (h >>> 0).toString(16).padStart(8, '0'); }
+  function courseHash(dateStr, cs) {
+    let h = 2166136261;
+    for (let ri = 0; ri < 3; ri++) h = hashCourse(h, cs ? cs[ri] : buildCourse(dateStr, ri));
+    return hex8(h);
+  }
+
+  // ---------- 시뮬레이션 (3장, 7장) ----------
+  function multOf(c) { return 1 + min(9, (c / CHAIN_PER_LEVEL) | 0); }
+  // 실효 배율: 날것이 ×10이거나 MAX 유지(게이트 접촉 수)가 남아 있으면 ×10
+  function effMult(S) { const raw = multOf(S.chain); return (raw === 10 || S.maxHold > 0) ? 10 : raw; }
+  // 역할(플레이어·고스트·봇)마다 한 번 만든다. 런마다 resetState로 되돌린다
+  function newState(fxOn) {
+    const S = {
+      mode: CRUISE, k: 0, D: START_D, x: HX, y: H / 2, x0: HX, q: 0, Dr: 0, Dl: 0, Dc: 0,
+      relAt: INF, relX16: 0xFFFF, burnIgnore: 0, pendEnd: INF,
+      held: 0, pressD: -INF, pressUsed: 1, sticky: 0, tut: 0, starAt: INF,
+      chain: 0, maxHold: 0, mult: 1, score: 0, official: 0, finished: 0, unl: 0, crashKind: 0, ejected: 0,
+      nLatch: 0, nFree: 0, nThread: 0, bestStraight: 0, nLast: 0, nHot: 0, nSnag: 0, nEject: 0, nRow: 0, nShield: 0, maxMult: 1,
+      log: new Uint8Array(512), logN: 0, logLat: -1,
+      rd: new Uint8Array(512), rdN: 0, rdPos: 0, replay: 0,
+      cf: new Uint8Array(64), cfN: 0, cfLat: -1,
+      fxOn: fxOn ? 1 : 0, fxT: new Int8Array(FX_N), fxA: new Float64Array(FX_N), fxB: new Float64Array(FX_N),
+      fxX: new Float64Array(FX_N), fxY: new Float64Array(FX_N), fxW: 0,
+    };
+    return S;
+  }
+  // 런 시작: D = START_D, y = 360 순항. tut이면 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다 (튜토리얼)
+  function resetState(S, C, tut) {
+    S.mode = CRUISE; S.k = 0; S.D = START_D; S.x = HX; S.y = H / 2; S.x0 = HX; S.q = 0; S.Dr = 0; S.Dl = 0; S.Dc = 0;
+    S.relAt = INF; S.relX16 = 0xFFFF; S.burnIgnore = 0; S.pendEnd = INF;
+    S.held = 0; S.pressD = -INF; S.pressUsed = 1; S.sticky = 0; S.tut = tut ? 1 : 0; S.starAt = INF;
+    S.chain = 0; S.maxHold = 0; S.mult = 1; S.score = 0; S.official = 0; S.finished = 0; S.unl = 0; S.crashKind = 0; S.ejected = 0;
+    S.nLatch = 0; S.nFree = 0; S.nThread = 0; S.bestStraight = 0; S.nLast = 0; S.nHot = 0; S.nSnag = 0; S.nEject = 0;
+    S.nRow = 0; S.nShield = 0; S.maxMult = 1;
+    S.logN = 0; S.logLat = -1; S.rdN = 0; S.rdPos = 0; S.replay = 0; S.cfN = 0; S.cfLat = -1; S.fxW = 0;
+  }
+  // 리플레이 바이트를 싣는다 (resetState 뒤에). 그 뒤로는 press/release가 무시되고 로그가 입력을 대신한다
+  function loadReplay(S, bytes, n) {
+    const m = n < S.rd.length ? n : S.rd.length;
+    for (let i = 0; i < m; i++) S.rd[i] = bytes[i];
+    S.rdN = m; S.rdPos = 0; S.replay = 1;
+  }
+
+  function fx(S, t, a) {
+    if (!S.fxOn) return;
+    const i = S.fxW & (FX_N - 1);
+    S.fxT[i] = t; S.fxA[i] = a; S.fxB[i] = S.D; S.fxX[i] = S.x; S.fxY[i] = S.y; S.fxW++;
+  }
+  function award(S, pts, m) { S.score += pts * m; if (!S.finished) S.official = S.score; }
+  function addChain(S, dch) { S.chain += dch; if (S.chain < 0) S.chain = 0; }
+  // 배율 표시 동기화 — 바뀌면 FX_MULT, ×10에 막 올라서면 FX_MAX
+  function syncMult(S) {
+    const m = effMult(S);
+    if (m === S.mult) return;
+    const up = m > S.mult;
+    S.mult = m;
+    if (m > S.maxMult) S.maxMult = m;
+    fx(S, FX_MULT, m);
+    if (m === 10 && up) fx(S, FX_MAX, m);
+  }
+  // 살아남은 접촉마다: 날것 ×10이면 MAX 유지를 4로, 아니면 하나 깎는다 (체인 변화 전 기준)
+  function contactHold(S) { if (multOf(S.chain) === 10) S.maxHold = MAX_HOLD_N; else if (S.maxHold > 0) S.maxHold--; }
+  function logByte(S, b) { if (S.logN < S.log.length) S.log[S.logN++] = b; }
+  function readByte(S) { return S.rdPos < S.rdN ? S.rd[S.rdPos++] : -1; }
+  function cfPush(S, f) { if (S.cfN < S.cf.length) S.cf[S.cfN++] = f; }
+  // 놓기 D를 1/16px 격자로 내림 — 라이브와 리플레이가 같은 식이라 비트까지 같다
+  function q16(g, X) { return g.G - floor((g.G - X) * 16) / 16; }
+  function setRelease(S, g, X) {
+    let x16 = floor((g.G - X) * 16);
+    if (x16 < 960) x16 = 960;                          // 사출선보다 왼쪽에서 놓는 일은 없다 (= 사출)
+    S.relX16 = x16; S.relAt = g.G - x16 / 16;
+  }
+  function finishCheck(S, C, g) {
+    if (g.idx !== C.len || S.finished) return;
+    S.score += SC.FIN; S.finished = 1; S.official = S.score;
+    fx(S, FX_FINISH, SC.FIN);
+  }
+  // 잡기 공통 (깨끗 0 · 스내그/코요테 1 · 방패 강제 2): 슬롯 중심으로 스냅, 로그 0x01 뒤 x16 두 바이트 자리
+  function latchAt(S, C, g, Dl, kind) {
+    const m = S.mult;
+    award(S, SC.GATE, m);
+    contactHold(S);
+    if (kind === 1) { addChain(S, -1); S.nSnag++; }
+    if (kind === 0) S.nLatch++;
+    S.mode = LATCH; S.Dl = Dl; S.burnIgnore = 0; S.unl = 0; S.pressUsed = 1; S.sticky = 0; S.ejected = 0;
+    S.starAt = INF;
+    S.x = g.G - S.D; S.y = slotY(g, S.D);
+    S.logLat = S.logN; logByte(S, 0xFF); logByte(S, 0xFF);
+    if (S.replay) {
+      const hi = readByte(S), lo = readByte(S);
+      const x16 = (hi < 0 || lo < 0) ? 0xFFFF : (hi << 8) | lo;
+      S.relX16 = x16; S.relAt = x16 === 0xFFFF ? INF : g.G - x16 / 16;
+    } else if (S.held) { S.relX16 = 0xFFFF; S.relAt = INF; }
+    else setRelease(S, g, max(S.D, Dl + MIN_RIDE_D));            // 탭 통과 (탭 버퍼·끈끈한 무장·방패)
+    cfPush(S, kind === 0 ? CF_LATCH : CF_SNAG); S.cfLat = S.cfN - 1;
+    fx(S, kind === 1 ? FX_SNAG : FX_LATCH, SC.GATE * m);
+    syncMult(S);
+    finishCheck(S, C, g);
+  }
+  // 풀린 채 통과: GATE + FREE(+1) · THREAD(+18, +2) · STRAIGHT ×N(+10N, +2) — 접촉당 체인 +4 상한
+  function passGate(S, C, g, Dc) {
+    const m = S.mult;
+    S.unl++;
+    const N = S.unl;
+    let pts = SC.GATE, dch = 1;
+    const thread = g.A > 0 && g.idx > 1 && abs(cosP(g.w * (Dc - g.D0) + g.phi)) >= 0.5;
+    if (thread) { pts += SC.THREAD; dch += 2; S.nThread++; }
+    if (N >= 2) { pts += SC.STRAIGHT * (N < 5 ? N : 5); dch += 2; if (N > S.bestStraight) S.bestStraight = N; }
+    if (dch > 4) dch = 4;
+    award(S, pts, m);
+    contactHold(S);
+    addChain(S, dch);
+    S.nFree++; S.ejected = 0;
+    cfPush(S, CF_PASS);
+    fx(S, FX_FREE, SC.GATE * m);
+    if (thread) fx(S, FX_THREAD, SC.THREAD * m);
+    if (N >= 2) fx(S, FX_STRAIGHT, N);
+    S.k++;
+    syncMult(S);
+    finishCheck(S, C, g);
+    scheduleStar(S, C);
+  }
+  function die(S, kind) {
+    S.mode = DEAD; S.crashKind = kind; S.starAt = INF;
+    fx(S, kind === CR_BURN ? FX_BURN : FX_CRASH, kind);
+  }
+  // MAX 방패: 실효 ×10일 때 한 번 — 체인 max(12, c − cost), 유지 0
+  function shield(S, cost) {
+    S.chain = max(SHIELD_FLOOR, S.chain - cost); S.maxHold = 0; S.nShield++;
+    fx(S, FX_SHIELD, cost);
+    syncMult(S);
+  }
+  // 벽 충돌 (접촉 또는 코요테 만료): 방패가 있으면 접촉 D에서 슬롯 중심에 강제로 잡힌다
+  function wallCrash(S, C, g, Dc) {
+    if (S.mult === 10) { shield(S, 30); latchAt(S, C, g, Dc, 2); }
+    else { cfPush(S, CF_CRASH); die(S, CR_WALL); }
+  }
+  // 접촉 판정 (3.3). armed: 라이브는 누름·탭 버퍼·끈끈한 무장, 리플레이는 로그 바이트
+  function onContact(S, C) {
+    const g = C.list[S.k], Dc = S.D;
+    S.starAt = INF;
+    if (S.k === C.N - 1) { S.mode = DONE; fx(S, FX_DONE, 0); return; }   // 배열의 마지막 게이트 = 런 끝 (OVERDRIVE CLEAR)
+    let armed;
+    if (S.replay) armed = readByte(S) === 1;
+    else armed = !!(S.held || S.sticky || (!S.pressUsed && Dc - S.pressD <= TAP_T * g.v));
+    S.sticky = 0;
+    const e = abs(S.y - slotY(g, Dc)), h = slotH(g, Dc);
+    if (e <= h - SHIP_R) {
+      if (armed) { logByte(S, 1); latchAt(S, C, g, Dc, 0); }
+      else { logByte(S, 0); passGate(S, C, g, Dc); }
+    } else if (e <= h + SNAG) {
+      if (armed) { logByte(S, 1); latchAt(S, C, g, Dc, 1); }
+      else { S.mode = PEND; S.Dc = Dc; S.pendEnd = Dc + COYOTE_T * g.v; fx(S, FX_PEND, 0); }   // 코요테: 바이트는 결판날 때 쓴다
+    } else { logByte(S, armed ? 1 : 0); wallCrash(S, C, g, Dc); }
+  }
+  // 놓기·사출: 그 높이에서 곧장 다트. 로그 x16 (사출 = 960)
+  function onRelease(S, C, eject) {
+    const g = C.list[S.k], Dr = S.D, m = S.mult;
+    const x16 = eject ? 960 : S.relX16;
+    if (S.logLat >= 0) { S.log[S.logLat] = x16 >> 8; S.log[S.logLat + 1] = x16 & 255; S.logLat = -1; }
+    S.Dr = Dr; S.x0 = g.G - Dr; S.q = DART_K * (HX - S.x0) / HX; S.y = slotY(g, Dr); S.x = S.x0;
+    S.mode = DART; S.relAt = INF; S.relX16 = 0xFFFF;
+    fx(S, FX_RELEASE, S.q);
+    if (eject) {
+      addChain(S, -2); S.nEject++; S.ejected = 1;
+      if (S.cfLat >= 0) S.cf[S.cfLat] = CF_SNAG;
+      fx(S, FX_EJECT, 0);
+    } else {
+      let pts = 0, dch = 0;
+      const last = S.x0 <= LAST_X, hot = g.las && g.Don - Dr >= 0 && g.Don - Dr <= HOT_T * g.v;
+      if (last) { pts += SC.LAST; dch += 2; S.nLast++; }
+      if (hot) { pts += SC.HOT; dch += 2; S.nHot++; }
+      if (pts) {
+        award(S, pts, m); addChain(S, dch > 4 ? 4 : dch);
+        if (S.cfLat >= 0 && S.cf[S.cfLat] === CF_LATCH) S.cf[S.cfLat] = CF_SKILL;
+        if (last) fx(S, FX_LAST, SC.LAST * m);
+        if (hot) fx(S, FX_HOT, SC.HOT * m);
+      }
+    }
+    S.k++;
+    syncMult(S);
+    scheduleStar(S, C);
+  }
+  function onBurn(S, C) {
+    if (S.mult === 10) { shield(S, 15); S.burnIgnore = 1; return; }    // 방패: 이번 타기 동안 레이저 무시
+    if (S.cfLat >= 0) S.cf[S.cfLat] = CF_CRASH;
+    die(S, CR_BURN);
+  }
+  function onStar(S, C) {
+    const row = C.list[S.k - 1].star;
+    S.starAt = INF;
+    if (!row || abs(S.y - row.y) >= STAR_R) return;
+    const m = S.mult;
+    award(S, SC.STAR * row.n, m); addChain(S, 1); S.nRow++;
+    if (S.cfN > 0 && S.cf[S.cfN - 1] === CF_LATCH) S.cf[S.cfN - 1] = CF_SKILL;
+    fx(S, FX_ROW, SC.STAR * row.n * m);
+    syncMult(S);
+  }
+  // 지금 날고 있는 링크의 별 줄(C.list[k−1].star) 첫 별을 지나는 D — 잡혀 있으면 없음
+  function scheduleStar(S, C) {
+    S.starAt = INF;
+    if (S.k < 1 || (S.mode !== CRUISE && S.mode !== DART)) return;
+    const row = C.list[S.k - 1].star;
+    if (!row) return;
+    let at = row.x - HX;
+    if (S.mode === DART) { const ds = S.Dr + (row.x - S.x0 - S.Dr) / (1 + S.q); if (ds <= S.Dr + DOCK_D) at = ds; }
+    if (at >= S.D) S.starAt = at;
+  }
+  function handleEvent(S, C, ev) {
+    switch (ev) {
+      case EV_CONTACT: onContact(S, C); break;
+      case EV_DOCK: S.mode = CRUISE; S.x = HX; fx(S, FX_DOCK, 0); break;
+      case EV_RELEASE: onRelease(S, C, false); break;
+      case EV_EJECT: onRelease(S, C, true); break;
+      case EV_BURN: onBurn(S, C); break;
+      case EV_PEND_END: logByte(S, 0); wallCrash(S, C, C.list[S.k], S.Dc); break;
+      case EV_STAR: onStar(S, C); break;
+    }
+  }
+  // 표 3.1대로 화면 x·y를 D에서 다시 계산한다 (x는 언제나 유도값)
+  function placeShip(S, C) {
+    if (S.mode === CRUISE) S.x = HX;
+    else if (S.mode === DART) { const x = S.x0 + S.q * (S.D - S.Dr); S.x = x < HX ? x : HX; }
+    else if (S.mode === LATCH) { const g = C.list[S.k]; S.x = g.G - S.D; S.y = slotY(g, S.D); }
+    else if (S.mode === PEND) S.x = C.list[S.k].G - S.D;
+  }
+  // Dprev→D1을 해석적으로 진행: 접촉·도킹·놓기·사출·연소·코요테 만료·별을 정확한 D에서 처리 (할당 없음)
+  // 한 번에 64개까지만 처리하고, 남으면 D를 앞당기지 않은 채 다음 호출에 이어서 한다
+  function advance(S, C, D1) {
+    for (let n = 0; n < 64 && S.mode < DEAD; n++) {
+      const g = C.list[S.k];
+      let at = INF, ev = 0;
+      if (S.mode === CRUISE) { at = g.D0; ev = EV_CONTACT; }
+      else if (S.mode === DART) {
+        const hit = S.Dr + (g.G - S.Dr - S.x0) / (1 + S.q), dock = S.Dr + DOCK_D;
+        if (hit <= dock) { at = hit; ev = EV_CONTACT; } else { at = dock; ev = EV_DOCK; }
+      } else if (S.mode === LATCH) {
+        at = g.G - EX; ev = EV_EJECT;                   // 사출 D = D0 + RIDE_D (x16 = 960과 같은 식)
+        if (S.relAt < at) { at = S.relAt; ev = EV_RELEASE; }
+        if (g.las && !S.burnIgnore && g.Don < at) { at = g.Don; ev = EV_BURN; }
+      } else { at = S.pendEnd; ev = EV_PEND_END; }
+      if (S.starAt < at) { at = S.starAt; ev = EV_STAR; }
+      if (at > D1) { if (D1 > S.D) S.D = D1; placeShip(S, C); return; }
+      if (at > S.D) S.D = at;                           // 시간은 뒤로 가지 않는다
+      placeShip(S, C);
+      handleEvent(S, C, ev);
+    }
+    placeShip(S, C);
+  }
+  // 누름 (라이브 전용): 같은 D의 내부 이벤트를 먼저 처리한 뒤 적용한다
+  function press(S, C, D) {
+    if (S.replay || S.mode >= DEAD) return;
+    advance(S, C, D > S.D ? D : S.D);
+    S.held = 1;
+    if (S.mode >= DEAD) return;
+    S.pressD = S.D; S.pressUsed = 0;
+    if (S.mode === PEND) { logByte(S, 1); latchAt(S, C, C.list[S.k], S.Dc, 1); }       // 코요테 안의 누름 → 접촉 D에서 스내그
+    else if (S.mode === LATCH) { S.pressUsed = 1; if (S.relAt !== INF) { S.relAt = INF; S.relX16 = 0xFFFF; } }   // 탭 통과 중 다시 쥐면 계속 탄다
+    else { if (S.tut && S.k === 0) S.sticky = 1; fx(S, FX_ARM, 0); }
+  }
+  // 뗌 (라이브 전용): 잡혀 있으면 놓기 D를 max(D, Dl + 8)의 1/16 격자 내림으로 정한다
+  function release(S, C, D) {
+    if (S.replay || S.mode >= DEAD) return;
+    advance(S, C, D > S.D ? D : S.D);
+    S.held = 0;
+    if (S.mode === LATCH && S.relAt === INF) setRelease(S, C.list[S.k], max(S.D, S.Dl + MIN_RIDE_D));
+  }
+  // 라이브 프레임 경로: 이번 프레임 입력(D 순, 1 누름 · 0 뗌)을 적용한 뒤 D1까지 진행 — 봇도 똑같이 이걸 부른다
+  function frameStep(S, C, D1, evD, evK, nEv) {
+    for (let i = 0; i < nEv; i++) {
+      let d = evD[i];
+      if (d < S.D) d = S.D;
+      if (d > D1) d = D1;
+      if (evK[i]) press(S, C, d); else release(S, C, d);
+    }
+    advance(S, C, D1);
+    return S.mode;
+  }
+  // 날고 있을 때 다음 접촉 D (가이드·봇용): 도킹 전에 닿으면 다트 식, 아니면 그 게이트의 D0
+  function contactD(S, C) {
+    const g = C.list[S.k];
+    if (S.mode === CRUISE) return g.D0;
+    if (S.mode === DART) { const hit = S.Dr + (g.G - S.Dr - S.x0) / (1 + S.q); return hit <= S.Dr + DOCK_D ? hit : g.D0; }
+    return NAN;
+  }
+
+  // ---------- 로그 (15장): base64url (자체 표, 패딩 없음) ----------
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const B64I = new Int8Array(128).fill(-1);
+  for (let i = 0; i < 64; i++) B64I[B64.charCodeAt(i)] = i;
+  function encodeRun(S) {
+    const b = S.log, n = S.logN;
+    let s = '';
+    for (let i = 0; i < n; i += 3) {
+      const v = (b[i] << 16) | ((i + 1 < n ? b[i + 1] : 0) << 8) | (i + 2 < n ? b[i + 2] : 0);
+      s += B64[(v >> 18) & 63] + B64[(v >> 12) & 63];
+      if (i + 1 < n) s += B64[(v >> 6) & 63];
+      if (i + 2 < n) s += B64[v & 63];
+    }
+    return s;
+  }
+  // 문자열 → out 바이트, 바이트 수를 돌려준다 (잘못된 글자·길이면 −1)
+  function decodeRun(str, out) {
+    if (typeof str !== 'string' || str.length % 4 === 1) return -1;
+    let n = 0;
+    for (let i = 0; i < str.length; i += 4) {
+      let v = 0, c = 0;
+      for (let j = 0; j < 4 && i + j < str.length; j++) {
+        const ch = str.charCodeAt(i + j), x = ch < 128 ? B64I[ch] : -1;
+        if (x < 0) return -1;
+        v |= x << (18 - 6 * j); c++;
+      }
+      if (n + c - 1 > out.length) return -1;
+      out[n++] = (v >> 16) & 255;
+      if (c > 2) out[n++] = (v >> 8) & 255;
+      if (c > 3) out[n++] = v & 255;
+    }
+    return n;
+  }
+  // 로그만으로 런을 다시 돌린다 — 같은 advance라 공식 점수까지 비트 단위로 같다. 공식 점수를 돌려준다
+  function simulateRun(C, bytes, n, S) {
+    resetState(S, C, false);
+    loadReplay(S, bytes, n);
+    for (let guard = 0; guard < 10000 && S.mode < DEAD; guard++) advance(S, C, INF);
+    return S.official;
+  }
+  // 하루 페이로드: 'L1.' + hash6 + ':' + r1 + '|' + r2 + '|' + r3 (Firebase g · Arcade replay)
+  function dayPayload(logs, hash6) {
+    return COURSE_VER + '.' + hash6 + ':' + (logs[0] || '') + '|' + (logs[1] || '') + '|' + (logs[2] || '');
+  }
+
+  return {
+    W, H, HX, EX, RIDE_D, DART_K, DOCK_D, Q_MAX, LATE_C, SHIP_R, SNAG, SNAP_D, GEN_PAD, MARGIN, STAR_R, STAR_GAP,
+    MIN_RIDE_D, LAST_X, HOT_T, TAP_T, COYOTE_T, MAX_HOLD_N, SHIELD_FLOOR, CHAIN_PER_LEVEL, START_D, COURSE_VER,
+    TWO_PI, PI, HALF_PI, RUNS, SC, MEDAL_CUT,
+    CRUISE, DART, LATCH, PEND, DEAD, DONE, CR_WALL, CR_BURN,
+    FX_ARM, FX_LATCH, FX_SNAG, FX_RELEASE, FX_LAST, FX_HOT, FX_EJECT, FX_DOCK, FX_FREE, FX_THREAD, FX_STRAIGHT,
+    FX_ROW, FX_MULT, FX_MAX, FX_SHIELD, FX_CRASH, FX_BURN, FX_FINISH, FX_DONE, FX_PEND, FX_N,
+    CF_LATCH, CF_SKILL, CF_PASS, CF_SNAG, CF_CRASH,
+    sinP, cosP, asinP, hashStr, mulberry32,
+    vAt, camV, lateMaxOf, slotY, slotV, slotH, lit, arriveD, releaseOutcome, bestWindow,
+    buildCourse, buildLink, placeGate, placeStars, refMax, absMax, courseHash,
+    multOf, effMult, newState, resetState, loadReplay, advance, press, release, frameStep, contactD, q16,
+    encodeRun, decodeRun, simulateRun, dayPayload,
+  };
+})();
+</script>
 <script>
 (() => {
   'use strict';

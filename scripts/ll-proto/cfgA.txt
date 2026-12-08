@@ -1,0 +1,5 @@
+safe .06    day/max avg 23.4% (17.3..28.4) runs 24%/23%/24% clear/attempt 98% maxM avg 7.0 {"snag":0.7,"eject":0,"last":2.2,"hot":0.9,"star":14.7,"thread":0,"straight":0,"gates":29.5}
+greedy .06  day/max avg 48.0% (42.5..53.6) runs 51%/50%/43% clear/attempt 83% maxM avg 9.6 {"snag":3.5,"eject":0.1,"last":8.7,"hot":2,"star":26.6,"thread":0,"straight":0,"gates":27.4}
+liner .06   day/max avg 0.0% (0.0..0.0) runs 11%/0%/0% clear/attempt 3% maxM avg 6.4 {"snag":1.6,"eject":0,"last":1.3,"hot":0.1,"star":6.6,"thread":4.2,"straight":1.9,"gates":8.4}
+liner .03   day/max avg 0.0% (0.0..0.0) runs 30%/16%/7% clear/attempt 11% maxM avg 7.3 {"snag":2.1,"eject":0,"last":1.9,"hot":0.3,"star":9.4,"thread":5.3,"straight":2.4,"gates":11.2}
+liner 0     day/max avg 66.3% (62.1..70.5) runs 69%/68%/63% clear/attempt 100% maxM avg 10.0 {"snag":5.2,"eject":0,"last":7.8,"hot":2,"star":27.8,"thread":11.9,"straight":5.2,"gates":29.7}
