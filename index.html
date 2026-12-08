@@ -1201,6 +1201,7 @@ window.LLCore = (() => {
 
   // ---------- 개발용 주소 매개변수 (file: · localhost에서만) ----------
   // ?date=YYYY-MM-DD 다른 날 코스 · ?dbg=1 황금 놓기·창·폴백·해시 · ?autoplay=ref REF 봇이 사람과 같은 입력 경로로 플레이 · ?fps=50 프레임 제한
+  // · ?hs=0 히트스톱 끄기
   // 하나라도 쓰면 점수 제출(과 익명 가입)을 끈다 — 개발 중 기록이 실제 리더보드에 섞이지 않게
   const DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const QS = DEV_HOST ? new URLSearchParams(location.search) : null;
@@ -1208,7 +1209,8 @@ window.LLCore = (() => {
   const DBG = !!QS && QS.get('dbg') === '1';
   const AUTOPLAY = !!QS && QS.get('autoplay') === 'ref';
   const FPS_CAP = QS ? Math.max(0, Math.min(240, +QS.get('fps') || 0)) : 0;
-  const DEV = !!(DEV_DATE || DBG || AUTOPLAY || FPS_CAP);
+  const HS_OFF = !!QS && QS.get('hs') === '0';           // ?hs=0 히트스톱 끄기 — 연출이 결과를 바꾸지 않는지 비교하는 시험용
+  const DEV = !!(DEV_DATE || DBG || AUTOPLAY || FPS_CAP || HS_OFF);
   const NO_SUBMIT = DEV;
 
   // ---------- 데일리 시드 (UTC 00:00 기준: 전 세계가 같은 날 같은 코스) ----------
@@ -1486,7 +1488,7 @@ window.LLCore = (() => {
   const FONT_MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,monospace';
   // 점선 모양은 미리 만든 배열만 쓴다 (setLineDash가 그릴 때마다 새 배열을 만들지 않게)
   const NO_DASH = [], DASH_RED = [8, 6], DOTS = [2, 6], DOTS_FINE = [2, 4], DASH_YEL = [10, 6], DASH_GHOST = [4, 4];
-  // 움직임 줄이기 설정 (칩 맥박·깜빡임을 멈춘다)
+  // 움직임 줄이기 설정 (명세 9장): 충돌 흔들림·놓기 킥·칩 맥박과 깜빡임·도장 기울기를 끈다
   const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // ---------- 캔버스 ----------
@@ -1746,34 +1748,70 @@ window.LLCore = (() => {
     return n;
   }
 
-  // ---------- 사운드 (WebAudio 펑키 일렉트로, 외부 파일 없음) ----------
-  let ac = null, master = null, delaySend = null, musicTimer = null, musicStep = 0;
-  // 기본값 = 음소거 (사용자가 명시적으로 켠 경우에만 소리)
+  // ---------- 사운드: '플로터 그루브' (명세 11장 · 9장, WebAudio, 외부 파일 없음) ----------
+  // 소리 길: 효과음 목소리(claimVoice) → sfxBus ┐
+  //          음악 음표(그루브 예약기)  → musBus ├→ master(컴프레서) → duckG(광고 덕킹, llDuck) → 출력
+  //          타기 험(지속 오실레이터)  → humG   ┘
+  // 기본값 = 음소거 (사용자가 명시적으로 켠 경우에만 소리 — 키는 옛 이름 'neonglide-sound' 그대로)
+  let ac = null, master = null, duckG = null, sfxBus = null, musBus = null, delaySend = null;
+  let noiseBuf = null, humOsc = null, humG = null;
   let soundOn = LS.get('neonglide-sound') === '1';
+  let duckOn = false;
+  const NOOP = () => {};
+  // 112BPM 16분음표 = 60/112/4초. 예약기는 25ms마다 깨어나 0.12초 앞까지의 음을 오디오 시계에 미리 건다
+  const STEP16 = 60 / 112 / 4, LOOKAHEAD = 0.12;
+  let musTimer = null, musNext = 0, musStep = 0;
+  // 잡음 버퍼·구간 시작용 xorshift — Math.random은 꾸밈 입자에만 쓴다
+  let nzS = 0x2545F491;
+  function nz() { nzS ^= nzS << 13; nzS ^= nzS >>> 17; nzS ^= nzS << 5; return (nzS >>> 0) / 4294967296; }
 
   function ensureAudio() {
     if (!soundOn) return;
     if (!ac) {
-      ac = new (window.AudioContext || window.webkitAudioContext)();
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { ac = null; return; }
       master = ac.createDynamicsCompressor();
       master.threshold.value = -18;
       master.ratio.value = 5;
-      master.connect(ac.destination);
+      // 광고 덕킹 게인 — master와 출력 사이. 소리를 켜기 전에 덕킹이 걸렸으면 그 상태로 시작한다
+      duckG = ac.createGain(); duckG.gain.value = duckOn ? 0 : 1;
+      master.connect(duckG); duckG.connect(ac.destination);
+      sfxBus = ac.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
+      musBus = ac.createGain(); musBus.gain.value = 0.8; musBus.connect(master);
+      // 리드만 보내는 8분음표 메아리
       const dly = ac.createDelay(1);
-      dly.delayTime.value = 0.2381;                  // 16분음표 2개 (126BPM)
-      const fb = ac.createGain(); fb.gain.value = 0.35;
-      const wet = ac.createGain(); wet.gain.value = 0.45;
+      dly.delayTime.value = 2 * STEP16;
+      const fb = ac.createGain(); fb.gain.value = 0.3;
+      const wet = ac.createGain(); wet.gain.value = 0.4;
       dly.connect(fb); fb.connect(dly);
-      dly.connect(wet); wet.connect(master);
+      dly.connect(wet); wet.connect(musBus);
       delaySend = dly;
+      // 1초짜리 백색 잡음을 한 번만 만들어 두고, 타격마다 그 안의 한 구간만 잘라 쓴다 (WIREBELL noiseBuf).
+      // 예전 noiseHit은 타격마다 버퍼를 새로 만들어 채웠다 — 16분음표마다 쓰레기가 쌓였다
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const nd = noiseBuf.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = nz() * 2 - 1;
+      // 타기 험 (명세 11장): 삼각파 하나를 계속 돌려 두고 게인·음높이 값만 옮긴다 — 프레임마다 노드를 만들지 않는다
+      humOsc = ac.createOscillator(); humOsc.type = 'triangle'; humOsc.frequency.value = 280;
+      humG = ac.createGain(); humG.gain.value = 0;
+      humOsc.connect(humG); humG.connect(master);
+      humOsc.start();
     }
-    if (ac.state === 'suspended') ac.resume();
-    if (!musicTimer) musicTimer = setInterval(musicTick, 119);   // 126BPM 16분음표
+    // 상태를 보지 않고 늘 깨운다 — 방금 끈(재우는 중인) 소리를 곧바로 다시 켜도 잠든 채 남지 않게
+    { const p = ac.resume(); if (p && p.catch) p.catch(NOOP); }
+    if (!musTimer) { musNext = ac.currentTime + 0.05; musTimer = setInterval(musSched, 25); }
   }
-  function tone(freq, dur, type, vol, opts) {
-    if (!ac || !soundOn) return;
-    opts = opts || {};
-    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+  // 광고 덕킹 (명세 11장): Arcade.ad.break 전에 llDuck(true), 끝나면 llDuck(false). 소리가 아직 없으면 상태만 기억한다
+  function llDuck(on) {
+    duckOn = !!on;
+    if (ac && duckG) duckG.gain.setTargetAtTime(duckOn ? 0 : 1, ac.currentTime, 0.04);
+  }
+  // 오실레이터 한 음 (WIREBELL tone): when(오디오 시계)에 울린다 — 없거나 지난 시각이면 지금. out = 목소리 게인·음악 버스 (없으면 효과음 버스).
+  // 옵션은 미리 만든 상수 객체만 넘긴다 (부를 때마다 {}를 만들지 않게). 만든 오실레이터를 돌려준다 — 목소리가 빼앗길 때 일찍 멈출 수 있게
+  const NO_OPT = {};
+  function tone(freq, dur, type, vol, opts, when, out) {
+    if (!ac || !soundOn) return null;
+    opts = opts || NO_OPT;
+    const o = ac.createOscillator(), g = ac.createGain(), t0 = Math.max(ac.currentTime, when || 0);
     o.type = type;
     o.frequency.setValueAtTime(freq, t0);
     if (opts.slideTo) o.frequency.exponentialRampToValueAtTime(opts.slideTo, t0 + dur);
@@ -1788,79 +1826,282 @@ window.LLCore = (() => {
       o.connect(f); node = f;
     }
     node.connect(g);
-    g.connect(opts.echo ? delaySend : master);
-    if (opts.echo) g.connect(master);
+    g.connect(out || sfxBus);
+    if (opts.echo) g.connect(delaySend);
     o.start(t0); o.stop(t0 + dur + 0.02);
+    return o;
   }
-  // 노이즈 버퍼용 xorshift — Math.random은 꾸밈 입자에만 쓴다
-  let nzS = 0x2545F491;
-  function nz() { nzS ^= nzS << 13; nzS ^= nzS >>> 17; nzS ^= nzS << 5; return (nzS >>> 0) / 4294967296; }
-  function noiseHit(dur, vol, fType, fFreq, q) {
-    if (!ac || !soundOn) return;
-    const len = (ac.sampleRate * dur) | 0;
-    const buf = ac.createBuffer(1, len, ac.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (nz() * 2 - 1) * (1 - i / len);
-    const src = ac.createBufferSource(); src.buffer = buf;
-    const f = ac.createBiquadFilter(); f.type = fType; f.frequency.value = fFreq; f.Q.value = q || 1;
-    const g = ac.createGain(); g.gain.value = vol;
-    src.connect(f); f.connect(g); g.connect(master);
-    src.start();
+  // 공유 잡음 버퍼의 한 구간 → 필터 (fEnd를 주면 그 주파수까지 지수로 미끄러진다) → 게인 (vol에서 0까지 선형) (WIREBELL noiseAt).
+  // 예전 noiseHit을 대신한다. 만든 소스를 돌려준다
+  function noiseAt(dur, vol, fType, fFreq, q, when, fEnd, out) {
+    if (!ac || !soundOn || !noiseBuf) return null;
+    const t0 = Math.max(ac.currentTime, when || 0), d = Math.min(dur, 1);
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = fType; f.Q.value = q || 1;
+    f.frequency.setValueAtTime(fFreq, t0);
+    if (fEnd) f.frequency.exponentialRampToValueAtTime(fEnd, t0 + d);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.linearRampToValueAtTime(0, t0 + d);
+    src.connect(f); f.connect(g); g.connect(out || sfxBus);
+    src.start(t0, nz() * (1 - d), d);                  // 구간 시작은 의사난수 — 같은 잡음이 되풀이돼 들리지 않게
+    return src;
   }
-  // 32스텝(2마디) 펑키 그루브 — A마이너
-  const BASS = { 0:[55,.24], 3:[55,.1], 6:[110,.1], 8:[82.41,.22], 11:[55,.1], 14:[98,.12], 16:[55,.24], 19:[55,.1], 22:[110,.1], 24:[87.31,.22], 27:[65.41,.1], 30:[73.42,.12] };
-  const LEAD = { 0:440, 2:523.25, 4:587.33, 6:659.25, 10:523.25, 12:440, 16:659.25, 18:783.99, 20:880, 24:659.25, 26:587.33, 28:523.25 };
-  const STAB = { 6:[220,261.63,329.63,392], 22:[196,246.94,293.66,349.23] };
-  function musicTick() {
-    if (!ac || !soundOn) return;
-    const s = musicStep % 32;
-    // 진행도에 따라 음악이 4단계로 진화 (0: 인트로, 1: 5게이트~, 2: 15게이트~, 3: 30게이트~)
-    const tier = state === 'play' ? (S.k >= 30 ? 3 : S.k >= 15 ? 2 : S.k >= 5 ? 1 : 0) : 0;
-    // 킥
-    if (s % 4 === 0) tone(150, 0.13, 'sine', 0.5, { slideTo: 42 });
-    if (tier >= 1 && (s === 14 || s === 30)) tone(150, 0.09, 'sine', 0.25, { slideTo: 50 });
-    if (tier >= 3 && s % 8 === 6) tone(150, 0.08, 'sine', 0.2, { slideTo: 55 });
-    // 클랩 + 티어3 스네어 롤
-    if (s % 8 === 4) noiseHit(0.1, 0.16, 'bandpass', 1800, 0.8);
-    if (tier >= 3 && s >= 28) noiseHit(0.05, 0.1, 'bandpass', 2200, 1);
-    // 햇 (티어2부터 더블타임)
-    noiseHit(0.025, s % 2 ? 0.05 : 0.028, 'highpass', 8200);
-    if (tier >= 2) setTimeout(() => noiseHit(0.02, 0.032, 'highpass', 9200), 58);
-    if (tier >= 1 && s % 8 === 2) noiseHit(0.13, 0.05, 'highpass', 7000);
-    // 베이스 (티어2부터 옥타브 팝 추가, 필터도 점점 열림)
-    const b = BASS[s];
-    if (b) tone(b[0], b[1], 'sawtooth', 0.11, { lp: 900 + tier * 300, lpEnd: 220, q: 2 });
-    if (tier >= 2 && s % 8 === 7) tone(110, 0.08, 'sawtooth', 0.07, { lp: 1300, lpEnd: 320, q: 2 });
-    // 코드 스탭 (티어1부터, 갈수록 커짐)
-    const st = STAB[s];
-    if (tier >= 1 && st) for (const f of st) tone(f, 0.16, 'sawtooth', 0.016 + tier * 0.005, { lp: 1500 + tier * 350 });
-    // 리드 (티어1 합류, 티어2 옥타브 상승, 티어3 밀도 2배)
-    if (state === 'play' && tier >= 1) {
-      const base = LEAD[s];
-      if (base) tone(base * (tier >= 2 ? 2 : 1), 0.13, 'triangle', (S.mult >= 5 ? 0.06 : 0.035) + tier * 0.006, { echo: true });
-      else if (tier >= 3 && s % 2 === 0) {
-        const f2 = LEAD[(s + 4) % 32];
-        tone((f2 || 440) * 2, 0.09, 'triangle', 0.028, { echo: true });
-      }
+
+  // ---------- 목소리 상한 (WIREBELL claimVoice, VOICE_MAX = 8) ----------
+  // 효과음 하나 = 목소리 게인 하나 + 그 아래 음 몇 개(최대 6). 동시에 울리는 효과음은 8목소리까지.
+  // 칸이 다 차 있으면 그 순간 가장 작게 들리는 목소리(끝까지 선형으로 줄어든다고 본 크기)를 30ms에 끄고,
+  // 그 음들의 멈출 시각을 앞당긴 뒤 그 칸을 쓴다 — 게인만 내리면 오실레이터는 끝날 때까지 소리 없이 계속 돈다.
+  // 목소리 표는 고정 칸 배열이다 — 효과음마다 기록 객체를 만들지 않는다
+  const VOICE_MAX = 8, VOICE_SRC = 6;
+  const VG = new Array(VOICE_MAX).fill(null), VSRC = new Array(VOICE_MAX * VOICE_SRC).fill(null);
+  const VT = new Float64Array(VOICE_MAX), VE = new Float64Array(VOICE_MAX), VV = new Float64Array(VOICE_MAX), VN = new Uint8Array(VOICE_MAX);
+  let vCur = 0, vPeak = 0, vSteal = 0;
+  function claimVoice(vol, dur) {
+    const now = ac.currentTime;
+    let slot = -1, low = 0, lowA = Infinity;
+    for (let i = 0; i < VOICE_MAX; i++) {
+      if (VG[i] === null || VE[i] <= now) { slot = i; break; }
+      const a = VV[i] * (VE[i] - now) / (VE[i] - VT[i]);
+      if (a < lowA) { lowA = a; low = i; }
     }
-    musicStep++;
+    if (slot < 0) {
+      slot = low; vSteal++;
+      const g = VG[slot].gain;
+      g.cancelScheduledValues(now); g.setValueAtTime(1, now); g.linearRampToValueAtTime(0, now + 0.03);
+      for (let j = 0; j < VN[slot]; j++) { try { VSRC[slot * VOICE_SRC + j].stop(now + 0.035); } catch (_) {} }
+    }
+    for (let j = 0; j < VOICE_SRC; j++) VSRC[slot * VOICE_SRC + j] = null;
+    const v = ac.createGain(); v.connect(sfxBus);
+    VG[slot] = v; VT[slot] = now; VE[slot] = now + dur; VV[slot] = vol; VN[slot] = 0;
+    vCur = slot;
+    const live = voicesLive();
+    if (live > vPeak) vPeak = live;
+    return v;
   }
-  function passSfx() { tone(520 + Math.min(500, S.k * 18), 0.09, 'sine', 0.14, { slideTo: 820 + Math.min(500, S.k * 18) }); }
-  function coinSfx() { tone(1318.5, 0.07, 'square', 0.07); setTimeout(() => tone(1760, 0.1, 'square', 0.07), 60); }
-  function multSfx() { tone(880, 0.09, 'triangle', 0.09); setTimeout(() => tone(1174.7, 0.09, 'triangle', 0.09), 70); setTimeout(() => tone(1760, 0.14, 'triangle', 0.09), 140); }
-  function dieSfx() { tone(320, 0.5, 'sawtooth', 0.22, { slideTo: 50 }); noiseHit(0.35, 0.2, 'highpass', 700); }
+  // 방금 연 목소리에 음 하나를 적어 둔다 (빼앗길 때 멈추려고)
+  function vAdd(src) { if (src !== null && VN[vCur] < VOICE_SRC) VSRC[vCur * VOICE_SRC + VN[vCur]++] = src; }
+  function voicesLive() {
+    if (!ac) return 0;
+    const now = ac.currentTime;
+    let n = 0;
+    for (let i = 0; i < VOICE_MAX; i++) if (VG[i] !== null && VE[i] > now) n++;
+    return n;
+  }
+
+  // ---------- 효과음 (명세 9장 표) ----------
+  // 소리마다 목소리 하나를 열고 그 아래에 음을 건다. 모든 값은 위치 인자 — 부를 때 객체를 만들지 않는다
+  const OPT_KNOCK = { slideTo: 120 }, OPT_THUNK = { slideTo: 50 }, OPT_THUNK2 = { slideTo: 110, lp: 1400 };
+  const OPT_TICK = { lp: 3200 }, OPT_STEP = { lp: 2600 }, OPT_SAW = { lp: 700, lpEnd: 180, q: 2 }, OPT_CLANK = { lp: 2400 };
+  const SEMI = 1.0594630943592953;                       // 반음 = 2^(1/12)
+  const STRAIGHT_HZ = new Float64Array([587.33, 698.46, 783.99, 880, 1046.5]);   // D5 F5 G5 A5 C6
+  const CHIME_HZ = new Float64Array([784, 988, 1175]);
+  // ARM '딸깍': 사인 2.5kHz 12ms — 누르는 그 포인터·키 핸들러 안에서 바로 (edge)
+  function sfxArm() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.14, 0.03);
+    vAdd(tone(2500, 0.012, 'sine', 0.14, null, 0, v));
+  }
+  // LATCH '철컥': 2.2kHz 대역 잡음 25ms + 180Hz 노크 30ms
+  function sfxLatch() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.3, 0.05);
+    vAdd(noiseAt(0.025, 0.3, 'bandpass', 2200, 2, 0, 0, v));
+    vAdd(tone(180, 0.03, 'sine', 0.3, OPT_KNOCK, 0, v));
+  }
+  // SNAG 래칫: 18ms 간격으로 내려가는 딸깍 셋
+  function sfxSnag() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.22, 0.08), t = ac.currentTime;
+    for (let i = 0; i < 3; i++) vAdd(noiseAt(0.012, 0.22, 'bandpass', 2600 - 450 * i, 5, t + 0.018 * i, 0, v));
+  }
+  // RIDE 래칫 틱: 30px 늘어날 때마다 하나, 많이 끌려갈수록 높다 (s = 홈 레일에서 끌려간 거리 0..298)
+  function sfxRatchet(s) {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.05, 0.02);
+    vAdd(tone(700 + 3.4 * s, 0.012, 'square', 0.05, OPT_TICK, 0, v));
+  }
+  // RELEASE '휙': 고역 통과 잡음이 800Hz에서 800 + 3200·q/Q_MAX Hz까지 90ms
+  function sfxThwip(q) {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.22, 0.1);
+    vAdd(noiseAt(0.09, 0.22, 'highpass', 800, 0.9, 0, 800 + 3200 * q / L.Q_MAX, v));
+  }
+  // LAST CALL: 스네어 잡음 40ms + 1760Hz '팅'
+  function sfxLast() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.16, 0.3);
+    vAdd(noiseAt(0.04, 0.16, 'bandpass', 1800, 0.8, 0, 0, v));
+    vAdd(tone(1760, 0.28, 'sine', 0.09, null, 0, v));
+  }
+  // HOT SLOT '지글': 저역 통과 잡음 4000→800Hz 120ms
+  function sfxHot() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.2, 0.13);
+    vAdd(noiseAt(0.12, 0.2, 'lowpass', 4000, 1, 0, 800, v));
+  }
+  // EJECT '쿵': 사인 90→50Hz 120ms + 사각 220→110Hz 80ms
+  function sfxEject() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.38, 0.14);
+    vAdd(tone(90, 0.12, 'sine', 0.38, OPT_THUNK, 0, v));
+    vAdd(tone(220, 0.08, 'square', 0.07, OPT_THUNK2, 0, v));
+  }
+  // DOCK: 1.2kHz 부드러운 틱 8ms
+  function sfxDock() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.07, 0.03);
+    vAdd(tone(1200, 0.008, 'sine', 0.07, null, 0, v));
+  }
+  // FREE 우드블록 1.6kHz: 짧은 삼각파 + 같은 높이의 좁은 잡음 딸깍
+  function sfxFree() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.1, 0.07);
+    vAdd(tone(1600, 0.05, 'triangle', 0.1, null, 0, v));
+    vAdd(noiseAt(0.01, 0.06, 'bandpass', 1600, 6, 0, 0, v));
+  }
+  // THREAD 튕김: 880 + 1320Hz 60ms
+  function sfxThread() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.1, 0.08);
+    vAdd(tone(880, 0.06, 'triangle', 0.1, null, 0, v));
+    vAdd(tone(1320, 0.06, 'sine', 0.07, null, 0, v));
+  }
+  // STRAIGHT ×N 계단: ×2 D5 · ×3 F5 · ×4 G5 · ×5 A5 · ×6 이상 C6
+  function sfxStraight(n) {
+    if (!ac || !soundOn) return;
+    const i = n < 2 ? 0 : n > 6 ? 4 : n - 2;
+    const v = claimVoice(0.06, 0.14);
+    vAdd(tone(STRAIGHT_HZ[i], 0.12, 'square', 0.06, OPT_STEP, 0, v));
+  }
+  // ROW: 별 하나마다 반음씩 오르는 우드블록 아르페지오
+  function sfxRow(n) {
+    if (!ac || !soundOn) return;
+    if (n > VOICE_SRC) n = VOICE_SRC;
+    const v = claimVoice(0.09, 0.045 * n + 0.06), t = ac.currentTime;
+    let f = 1600;
+    for (let j = 0; j < n; j++, f *= SEMI) vAdd(tone(f, 0.05, 'triangle', 0.09, null, t + 0.045 * j, v));
+  }
+  // 배율 상승 차임: 784 · 988 · 1175Hz를 55ms 간격으로
+  function sfxMult() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.07, 0.45), t = ac.currentTime;
+    for (let k = 0; k < 3; k++) vAdd(tone(CHIME_HZ[k], 0.32, 'sine', 0.07, null, t + 0.055 * k, v));
+  }
+  // MAX: 차임 위에 147Hz 톱니파(저역 통과) 300ms
+  function sfxMax() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.13, 0.32);
+    vAdd(tone(147, 0.3, 'sawtooth', 0.13, OPT_SAW, 0, v));
+  }
+  // SHIELD: 쇳소리 '챙'(사각파 + 좁은 잡음) 뒤에 차임
+  function sfxShield() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.14, 0.5), t = ac.currentTime;
+    vAdd(tone(330, 0.09, 'square', 0.08, OPT_CLANK, t, v));
+    vAdd(noiseAt(0.05, 0.14, 'bandpass', 3200, 3, t, 0, v));
+    for (let k = 0; k < 3; k++) vAdd(tone(CHIME_HZ[k], 0.3, 'sine', 0.06, null, t + 0.05 + 0.05 * k, v));
+  }
+  // CRASH·BURN '와직': 저역 통과 잡음 600Hz 200ms + 고역 통과로 치솟는 종이 찢김
+  function sfxCrash() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.38, 0.22), t = ac.currentTime;
+    vAdd(noiseAt(0.2, 0.38, 'lowpass', 600, 0.9, t, 0, v));
+    vAdd(noiseAt(0.16, 0.12, 'highpass', 1200, 0.8, t + 0.03, 6000, v));
+  }
+  // FINISH 타자기 종: 2.6kHz + 5.2kHz 배음, 600ms 감쇠
+  function sfxFinish() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.13, 0.62);
+    vAdd(tone(2600, 0.6, 'sine', 0.13, null, 0, v));
+    vAdd(tone(5200, 0.35, 'sine', 0.045, null, 0, v));
+  }
+
+  // ---------- 그루브 (명세 11장): 112BPM 16분음표, D 단조 5음계 (D F G A C) ----------
+  // 배율이 오를수록 층이 쌓이고 템포는 절대 바뀌지 않는다 (32스텝 = 2마디):
+  //  ×1 킥(1·3박, 55Hz로 떨어지는 사인) + 스테퍼 모터 베이스(8분음표, 사각파 LP 900Hz: D2 D2 F2 D2 A1 C2 D2 C2)
+  //  ×4 + 닫힌 하이햇(8분음표, 고역 통과 잡음) · ×7 + 드문 삼각파 리드 · ×10 + 2·4박 클랩, 16분 셰이커, 마디 끝 탐
+  // 메뉴·게임오버에서는 ×1 층만. 튜토리얼 정지(누를 때까지 D가 선다) 동안은 낮은 D 페달만 깐다
+  const BASS_HZ = new Float64Array([73.42, 73.42, 87.31, 73.42, 55, 65.41, 73.42, 65.41]);
+  const LEAD_HZ = new Float64Array(32);
+  LEAD_HZ[0] = 880; LEAD_HZ[3] = 783.99; LEAD_HZ[6] = 698.46; LEAD_HZ[10] = 587.33;
+  LEAD_HZ[16] = 1046.5; LEAD_HZ[19] = 880; LEAD_HZ[22] = 783.99; LEAD_HZ[28] = 587.33;
+  const OPT_KICK = { slideTo: 55 }, OPT_BASS = { lp: 900, lpEnd: 300, q: 3 }, OPT_LEAD = { echo: true };
+  const OPT_TOM = { slideTo: 80 }, OPT_PEDAL = { lp: 500 };
+  function grooveStep(s, t) {
+    if (state === 'play' && tutOn && tutFreeze) {         // 페달: 반 마디마다 낮은 D를 다시 길게
+      if ((s & 7) === 0) {
+        tone(73.42, STEP16 * 8, 'square', 0.05, OPT_PEDAL, t, musBus);
+        tone(146.83, STEP16 * 8, 'triangle', 0.03, null, t, musBus);
+      }
+      return;
+    }
+    const m = state === 'play' || state === 'paused' ? S.mult : 1, b = s & 15;
+    if (b === 0 || b === 8) tone(140, 0.16, 'sine', 0.42, OPT_KICK, t, musBus);
+    if ((s & 1) === 0) tone(BASS_HZ[b >> 1], 0.12, 'square', 0.075, OPT_BASS, t, musBus);
+    if (m >= 4 && (s & 1) === 0) noiseAt(0.03, (s & 3) === 2 ? 0.05 : 0.028, 'highpass', 8000, 1, t, 0, musBus);
+    if (m >= 7 && LEAD_HZ[s] > 0) tone(LEAD_HZ[s], 0.18, 'triangle', 0.05, OPT_LEAD, t, musBus);
+    if (m >= 10) {
+      if (b === 4 || b === 12) noiseAt(0.09, 0.12, 'bandpass', 1800, 0.8, t, 0, musBus);
+      if (s & 1) noiseAt(0.02, 0.022, 'highpass', 10000, 1, t, 0, musBus);
+      if (s === 28 || s === 30) tone(s === 28 ? 196 : 147, 0.12, 'sine', 0.2, OPT_TOM, t, musBus);
+    }
+  }
+  // 미리 보기 예약기: 지금부터 LOOKAHEAD 안에 시작할 16분음표를 오디오 시계에 건다 (setInterval 지터가 박에 섞이지 않는다).
+  // 탭이 숨었다 돌아와 한참 밀렸으면 놓친 박은 버리고 지금부터 다시 센다 — 한꺼번에 몰아 치지 않게.
+  // 숨은 탭에서는 쉰다 (타이머가 1초에 한 번으로 느려져 음이 띄엄띄엄 새어 나온다)
+  function musSched() {
+    if (!ac || !soundOn || document.hidden) return;
+    const now = ac.currentTime;
+    if (musNext < now - 0.05) musNext = now + 0.02;
+    while (musNext < now + LOOKAHEAD) { grooveStep(musStep & 31, musNext); musStep++; musNext += STEP16; }
+  }
+
+  // ---------- 타기 험·래칫 (매 프레임, 명세 9장 RIDE·11장) ----------
+  // 잡혀 달리는 동안만 험 게인 0.05, 음높이 160 + 240·(1 − y/H)Hz — 슬롯의 리듬이 들린다. 노드는 만들지 않고 값만 옮긴다.
+  // 30px 늘어날 때마다 래칫 틱 (ratchetN = 지금까지 울린 30px 칸 수, 잡을 때 다시 센다)
+  let humOn = false, humHz = 0, ratchetN = 0;
+  function audioFrame() {
+    if (!ac || !soundOn) return;
+    const riding = state === 'play' && S.mode === LATCH;
+    if (riding !== humOn) { humOn = riding; humG.gain.setTargetAtTime(riding ? 0.05 : 0, ac.currentTime, 0.015); }
+    if (!riding) return;
+    const f = 160 + 240 * (1 - S.y / H);
+    if (Math.abs(f - humHz) > 0.5) { humHz = f; humOsc.frequency.setTargetAtTime(f, ac.currentTime, 0.02); }
+    const s = HX - S.x, n = (s / 30) | 0;
+    if (n > ratchetN) { ratchetN = n; sfxRatchet(s); }
+  }
+
+  // ---------- 진동 (P1, 명세 9장) ----------
+  // 터치로 누른 판이고 최상위 창일 때만 (Arcade iframe은 막는다 — 덤일 뿐). 한 프레임의 진동은 가장 긴 것 하나로 모은다
+  let HAPTIC = false;
+  try { HAPTIC = window.top === window && typeof navigator.vibrate === 'function'; } catch (_) {}
+  let ptrTouch = false, hapMs = 0;
+  function haptic(ms) { if (ms > hapMs) hapMs = ms; }
+  function flushHaptic() {
+    if (hapMs <= 0) return;
+    if (HAPTIC && ptrTouch) { try { navigator.vibrate(hapMs); } catch (_) {} }
+    hapMs = 0;
+  }
 
   const muteBtn = document.getElementById('mute');
   function syncMute() { muteBtn.textContent = soundOn ? '🔊' : '🔇'; }
-  // 음소거 토글 — 버튼과 M 키가 함께 쓴다
-  function toggleSound() {
-    soundOn = !soundOn;
+  // 소리 켜기/끄기 (WIREBELL setSound) — 음소거 버튼과 M 키가 같이 쓴다. 끄면 예약기를 멈추고 험을 내리고 오디오를 재운다
+  function setSound(on) {
+    soundOn = !!on;
     LS.set('neonglide-sound', soundOn ? '1' : '0');
     if (soundOn) ensureAudio();
-    else if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    else {
+      if (musTimer) { clearInterval(musTimer); musTimer = null; }
+      if (ac) {
+        humOn = false;
+        humG.gain.cancelScheduledValues(0); humG.gain.setValueAtTime(0, ac.currentTime);
+        const p = ac.suspend(); if (p && p.catch) p.catch(NOOP);
+      }
+    }
     syncMute();
   }
-  muteBtn.addEventListener('pointerdown', e => { e.stopPropagation(); toggleSound(); });
+  muteBtn.addEventListener('pointerdown', e => { e.stopPropagation(); setSound(!soundOn); });
   syncMute();
 
   // ---------- 글로벌 리더보드 (Firebase Realtime DB REST, 명세 14.2) ----------
@@ -2144,6 +2385,7 @@ window.LLCore = (() => {
     e.preventDefault();
     if (ptrs.has(e.pointerId)) return;
     ptrs.add(e.pointerId);
+    ptrTouch = e.pointerType === 'touch';                  // 진동은 터치로 누를 때만
     if (state === 'paused' && !resumeFromPress()) { lastPhys = physHeld(); return; }
     edge(e.timeStamp);
   }
@@ -2165,13 +2407,14 @@ window.LLCore = (() => {
       e.preventDefault();
       if (e.repeat || (keyHeld & b)) return;
       keyHeld |= b;
+      ptrTouch = false;
       if (state === 'paused' && !resumeFromPress()) { lastPhys = physHeld(); return; }
       edge(e.timeStamp);
       return;
     }
     if (e.repeat || typing) return;
     if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-    else if (e.code === 'KeyM') toggleSound();
+    else if (e.code === 'KeyM') setSound(!soundOn);
   });
   window.addEventListener('keyup', e => {
     const b = holdBit(e.code);
@@ -2218,8 +2461,6 @@ window.LLCore = (() => {
   window.addEventListener('blur', autoPause);
   document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 
-  // 소리 자리 (명세 9장) — 효과음은 다음 단계(Feel)에서 채운다. 지금은 아무것도 하지 않는다
-  function sfxArm() {}
 
   // ---------- ?autoplay=ref (P1) ----------
   // REF 정책(접촉마다 쥐고 있다가 정확히 gold에서 놓기)을 D 공간에 예약하고, 그 D가 이번 프레임에 들어오면
@@ -2329,14 +2570,17 @@ window.LLCore = (() => {
   let hitStopT = 0, shakeA = 0, shakeT = 9, kickA = 0, kickT = 9, stampT = 9, latchT = 9, relT = 9, relQ = 0;
   let threadT = 9, ejectFlashT = 9, dockFlashT = 9, badgePopT = 0, yEaseOff = 0, animT = 0;
   let stampWord = 'FINISH';
+  // 충돌: 120ms 멈춘 뒤에 잉크·빨강 조각 30개가 터진다 (crashT > 0이면 터지기까지 남은 벽시계 초)
+  let crashT = 0, crashWX = 0, crashY = 0;
+  let fxMult = 1;                                        // 마지막으로 본 배율 — 오를 때만 차임
   function resetRunFx() {
     ptN = 0; poN = 0; rgN = 0; trHead = 0; trLen = 0; pdHead = 0; pdLen = 0;
     rowGot.fill(0);
     hitStopT = 0; shakeT = 9; kickT = 9; stampT = 9; latchT = 9; relT = 9; threadT = 9; ejectFlashT = 9; dockFlashT = 9;
-    yEaseOff = 0; fxR = 0;
+    yEaseOff = 0; fxR = 0; crashT = 0; fxMult = 1; ratchetN = 0; hapMs = 0;
   }
-  // 히트스톱 = 벽시계로 N초 동안 timeScale 0 (결과는 D의 함수라 바뀌지 않는다)
-  function hitStop(s) { if (s > hitStopT) hitStopT = s; }
+  // 히트스톱 = 벽시계로 N초 동안 timeScale 0 (결과는 D의 함수라 바뀌지 않는다). ?hs=0이면 끈다 (비교 시험용)
+  function hitStop(s) { if (!HS_OFF && s > hitStopT) hitStopT = s; }
 
   // ---------- 코어 FX 링 → 팝업·입자·도장 (명세 9장) ----------
   let fxR = 0;
@@ -2345,17 +2589,18 @@ window.LLCore = (() => {
     popStack = 0;
     for (; fxR < S.fxW; fxR++) {
       const i = fxR & (L.FX_N - 1);
-      const t = S.fxT[i];
-      // FREE 뒤에 같은 접촉의 THREAD·STRAIGHT가 오면 팝업은 그쪽 하나만 (마름모는 그대로)
-      let quiet = false;
-      if (t === L.FX_FREE && fxR + 1 < S.fxW) {
+      // 같은 D에서 바로 뒤따르는 FX 종류 (없으면 0) — FREE 뒤 THREAD·STRAIGHT, RELEASE 뒤 EJECT를 알아본다
+      let nxt = 0;
+      if (fxR + 1 < S.fxW) {
         const j = (fxR + 1) & (L.FX_N - 1);
-        quiet = (S.fxT[j] === L.FX_THREAD || S.fxT[j] === L.FX_STRAIGHT) && S.fxB[j] === S.fxB[i];
+        if (S.fxB[j] === S.fxB[i]) nxt = S.fxT[j];
       }
-      onFx(t, S.fxA[i], S.fxB[i], S.fxX[i], S.fxY[i], quiet);
+      onFx(S.fxT[i], S.fxA[i], S.fxB[i], S.fxX[i], S.fxY[i], nxt);
     }
+    flushHaptic();
   }
-  function onFx(t, a, b, x, y, quiet) {
+  // FX 하나 → 그림(팝업·입자·고리·타이머) · 소리(명세 9장) · 진동 · 히트스톱
+  function onFx(t, a, b, x, y, nxt) {
     const wx = b + x;                                    // 그 순간의 세계 x
     if (DEV) devFx(t, a, b, x, y);
     switch (t) {
@@ -2364,7 +2609,9 @@ window.LLCore = (() => {
         trPush(wx, yArr, 0); trPush(wx, y, 1);           // 도착점 → 슬롯 중심으로 직각 스텝
         yEaseOff = yArr - y; latchT = 0;                 // 그리는 y만 50ms 동안 도착 높이에서 중심으로
         burst(wx, y, 6, C_INK, 140);
-        if (t === L.FX_SNAG) popup(x, y, 'SNAG', 0, C_SOFT);
+        if (t === L.FX_SNAG) { popup(x, y, 'SNAG', 0, C_SOFT); sfxSnag(); } else sfxLatch();
+        ratchetN = ((HX - x) / 30) | 0;                  // 래칫은 잡은 자리부터 30px마다
+        haptic(8);
         break;
       }
       case L.FX_RELEASE:
@@ -2372,36 +2619,47 @@ window.LLCore = (() => {
         relQ = a; relT = 0;
         kickA = 4 + 6 * a / L.Q_MAX; kickT = 0;
         for (let k = -1; k <= 1; k++) spawnParticle(wx - 16, y + 6 * k, -160 - 60 * a, 0, 0.22, C_INK, 12 + 6 * a);
+        if (nxt !== L.FX_EJECT) sfxThwip(a);             // 사출은 '쿵'만 — '휙'은 스스로 놓을 때의 소리
         break;
-      case L.FX_LAST: popup(x, y, 'LAST CALL', a, C_INK); ring(wx, y, 40, C_DOT); hitStop(0.05); break;
-      case L.FX_HOT: popup(x, y, 'HOT SLOT', a, C_HOT); burst(wx, y, 10, C_HOT, 220); hitStop(0.05); break;
-      case L.FX_EJECT: popup(x, y, 'EJECT', 0, C_SOFT); ejectFlashT = 0; kickA = 10; kickT = 0; break;
-      case L.FX_DOCK: dockFlashT = 0; break;
-      case L.FX_FREE: pdPush(wx, y); if (!quiet) popup(x, y, 'FREE', a, C_INK); break;
-      case L.FX_THREAD: popup(x, y, 'THREAD', a, C_INK); threadT = 0; break;
-      case L.FX_STRAIGHT: popup(x, y, STRAIGHT_STR[a < 64 ? a : 64], 0, C_INK); break;
-      case L.FX_ROW: popup(x, y, 'ROW', a, C_INK); markRow(wx); break;
-      case L.FX_MULT: badgePopT = 0.16; break;
-      case L.FX_MAX: popup(x, y, 'MAX', 0, C_INK); ring(wx, y, 60, C_DOT); hitStop(0.08); break;
-      case L.FX_SHIELD: popup(x, y, 'SHIELD', 0, C_INK); ring(wx, y, 90, C_DOT); ring(wx, y, 60, C_INK); hitStop(0.08); break;
+      case L.FX_LAST: popup(x, y, 'LAST CALL', a, C_INK); ring(wx, y, 40, C_DOT); hitStop(0.05); sfxLast(); haptic(12); break;
+      case L.FX_HOT: popup(x, y, 'HOT SLOT', a, C_HOT); burst(wx, y, 10, C_HOT, 220); hitStop(0.05); sfxHot(); haptic(12); break;
+      case L.FX_EJECT: popup(x, y, 'EJECT', 0, C_SOFT); ejectFlashT = 0; kickA = 10; kickT = 0; sfxEject(); break;
+      case L.FX_DOCK: dockFlashT = 0; sfxDock(); break;
+      case L.FX_FREE:                                    // FREE 뒤에 같은 접촉의 THREAD·STRAIGHT가 오면 팝업은 그쪽 하나만 (마름모·소리는 그대로)
+        pdPush(wx, y);
+        if (nxt !== L.FX_THREAD && nxt !== L.FX_STRAIGHT) popup(x, y, 'FREE', a, C_INK);
+        sfxFree();
+        break;
+      case L.FX_THREAD: popup(x, y, 'THREAD', a, C_INK); threadT = 0; sfxThread(); break;
+      case L.FX_STRAIGHT: popup(x, y, STRAIGHT_STR[a < 64 ? a : 64], 0, C_INK); sfxStraight(a); break;
+      case L.FX_ROW: popup(x, y, 'ROW', a, C_INK); sfxRow(markRow(wx)); break;
+      case L.FX_MULT:
+        badgePopT = 0.16;
+        if (a > fxMult) sfxMult();                       // 오를 때만 차임 (방패로 ×5에 내려갈 땐 조용히)
+        fxMult = a;
+        break;
+      case L.FX_MAX: popup(x, y, 'MAX', 0, C_INK); ring(wx, y, 60, C_DOT); hitStop(0.08); sfxMax(); haptic(20); break;
+      case L.FX_SHIELD: popup(x, y, 'SHIELD', 0, C_INK); ring(wx, y, 90, C_DOT); ring(wx, y, 60, C_INK); hitStop(0.08); sfxShield(); haptic(25); break;
       case L.FX_CRASH: case L.FX_BURN:
-        burst(wx, y, 18, C_INK, 260); burst(wx, y, 12, C_HOT, 300);
+        crashT = 0.12; crashWX = wx; crashY = y;         // 120ms 멈춘 뒤에 조각이 터진다 (stepFx)
         hitStop(0.12); shakeA = 10; shakeT = -0.12;      // 120ms 멈춘 뒤 흔들림
+        sfxCrash(); haptic(40);
         break;
       case L.FX_FINISH:
-        stampWord = 'FINISH'; stampT = 0; hitStop(0.12);
+        stampWord = 'FINISH'; stampT = 0; hitStop(0.12); sfxFinish(); haptic(20);
         try { if (window.CrazyGames) CrazyGames.SDK.game.happytime(); } catch (_) {}
         break;
-      case L.FX_DONE: popup(x, y, 'OVERDRIVE CLEAR', 0, C_INK); break;
+      case L.FX_DONE: popup(x, y, 'OVERDRIVE CLEAR', 0, C_INK); sfxFinish(); break;
       case L.FX_PEND: burst(wx, y, 3, C_INK, 90); break;
     }
   }
-  // 모은 별 줄 찾기: FX의 세계 x = 그 줄 첫 별의 x
+  // 모은 별 줄 찾기: FX의 세계 x = 그 줄 첫 별의 x. 그 줄의 별 수를 돌려준다 (못 찾으면 3)
   function markRow(wx) {
     for (let i = Math.max(0, S.k - 4); i <= S.k && i < C.N; i++) {
       const row = C.list[i].star;
-      if (row && Math.abs(row.x - wx) < 2) { rowGot[i] = 1; rowT[i] = animT; return; }
+      if (row && Math.abs(row.x - wx) < 2) { rowGot[i] = 1; rowT[i] = animT; return row.n; }
     }
+    return 3;
   }
 
   // ---------- 게임 루프 ----------
@@ -2452,6 +2710,7 @@ window.LLCore = (() => {
     }
     if (state === 'play') update(dt);
     if (state !== 'paused') stepFx(dt);
+    audioFrame();                                        // 타기 험·래칫 (소리가 꺼져 있으면 바로 돌아온다)
     draw(t / 1000);
     if (DEV && state === 'play') { const ms = performance.now() - p0; devHook.perf.n++; devHook.perf.sum += ms; if (ms > devHook.perf.max) devHook.perf.max = ms; }
   }
@@ -2558,6 +2817,10 @@ window.LLCore = (() => {
   // 연출만 한 프레임 진행 (입자·팝업·고리·타이머). 멈춤에서는 얼린다
   function stepFx(dt) {
     animT += dt;
+    if (crashT > 0) {                                    // 충돌: 멈춤이 끝나면 잉크 18 + 빨강 12 조각
+      crashT -= dt;
+      if (crashT <= 0) { burst(crashWX, crashY, 18, C_INK, 260); burst(crashWX, crashY, 12, C_HOT, 300); }
+    }
     for (let i = ptN - 1; i >= 0; i--) {
       PTL[i] -= dt;
       if (PTL[i] <= 0) {                                 // 다 탄 것은 맨 뒤 것으로 자리를 메운다
@@ -2843,15 +3106,17 @@ window.LLCore = (() => {
       if (DBG) drawDbg(Dc);
     }
   }
-  // 흔들림(충돌, 120ms 멈춘 뒤 0.35s)·킥(놓기·사출) — 필드 변환에만 걸린다 (DOM HUD는 그대로)
+  // 흔들림(충돌, 120ms 멈춘 뒤 0.35s)·킥(놓기·사출) — 필드 변환에만 걸린다 (DOM HUD는 그대로).
+  // 난수 없이 시간의 함수. 움직임 줄이기 설정이면 둘 다 끈다
   function fieldOffX() {
+    if (REDUCED_MOTION) return 0;
     let o = 0;
     if (kickT < 0.25) o -= kickA * Math.exp(-kickT / 0.04);
     if (shakeT >= 0 && shakeT < 0.35) o += shakeA * Math.exp(-shakeT / 0.12) * Math.sin(182.21237390820801 * shakeT);   // 29Hz
     return o;
   }
   function fieldOffY() {
-    if (shakeT >= 0 && shakeT < 0.35) return shakeA * Math.exp(-shakeT / 0.12) * Math.sin(144.51326206513048 * shakeT);   // 23Hz
+    if (!REDUCED_MOTION && shakeT >= 0 && shakeT < 0.35) return shakeA * Math.exp(-shakeT / 0.12) * Math.sin(144.51326206513048 * shakeT);   // 23Hz
     return 0;
   }
   // 그리는 y: 잡는 순간 50ms 동안 도착 높이에서 슬롯 중심으로 (코어의 y는 이미 중심)
@@ -3215,7 +3480,17 @@ window.LLCore = (() => {
   // 8) 늘이기 게이지: 잡혀 있는 동안 기체에서 홈 레일까지 기체 높이의 치수선 (양끝 화살촉 + 짧은 보조선),
   // 가운데 라벨 = 지금 놓으면의 1 + q. LAST CALL 구역에선 빨강. 게이트 쪽으로는 아무 선도 긋지 않는다 (밧줄처럼 보이지 않게)
   function drawGauge(sy) {
-    if (S.mode !== LATCH) return;
+    if (S.mode !== LATCH) {
+      // 놓는 순간 게이지가 끊긴다: 80ms 동안 치수선의 기체 쪽 끝이 홈 레일로 튕겨 들어가며 옅어진다 (라벨 없이)
+      if (S.mode !== DART || relT >= 0.08) return;
+      const xs = S.x + 16 * MK;
+      if (HX - xs < 6) return;
+      const k = relT / 0.08, e = k * (2 - k), xa = xs + (HX - xs) * e;
+      ctx.globalAlpha = 1 - 0.6 * k; ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(xa, sy); ctx.lineTo(HX, sy); ctx.moveTo(HX, sy - 9); ctx.lineTo(HX, sy + 9); ctx.stroke();
+      ctx.globalAlpha = 1;
+      return;
+    }
     const xa = S.x + 16 * MK, xb = HX;
     if (xb - xa < 6) return;
     const zone = S.x <= L.LAST_X, col = zone ? PAL.hot : PAL.ink;
@@ -3405,14 +3680,16 @@ window.LLCore = (() => {
   }
   function x0Tip() { return S.x < 240 ? 240 : S.x; }
 
-  // 14) 도장: 빨간 잉크 FINISH, −6° 기울기, 120ms에 1.6→1배
+  // 14) 도장: 빨간 잉크 FINISH, −6° 기울기, 120ms에 1.6→1배 (움직임 줄이기 설정이면 기울이지 않는다)
   function drawStamp() {
     if (stampT > 1.4) return;
     const sc = stampT < 0.12 ? 1.6 - 0.6 * stampT / 0.12 : 1;
     ctx.save();
     ctx.globalAlpha = stampT > 1.1 ? Math.max(0, (1.4 - stampT) / 0.3) : 1;
     const tw = wordW(stampWord) * 64 / 22 + 40;          // 팝업 글꼴로 잰 폭을 도장 크기로 늘린다
-    ctx.translate(W / 2, 190); ctx.rotate(-0.10471975511965977); ctx.scale(sc, sc);
+    ctx.translate(W / 2, 190);
+    if (!REDUCED_MOTION) ctx.rotate(-0.10471975511965977);
+    ctx.scale(sc, sc);
     ctx.font = FONT_STAMP; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.strokeStyle = PAL.hot; ctx.lineWidth = 5; ctx.strokeRect(-tw / 2, -46, tw, 92);
     ctx.fillStyle = PAL.hot; ctx.fillText(stampWord, 0, 4);
@@ -3469,6 +3746,19 @@ window.LLCore = (() => {
     get tut() { return { on: tutOn, t: tutT, freeze: tutFreeze, clean: tutClean, session: TUT_SESSION, ejTip: ejTipT < 1.6 }; },
     T: (k) => T(k), shareText: () => buildShareText(), dayLogPayload: () => dayLogPayload(),
     startGame: (ri) => startGame(ri),
+    // 소리·연출 시험용: 오디오 상태 · 목소리 상한 셈 · 한꺼번에 효과음 n개 · 덕킹 · 필드 흔들림 오프셋
+    get audio() {
+      return { on: soundOn, st: ac ? ac.state : '', t: ac ? ac.currentTime : 0, step: musStep, live: voicesLive(), peak: vPeak, steals: vSteal,
+        hum: humG ? humG.gain.value : -1, humHz: humOsc ? humOsc.frequency.value : 0, duck: duckG ? duckG.gain.value : -1, hsOff: HS_OFF, rm: REDUCED_MOTION };
+    },
+    sfxBurst: (n) => { for (let i = 0; i < n; i++) sfxFinish(); },
+    sfxAll: () => {
+      sfxArm(); sfxLatch(); sfxSnag(); sfxRatchet(150); sfxThwip(L.Q_MAX); sfxLast(); sfxHot(); sfxEject(); sfxDock();
+      sfxFree(); sfxThread(); sfxStraight(3); sfxRow(5); sfxMult(); sfxMax(); sfxShield(); sfxCrash(); sfxFinish();
+    },
+    duck: (on) => llDuck(on),
+    fieldOff: () => [fieldOffX(), fieldOffY()],
+    get hitStopT() { return hitStopT; },
   };
   if (DEV) window.__LL = devHook;
 
