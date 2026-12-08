@@ -30,6 +30,23 @@
             "$other": { ".validate": false }
           }
         }
+      },
+      "ll1": {
+        "$date": {
+          ".read": true,
+          ".indexOn": ["s"],
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && newData.exists() && (!data.exists() || newData.child('s').val() > data.child('s').val())",
+            ".validate": "newData.hasChildren(['n','s','d','t','v']) && newData.child('d').val() == $date",
+            "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12" },
+            "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 150000" },
+            "d": { ".validate": "newData.isString() && newData.val().length == 10" },
+            "t": { ".validate": "newData.val() == now" },
+            "v": { ".validate": "newData.val() == 1" },
+            "g": { ".validate": "newData.isString() && newData.val().length <= 2400" },
+            "$other": { ".validate": false }
+          }
+        }
       }
     }
   }

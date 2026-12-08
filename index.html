@@ -3,42 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>NEON GLIDE — Daily Challenge</title>
-<meta name="description" content="One-button neon glider. Everyone in the world gets the same course every day. How far can you glide?">
-<meta property="og:title" content="NEON GLIDE — Daily Challenge">
-<meta property="og:description" content="One-button neon glider. Same course worldwide every day. Beat your friends!">
+<title>LATCHLINE — one-finger circuit run</title>
+<meta name="description" content="Hold to clamp onto a sliding slot, ride it, let go to shoot dead straight. The same three courses for everyone, every day.">
+<meta property="og:title" content="LATCHLINE — one-finger circuit run">
+<meta property="og:description" content="Hold to clamp onto a sliding slot, ride it, let go to shoot dead straight. The same three courses for everyone, every day.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://neon.habitschool.kr/">
 <meta property="og:image" content="https://neon.habitschool.kr/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="NEON GLIDE — a neon glider trailing rainbow light past a numbered gate.">
+<meta property="og:image:alt" content="LATCHLINE — an ink carriage clamped to a sliding slot in a cobalt wall, tracing a right-angled circuit on graph paper.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LATCHLINE — one-finger circuit run">
+<meta name="twitter:description" content="Hold to clamp onto a sliding slot, ride it, let go to shoot dead straight. The same three courses for everyone, every day.">
 <meta name="twitter:image" content="https://neon.habitschool.kr/og-card.png">
 <link rel="canonical" href="https://neon.habitschool.kr/">
 <!-- PWA: 홈화면 설치 · 오프라인 플레이 -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#05010f">
+<meta name="theme-color" content="#EFE8DA">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="NEON GLIDE">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="LATCHLINE">
 <style>
-  /* LATCHLINE 팔레트 (모눈종이 플로터) — 캔버스의 PAL과 같은 값 */
+  /* LATCHLINE 팔레트 (모눈종이 플로터) — 캔버스의 PAL과 같은 값.
+     모든 색은 이 변수로만 쓴다: 나중에 어두운 'Carbon' 팔레트(P2)를 이 블록 하나로 바꿔 끼울 수 있게 */
   :root {
     --paper: #EFE8DA; --paper-dk: #E3DAC7; --ink: #1E1A16; --ink-soft: #6E655A;
     --wall: #2B55B5; --wall-dk: #1E3F8A; --dot: #F3B71F; --hot: #C8321F;
+    --veil: rgba(239, 232, 218, .94);           /* 오버레이 = 종이 94% (흐림 없음) */
+    --m1: #B8763A; --m2: #A9AFB6; --m3: #F3B71F; --m4: #2B55B5;   /* 달력 메달 칸 (브론즈·실버·골드·플래티넘) */
     --font-display: "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font-text: "Helvetica Neue", Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body {
     width: 100%; height: 100%;
-    background: #05010f;
+    background: var(--paper-dk);
+    color: var(--ink);
     overflow: hidden;
-    font-family: 'Segoe UI', -apple-system, sans-serif;
+    font-family: var(--font-text);
     touch-action: none;
     /* 손가락을 아래로 쓸면 당겨서-새로고침이 걸려 게임이 통째로 다시 뜬다.
        설치형(TWA/PWA)에서는 그때 주소창까지 내려온다 — 제스처 자체를 막는다. */
@@ -46,14 +53,14 @@
     -webkit-user-select: none; user-select: none;
   }
   #game { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  /* 오버레이: 종이 94% 막 — 네온·글로·흐림 없음 */
   .overlay {
     position: fixed; inset: 0;
     display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
+    align-items: center; justify-content: flex-start;
     gap: 13px;
-    background: rgba(5, 1, 15, 0.72);
-    backdrop-filter: blur(6px);
-    color: #e8e6ff;
+    background: var(--veil);
+    color: var(--ink);
     text-align: center;
     z-index: 10;
     padding: 24px;
@@ -62,48 +69,73 @@
     overscroll-behavior: contain;
   }
   .overlay.hidden { display: none; }
-  h1 {
-    font-size: clamp(38px, 9vw, 72px);
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    background: linear-gradient(90deg, #00f0ff, #ff2df7, #ffe14d);
-    -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 18px rgba(255, 45, 247, 0.45));
+  /* 세로 가운데 정렬은 위아래 빈 막대 둘로 한다 — justify-content: center는 내용이 넘치면 위쪽(워드마크)을
+     스크롤로도 닿을 수 없게 잘라 버린다. 막대는 남는 공간만 나눠 갖고, 넘치면 0이 되어 위에서부터 스크롤된다 */
+  .overlay::before, .overlay::after { content: ''; flex: 1 0 0; }
+  /* 비어 있는 줄은 간격도 차지하지 않게 */
+  #streak:empty, #ybadge:empty, #day-top:empty { display: none; }
+  /* 워드마크 (명세 8.3): 굵은 검정 대문자 + 직각으로만 꺾이는 회로 밑줄(끝에 노란 점) + 모노 소문자 대문자체 태그라인 */
+  #wordmark { display: flex; flex-direction: column; align-items: stretch; }
+  #wordmark h1 {
+    font: 900 clamp(38px, 9vw, 72px)/1 var(--font-display);
+    letter-spacing: .05em;
+    color: var(--ink);
   }
-  .sub { font-size: 15px; opacity: 0.85; line-height: 1.6; }
+  .trace { position: relative; height: 14px; margin: 6px 4px 0; }
+  .trace::before {                              /* 아래 선 → 오른쪽 끝에서 위로 직각 */
+    content: ''; position: absolute; left: 0; bottom: 0; width: 38%; height: 14px;
+    border-bottom: 5px solid var(--ink); border-right: 5px solid var(--ink);
+  }
+  .trace::after {                               /* 위 선 → 노란 끝점까지 */
+    content: ''; position: absolute; left: calc(38% - 5px); right: 10px; top: 0;
+    border-top: 5px solid var(--ink);
+  }
+  .trace i {
+    position: absolute; right: 0; top: -5px; width: 15px; height: 15px;
+    border-radius: 50%; background: var(--dot); border: 3px solid var(--ink);
+  }
+  #tagline {
+    font: 700 13px var(--font-mono); font-variant: small-caps;
+    letter-spacing: .2em; color: var(--ink-soft); margin-top: 8px;
+  }
+  #howto-lead { font: 900 17px var(--font-display); color: var(--ink); letter-spacing: .01em; }
+  #howto { max-width: min(640px, 92vw); color: var(--ink); }
+  .sub { font-size: 15px; line-height: 1.6; color: var(--ink); }
+  /* 종이 칩 (NEON GLIDE에서 넘어온 사람에게 한 번 보이는 안내) */
+  .paper-chip {
+    font: 700 14px var(--font-text); color: var(--ink);
+    background: var(--paper); border: 3px solid var(--ink); border-radius: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 8px 14px; max-width: min(520px, 90vw);
+  }
+  .paper-chip.hidden { display: none; }
   .seed-tag {
-    font-size: 13px;
-    padding: 6px 14px;
-    border: 1px solid rgba(0, 240, 255, 0.5);
-    border-radius: 999px;
-    color: #7ff5ff;
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.25) inset, 0 0 10px rgba(0, 240, 255, 0.2);
+    font: 700 13px var(--font-mono);
+    padding: 5px 12px;
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink);
   }
   .big-score {
-    font-size: clamp(52px, 12vw, 96px);
-    font-weight: 800;
-    color: #fff;
-    text-shadow: 0 0 24px #00f0ff, 0 0 60px rgba(0,240,255,.5);
+    font: 900 clamp(52px, 12vw, 96px)/1.05 var(--font-display);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
   }
-  .best { font-size: 14px; color: #ffe14d; text-shadow: 0 0 10px rgba(255,225,77,.6); }
+  .best { font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+  /* 단추: 기본 = 노랑 + 3px 잉크 테두리 + 잉크 그림자(흐림 0), 누르면 그림자 자리로 3px 내려앉는다 */
   button {
-    font-size: 17px; font-weight: 700;
-    padding: 14px 34px;
-    border: none; border-radius: 14px;
+    font: 900 17px var(--font-text);
+    padding: 12px 30px;
+    border: 3px solid var(--ink); border-radius: 4px;
     cursor: pointer;
-    color: #05010f;
-    background: linear-gradient(90deg, #00f0ff, #6a5bff);
-    box-shadow: 0 0 24px rgba(0, 240, 255, 0.55);
-    transition: transform .12s ease;
+    color: var(--ink);
+    background: var(--dot);
+    box-shadow: 3px 3px 0 var(--ink);
   }
-  button:active { transform: scale(0.94); }
-  button.ghost {
-    background: transparent;
-    color: #ff8df9;
-    border: 1.5px solid #ff2df7;
-    box-shadow: 0 0 16px rgba(255, 45, 247, 0.35);
-  }
+  button:active { transform: translate(3px, 3px); box-shadow: none; }
+  /* 보조 단추: 종이 + 잉크 테두리 */
+  button.ghost { background: var(--paper); color: var(--ink); }
   #hud {
     position: fixed; top: 16px; left: 0; right: 0;
     display: flex; justify-content: center;
@@ -135,36 +167,34 @@
     margin-left: 12px;
     align-self: center;
   }
-  @keyframes feverPulse { from { opacity: 0.75; } to { opacity: 1; } }
+  @keyframes feverPulse { from { opacity: 0.6; } to { opacity: 1; } }
   #new-best {
-    font-size: 22px;
+    font: 900 22px var(--font-display); color: var(--hot);
     animation: feverPulse 0.4s infinite alternate;
   }
   #new-best.hidden, #rank-hint.hidden, #tip-line.hidden, #btn-install.hidden, #privacy-box.hidden { display: none; }
   /* 개인정보 안내는 항상 보이되, 시작 버튼의 시선을 뺏지 않도록 작고 조용하게 */
-  .linky {
+  button.linky {
     background: none; border: none; box-shadow: none;
-    color: rgba(150, 165, 205, 0.75);
-    font-size: 12px; letter-spacing: 0.04em;
+    color: var(--ink-soft);
+    font: 600 12px var(--font-text); letter-spacing: 0.04em;
     text-decoration: underline; text-underline-offset: 3px;
     padding: 6px 10px; margin-top: 10px; cursor: pointer;
   }
-  .linky:hover { color: #cfe3ff; }
+  button.linky:hover { color: var(--ink); }
+  button.linky:active { transform: none; }
   .legal {
     max-width: 560px; margin: 8px auto 0;
     font-size: 12px; line-height: 1.6;
-    color: rgba(178, 190, 224, 0.92);
-    background: rgba(10, 6, 30, 0.72);
-    border: 1px solid rgba(120, 100, 200, 0.35);
-    border-radius: 10px; padding: 12px 16px; text-align: left;
+    color: var(--ink);
+    background: var(--paper);
+    border: 3px solid var(--ink); border-radius: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 12px 16px; text-align: left;
   }
   /* 오늘 세계 1위 — 닿을 수 있는 목표선 */
-  #day-top {
-    font-size: 13px; color: #ffd166;
-    text-shadow: 0 0 10px rgba(255, 209, 102, 0.45);
-    margin-top: -4px; min-height: 16px;
-  }
-  #day-top.lead { color: #39ff88; text-shadow: 0 0 10px rgba(57, 255, 136, 0.5); }
+  #day-top { font: 700 13px var(--font-mono); color: var(--ink-soft); margin-top: -4px; min-height: 16px; }
+  #day-top.lead { color: var(--wall); }
   /* 플레이 중에는 화면 구석 버튼들이 클릭을 먹지 않도록 비운다 (일시정지하면 돌아온다) */
   body.playing #lang,
   body.playing #fs-btn,
@@ -173,110 +203,109 @@
   #toast {
     position: fixed; bottom: 34px; left: 50%;
     transform: translateX(-50%) translateY(20px);
-    background: rgba(0, 240, 255, 0.14);
-    border: 1px solid rgba(0, 240, 255, 0.6);
-    color: #bffaff;
-    padding: 10px 22px; border-radius: 999px;
-    font-size: 14px;
-    opacity: 0; transition: all .3s ease;
+    background: var(--paper);
+    border: 3px solid var(--ink); border-radius: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+    color: var(--ink);
+    padding: 10px 22px;
+    font: 700 14px var(--font-text);
+    opacity: 0; transition: opacity .3s ease, transform .3s ease;
     pointer-events: none; z-index: 20;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #mute {
     position: fixed; top: 14px; right: 18px; z-index: 15;
-    font-size: 24px; cursor: pointer; opacity: 0.75;
+    font-size: 24px; cursor: pointer; opacity: 0.8;
   }
   #mute:hover { opacity: 1; }
   #pause-btn {
     position: fixed; top: 14px; right: 58px; z-index: 15;
-    font-size: 22px; cursor: pointer; opacity: 0.75;
+    font-size: 22px; cursor: pointer; opacity: 0.8; color: var(--ink);
   }
   #pause-btn:hover { opacity: 1; }
   #lang {
     position: fixed; top: 16px; left: 16px; z-index: 15;
-    background: rgba(10, 5, 30, 0.85);
-    color: #bffaff;
-    border: 1px solid rgba(0, 240, 255, 0.4);
-    border-radius: 8px;
-    padding: 5px 8px;
-    font-size: 13px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 4px 8px;
+    font: 700 13px var(--font-mono);
     cursor: pointer;
     outline: none;
   }
+  /* 패널: 종이 + 3px 잉크 테두리 + 5px 잉크 그림자 (흐림 0) */
   #lb-box {
     width: min(340px, 86vw);
-    background: rgba(10, 5, 30, 0.65);
-    border: 1px solid rgba(0, 240, 255, 0.35);
-    border-radius: 14px;
+    background: var(--paper);
+    border: 3px solid var(--ink); border-radius: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
     padding: 14px 16px;
     font-size: 14px;
   }
   #lb-box.hidden { display: none; }
-  .lb-title { font-weight: 700; color: #7ff5ff; margin-bottom: 8px; }
+  .lb-title { font: 900 15px var(--font-display); color: var(--ink); margin-bottom: 8px; }
   #lb-list { text-align: left; line-height: 1.75; min-height: 20px; }
   #lb-list { max-height: 232px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   #lb-list::-webkit-scrollbar { display: none; }
-  @keyframes meFlash {
-    0% { color: #ff2df7; text-shadow: 0 0 10px #ff2df7; }
-    25% { color: #ffe14d; text-shadow: 0 0 10px #ffe14d; }
-    50% { color: #39ff88; text-shadow: 0 0 10px #39ff88; }
-    75% { color: #00f0ff; text-shadow: 0 0 10px #00f0ff; }
-    100% { color: #ff2df7; text-shadow: 0 0 10px #ff2df7; }
-  }
-  #lb-list .me { font-weight: 800; animation: meFlash 1.1s linear infinite; }
-  #lb-list .rank { display: inline-block; width: 26px; opacity: .65; }
-  #lb-list .sc { float: right; font-weight: 700; }
-  #lb-list .r1 { color: #ffd700; text-shadow: 0 0 8px rgba(255, 215, 0, 0.6); }
-  #lb-list .r2 { color: #d8dee8; }
-  #lb-list .r3 { color: #e8a06a; }
+  /* 내 줄 = 고정된 노란 띠 (깜빡임 없음) */
+  #lb-list .me { font-weight: 900; background: var(--dot); box-shadow: inset 0 0 0 2px var(--ink); padding: 0 4px; }
+  #lb-list .rank { display: inline-block; width: 26px; color: var(--ink-soft); }
+  #lb-list .sc { float: right; font: 700 14px var(--font-mono); }
+  #lb-list .r1 { font-weight: 900; }
   #lb-nav {
     display: flex; align-items: center; justify-content: center;
-    gap: 10px; margin-bottom: 6px; font-size: 13px; color: #7ff5ff;
+    gap: 10px; margin-bottom: 6px; font: 700 13px var(--font-mono); color: var(--ink);
   }
   #lb-nav button {
-    background: transparent; border: 1px solid rgba(0, 240, 255, 0.35);
-    color: #7ff5ff; box-shadow: none;
-    padding: 2px 10px; font-size: 13px; border-radius: 8px;
+    background: var(--paper); border: 2px solid var(--ink);
+    color: var(--ink); box-shadow: 2px 2px 0 var(--ink);
+    padding: 1px 10px; font-size: 13px; border-radius: 3px;
   }
-  #lb-nav button:disabled { opacity: 0.25; cursor: default; }
-  #next-course { font-size: 13px; color: #9f97ff; }
+  #lb-nav button:disabled { opacity: 0.3; cursor: default; }
+  #next-course { font: 600 13px var(--font-mono); color: var(--ink-soft); }
   #cal-wrap { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  #cal-label { font-size: 11px; letter-spacing: .08em; color: rgba(160,175,215,.8); }
+  #cal-label { font: 700 11px var(--font-mono); letter-spacing: .08em; color: var(--ink-soft); }
   #cal { display: flex; gap: 4px; }
   #cal .d {
-    width: 15px; height: 15px; border-radius: 4px; font-size: 9px; line-height: 15px;
-    text-align: center; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08);
+    width: 15px; height: 15px; border-radius: 2px; font-size: 9px; line-height: 13px;
+    text-align: center; background: var(--paper); border: 1.5px solid var(--ink-soft);
   }
-  #cal .d.m1 { background: #7a4a22; border-color: #c07b38; }
-  #cal .d.m2 { background: #6b7076; border-color: #cfd6de; }
-  #cal .d.m3 { background: #8a6a12; border-color: #ffd700; }
-  #cal .d.m4 { background: #1d6f75; border-color: #7ff5ff; }
-  #cal .d.today { outline: 1.5px solid #ff2df7; outline-offset: 1px; }
+  #cal .d.m1 { background: var(--m1); border-color: var(--ink); }
+  #cal .d.m2 { background: var(--m2); border-color: var(--ink); }
+  #cal .d.m3 { background: var(--m3); border-color: var(--ink); }
+  #cal .d.m4 { background: var(--m4); border-color: var(--ink); }
+  #cal .d.today { outline: 2px solid var(--hot); outline-offset: 1px; }
   /* 런 선택: 오늘의 세 코스를 한눈에 — 이름 / 성격 / 메달 / 내 최고점 */
-  #run-list { display: flex; flex-direction: column; gap: 6px; width: min(380px, 86vw); }
-  .run-row {
+  #run-list { display: flex; flex-direction: column; gap: 7px; width: min(380px, 86vw); }
+  button.run-row {
     display: grid; grid-template-columns: 54px 1fr auto auto; align-items: center;
-    gap: 8px; width: 100%; padding: 9px 12px; margin: 0;
-    font-family: inherit; text-align: left; cursor: pointer;
-    color: #dff6ff; background: rgba(10, 5, 30, 0.6);
-    border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 11px;
+    gap: 8px; width: 100%; padding: 8px 12px; margin: 0;
+    font: 600 13px var(--font-text); text-align: left; cursor: pointer;
+    color: var(--ink); background: var(--paper);
+    border: 2px solid var(--ink); border-radius: 3px;
+    box-shadow: 3px 3px 0 var(--ink);
   }
-  .run-row .rn { font-size: 13px; font-weight: 800; letter-spacing: .04em; color: #7ff5ff; }
-  .run-row .rl { font-size: 12px; color: rgba(190, 205, 240, .85); }
+  .run-row .rn { font: 900 13px var(--font-mono); letter-spacing: .04em; color: var(--ink); }
+  .run-row .rl { font-size: 12px; color: var(--ink-soft); }
   .run-row .rm { font-size: 15px; min-width: 18px; text-align: center; }
-  .run-row .rs { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; }
-  .run-row.done { border-color: rgba(57, 255, 136, 0.45); }
-  .run-row.locked { cursor: default; opacity: .45; border-color: rgba(255, 255, 255, 0.12); }
-  .run-row.next { border-color: #ff2df7; box-shadow: 0 0 12px rgba(255, 45, 247, 0.3); }
-  #day-total { font-size: 15px; font-weight: 700; color: #ffe14d; }
-  #day-total .dim { font-weight: 400; color: rgba(160,175,215,.8); }
-  #medal-line { font-size: 19px; font-weight: 800; color: #ffe14d; }
+  .run-row .rs { font: 700 13px var(--font-mono); font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; }
+  button.run-row.done { border-color: var(--wall); }
+  button.run-row.locked { cursor: default; opacity: .45; box-shadow: none; border-style: dashed; }
+  button.run-row.locked:active { transform: none; }
+  button.run-row.next { background: var(--dot); }
+  button.run-row.next .rl { color: var(--ink); }
+  #day-total { font: 900 15px var(--font-display); color: var(--ink); }
+  #day-total .dim { font-weight: 400; color: var(--ink-soft); }
+  #medal-line { font: 900 19px var(--font-display); color: var(--ink); }
   #medal-line.hidden, #overdrive-line.hidden { display: none; }
-  #overdrive-line { color: #ff8df9; }
-  /* 게임오버 통계 줄(언어 무관, 모노)과 충돌 팁 */
-  #stats-line { font-family: var(--font-mono); font-size: 12px; letter-spacing: .02em; }
-  #tip-line { color: var(--dot); font-weight: 700; }
-  #ybadge { font-size: 14px; color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+  #overdrive-line { color: var(--wall); font-weight: 700; }
+  /* 게임오버 통계 줄(언어 무관, 모노)과 충돌 팁 (노랑은 늘 잉크 테두리와 함께) */
+  #stats-line { font-family: var(--font-mono); font-size: 12px; letter-spacing: .02em; color: var(--ink-soft); }
+  #tip-line { color: var(--ink); background: var(--dot); border: 2px solid var(--ink); border-radius: 3px; padding: 3px 10px; font-weight: 700; }
+  #ybadge { font: 700 14px var(--font-text); color: var(--ink); }
+  #rank-line, #rank-hint, #reached-line { color: var(--ink); }
   /* 회전 컨테이너: 세로로 들면 게임 전체를 가로로 회전시켜 화면을 꽉 채움 */
   #rotator { position: fixed; inset: 0; overflow: hidden; }
   #rotator.rot {
@@ -285,28 +314,45 @@
     transform: rotate(90deg);
     transform-origin: top left;
   }
-  #fs-btn {
+  button#fs-btn {
     position: fixed; right: 14px; bottom: 14px; z-index: 15;
     width: 46px; height: 46px; padding: 0;
-    font-size: 22px; line-height: 46px; text-align: center;
-    color: #bffaff;
-    background: rgba(10, 5, 30, 0.7);
-    border: 1px solid rgba(0, 240, 255, 0.5);
-    border-radius: 12px;
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+    font-size: 22px; line-height: 40px; text-align: center;
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    box-shadow: 3px 3px 0 var(--ink);
   }
 
+  /* 중간 높이(노트북 600~820px): 간격·워드마크·설명 글씨를 화면 높이에 맞춰 줄여 설치·개인정보 단추까지 한 화면에.
+     아래의 작은 화면 규칙이 뒤에 오므로 같은 선택자는 그쪽이 이긴다 */
+  @media (max-height: 820px) {
+    .overlay { gap: clamp(5px, 1.1vh, 13px); padding-top: 12px; padding-bottom: 12px; }
+    #wordmark h1 { font-size: clamp(30px, 6vh, 60px); }
+    .trace { margin-top: 4px; }
+    #tagline { font-size: 12px; margin-top: 5px; }
+    #howto-lead { font-size: 15px; }
+    .sub { font-size: clamp(12px, 1.9vh, 15px); line-height: 1.42; }
+    .seed-tag { padding: 3px 10px; }
+    #cal-wrap { gap: 3px; }
+    #run-list { gap: 5px; }
+    button.run-row { padding: 6px 12px; }
+    button { padding: 9px 26px; font-size: 16px; }
+    button.linky { padding: 2px 8px; margin-top: 2px; }
+  }
   /* 모바일 / 낮은 화면: 게임오버·시작 화면이 스크롤 없이 한 번에 보이도록 압축 */
   @media (max-width: 680px), (max-height: 560px) {
-    .overlay { gap: 7px; padding: 12px; justify-content: center; }
-    h1 { font-size: clamp(30px, 12vw, 52px); }
-    .big-score { font-size: clamp(38px, 15vw, 60px); text-shadow: 0 0 16px #00f0ff; }
+    .overlay { gap: 7px; padding: 12px; }
+    #wordmark h1 { font-size: clamp(30px, 12vw, 52px); }
+    .big-score { font-size: clamp(38px, 15vw, 60px); }
     .sub { font-size: 12.5px; line-height: 1.45; }
+    #howto-lead { font-size: 14px; }
     .best { font-size: 12.5px; }
     #new-best, #ybadge { font-size: 15px; }
-    .seed-tag { font-size: 11px; padding: 4px 10px; }
+    .seed-tag { font-size: 11px; padding: 3px 9px; }
     #next-course { font-size: 11px; }
-    button { padding: 10px 24px; font-size: 15px; border-radius: 11px; }
+    button { padding: 9px 22px; font-size: 15px; }
     #lb-box { width: min(300px, 90vw); padding: 9px 11px; font-size: 12.5px; }
     #lb-list { max-height: 108px; line-height: 1.55; }
     #lb-name, #lb-send { font-size: 12.5px; padding: 6px 9px; }
@@ -317,6 +363,7 @@
     #mute { font-size: 20px; top: 8px; right: 12px; }
     #pause-btn { font-size: 19px; top: 8px; right: 46px; }
     #lang { top: 8px; left: 8px; font-size: 12px; padding: 3px 5px; }
+    .paper-chip { font-size: 12.5px; padding: 6px 10px; }
   }
   /* 아주 낮은 가로 화면(모바일 landscape)에서 리더보드 더 축소 */
   @media (max-height: 430px) {
@@ -326,47 +373,64 @@
     .sub, .best { font-size: 11px; }
     /* 메달 달력은 낮은 화면에서 라벨을 접고 칸을 줄여 시작 버튼을 밀어내지 않게 한다 */
     #cal-label { display: none; }
-    #cal .d { width: 11px; height: 11px; line-height: 11px; font-size: 7px; border-radius: 3px; }
+    #cal .d { width: 11px; height: 11px; line-height: 9px; font-size: 7px; }
     #run-list { gap: 3px; width: min(330px, 84vw); }
-    .run-row { padding: 4px 9px; grid-template-columns: 44px 1fr auto auto; }
+    button.run-row { padding: 3px 9px; grid-template-columns: 44px 1fr auto auto; box-shadow: 2px 2px 0 var(--ink); }
     .run-row .rn, .run-row .rl, .run-row .rs { font-size: 10.5px; }
     .run-row .rm { font-size: 12px; }
     #day-total { font-size: 12px; }
     #medal-line { font-size: 15px; }
     /* 런 목록이 주 UI가 됐으므로 설명문·부가 줄을 먼저 줄인다 */
-    #start-screen h1 { font-size: clamp(20px, 6vh, 28px); letter-spacing: .14em; }
+    #start-screen #wordmark h1 { font-size: clamp(20px, 6vh, 28px); letter-spacing: .1em; }
+    #start-screen .trace { height: 8px; margin-top: 3px; }
+    #start-screen .trace::before { height: 8px; border-width: 3px; }
+    #start-screen .trace::after { border-top-width: 3px; left: calc(38% - 3px); }
+    #start-screen .trace i { width: 10px; height: 10px; top: -4px; border-width: 2px; }
+    #start-screen #tagline { display: none; }          /* 태그라인은 접고 워드마크·회로 밑줄만 남긴다 */
+    #start-screen #howto-lead { font-size: 11px; }
     #start-screen #howto { font-size: 9.5px; line-height: 1.32; max-width: min(560px, 92vw); }
-    #start-screen .seed-tag { font-size: 9.5px; padding: 2px 7px; }
+    #start-screen .seed-tag { font-size: 9.5px; padding: 1px 6px; }
     #start-screen #next-course { font-size: 9.5px; }
     #start-screen #streak { font-size: 10px; }
-    #start-screen #btn-start { padding: 7px 20px; font-size: 14px; }
+    #start-screen #btn-start { padding: 6px 18px; font-size: 14px; }
+    #start-screen #btn-install { padding: 4px 14px; font-size: 12px; }
     #start-screen .linky { font-size: 10px; }
+    .paper-chip { font-size: 10.5px; padding: 3px 8px; box-shadow: 3px 3px 0 var(--ink); }
   }
   /* 그래도 넘치면 잘라내지 말고 스크롤 — 시작 버튼이 사라지는 것이 최악이다 */
   #start-screen { overflow-y: auto; overscroll-behavior: contain; }
   #lb-submit-row { display: flex; gap: 8px; margin-top: 10px; }
   #lb-name {
     flex: 1; min-width: 0;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(0, 240, 255, 0.35);
-    border-radius: 8px;
-    color: #fff;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    color: var(--ink);
     padding: 8px 10px;
-    font-size: 14px;
+    font: 600 14px var(--font-text);
     outline: none;
   }
-  #lb-send { padding: 8px 16px; font-size: 14px; border-radius: 8px; }
+  #lb-name::placeholder { color: var(--ink-soft); }
+  #lb-send { padding: 8px 16px; font-size: 14px; }
 
   /* 게임오버: 기본은 세로 스택 */
   #over-left { display: flex; flex-direction: column; align-items: center; gap: 13px; }
   /* 가로 화면(모바일은 항상 가로): 좌=정보 · 우=리더보드 2단 분할 */
   body.landscape #over-screen {
-    flex-direction: row; align-items: center; justify-content: center;
+    flex-direction: row; align-items: flex-start; justify-content: flex-start;
     gap: 5vw; flex-wrap: nowrap;
   }
+  /* 세로 가운데는 위아래 auto 여백으로 — align-items: center는 왼쪽 칸이 화면보다 길면 위를 잘라 버린다 */
+  body.landscape #over-screen > #over-left, body.landscape #over-screen > #lb-box { margin-top: auto; margin-bottom: auto; }
   body.landscape #over-left { gap: 9px; }
-  body.landscape #over-screen #lb-box { align-self: center; }
   body.landscape #lb-list { max-height: 260px; }   /* Top 10 전체가 스크롤 없이 */
+  /* 아주 낮은 가로 화면의 게임오버: 왼쪽 칸 간격·단추를 줄여 한 화면에 */
+  @media (max-height: 430px) {
+    body.landscape #over-left { gap: 3px; }
+    #over-left button { padding: 5px 16px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
+    #over-left .seed-tag { font-size: 9.5px; padding: 1px 6px; }
+    #stats-line { font-size: 10px; }
+  }
 </style>
 </head>
 <body>
@@ -379,9 +443,11 @@
 <select id="lang"></select>
 
 <div class="overlay" id="start-screen">
-  <h1>NEON GLIDE</h1>
+  <div id="wordmark"><h1>LATCHLINE</h1><div class="trace" aria-hidden="true"><i></i></div><div id="tagline">one-finger circuit run</div></div>
+  <div class="paper-chip hidden" id="ng-moved"></div>
   <div class="seed-tag" id="seed-tag-start"></div>
   <div id="next-course"></div>
+  <p id="howto-lead"></p>
   <p class="sub" id="howto"></p>
   <div class="best" id="streak"></div>
   <div id="cal-wrap"><div id="cal-label"></div><div id="cal"></div></div>
@@ -1148,134 +1214,199 @@ window.LLCore = (() => {
   // ---------- 데일리 시드 (UTC 00:00 기준: 전 세계가 같은 날 같은 코스) ----------
   const dateStr = DEV_DATE || new Date().toISOString().slice(0, 10);
 
+  // ---------- 저장소 (명세 14.1) ----------
+  // 모든 저장은 LS를 거친다 — localStorage를 직접 만지는 곳은 이 래퍼와 cleanupOldKeys뿐이다.
+  // KEY_NS는 웹에선 비어 있고, Daily Arcade 빌드는 같은 CDN 오리진(/g/{id}/ 경로 모드)의 다른 게임과 키를 나누려고 접두사를 붙인다
+  const KEY_NS = '';
+  // ↑ 이 줄은 Arcade 빌드 앵커 — 빌드가 'latchline/'로 바꿔 같은 오리진의 다른 게임과 키를 나눈다
+  const LS = { get: k => { try { return localStorage.getItem(KEY_NS + k); } catch (_) { return null; } },
+               set: (k, v) => { try { localStorage.setItem(KEY_NS + k, v); } catch (_) {} },
+               del: k => { try { localStorage.removeItem(KEY_NS + k); } catch (_) {} } };
+  // 부팅 때 한 번: KEY_NS 아래 키만 본다.
+  //  - NEON GLIDE의 날짜별 키(ng-runs·ng-ghost·ng-ghostscore·ng-lbcache, neonglide-bestg)는 이제 쓸모가 없으니 지운다
+  //  - LATCHLINE의 날짜별 키(ll-runs·ll-ghost·ll-ghostscore·ll-lbcache·ll-bestg)는 14일보다 오래되면 지운다
+  //  - ng-days·ng-streak·ng-name·ng-lang·ng-rt·neonglide-sound는 절대 건드리지 않는다 (위 패턴에 안 걸린다)
+  // 돌려주는 값: 지우기 전에 ng-* 키가 하나라도 있었나 (NEON GLIDE에서 넘어온 플레이어인가)
+  function cleanupOldKeys() {
+    let hadNg = false;
+    try {
+      // 기준일은 실제 오늘과 ?date 중 이른 쪽 — 개발용 미래 날짜가 오늘 기록을 지우지 않게
+      const today = new Date().toISOString().slice(0, 10), ref = dateStr < today ? dateStr : today;
+      const cut = new Date(Date.parse(ref + 'T00:00:00Z') - 14 * 86400000).toISOString().slice(0, 10);
+      const dead = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const full = localStorage.key(i);
+        if (!full || !full.startsWith(KEY_NS)) continue;
+        const k = full.slice(KEY_NS.length);
+        if (k.startsWith('ng-')) hadNg = true;
+        if (/^(ng-(runs|ghost|ghostscore|lbcache)-|neonglide-bestg-)/.test(k)) { dead.push(full); continue; }
+        const m = /^ll-(runs|ghost|ghostscore|lbcache|bestg)-(\d{4}-\d{2}-\d{2})/.exec(k);
+        if (m && m[2] < cut) dead.push(full);
+      }
+      for (const k of dead) localStorage.removeItem(k);
+    } catch (_) {}
+    return hadNg;
+  }
+  // NEON GLIDE → LATCHLINE 안내 (명세 8.5): ng-* 키가 있고 ll-ngmoved가 없으면 시작 화면에 종이 칩 한 번.
+  // 이 게임도 ng-streak 같은 ng-* 키를 쓰므로 첫 부팅에 곧바로 표시를 남긴다 — 안 그러면 새 플레이어가 다음 부팅에
+  // 자기 키를 보고 안내를 받는다. Arcade 빌드는 키가 'latchline/' 아래라 옛 키가 보이지 않아 뜨지 않는다
+  const HAD_NG = cleanupOldKeys();
+  const NG_MOVED = HAD_NG && !LS.get('ll-ngmoved');
+  if (!LS.get('ll-ngmoved')) LS.set('ll-ngmoved', '1');
+
   // ---------- 다국어 ----------
+  // 팝업 단어(FREE·THREAD·STRAIGHT ×N·LAST CALL·HOT SLOT·SNAG·EJECT·ROW·MAX·SHIELD·FINISH·OVERDRIVE)는 번역하지 않는다.
+  // 'LATCHLINE'은 모든 언어에서 라틴 문자 그대로 둔다. 없는 키는 T()가 영어로 폴백한다
   const I18N = {
     en: { name: 'English',
-      howto: 'Hold to rise, release to dive.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>🏁 <b>Three runs a day — warm-up, main, climax.</b> Clear one to unlock the next; your daily score is the sum of your best on each. Shave edges, thread lasers and pass on boost to build your ★ chain (skill pass +2 · star +1 · plain pass −1; 3 points = 1 level). At ×10 the tail turns rainbow and 🛡 appears — one crash is survivable, paid for in ★.<br><b>The exact same three courses for everyone in the world today.</b>',
-      todayCourse: "Today's course", dailyCourse: 'daily course', best: "Today's best",
-      start: "START TODAY'S RUN", over: 'GAME OVER', share: '📤 Share score', retry: 'Retry',
+      howtoLead: "You can't steer up or down.",
+      howto: 'Hold to clamp onto a slot and ride it. Let go to shoot straight ahead — the longer you ride, the harder you shoot.<br>Slots slide on a fixed rhythm: let go when your line will meet the next slot. Don\'t ride past the red line.<br>Pass without holding for THREAD and STRAIGHT · ★ rows and HOT SLOTs build your chain · ×10 = one free save.<br>🏁 <b>Three runs a day, the same courses for everyone in the world.</b>',
+      todayCourse: "Today's courses", dailyCourse: 'daily course', best: "Today's best",
+      start: "START TODAY'S COURSE", over: 'GAME OVER', share: '📤 Share score', retry: 'Retry',
       copied: 'Score copied — challenge a friend! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nI scored {score} on today\'s course!\nBeat me on the exact same course 👉 {url}',
+      shareText: "LATCHLINE {date}\n{glyphs}\n{score} pts on today's course — same course for everyone 👉 {url}",
       lbTitle: '🏆 Global Top 10', yourName: 'Your name', submit: 'Submit', saved: 'Saved!', loading: 'Loading…', lbError: 'Leaderboard offline',
       newBest: '🏆 NEW BEST!', rankIn: '🔥 That is a global TOP 10 score — submit it!', rankNeed: '{n} pts to the global TOP 10', streak: '🔥 {n}-day streak!',
-      revive: '🚀 CONTINUE (free ×1)', skipRevive: 'No thanks', reached: 'Reached gate {n}',
-      rotate: '📱 Rotate your phone sideways!', nextCourse: '🌍 New course in {t}', yRank: '🏅 Yesterday: world #{n}!',
+      nextCourse: '🌍 New course in {t}', yRank: '🏅 Yesterday: world #{n}!',
       install: '📲 Install as app',
-      cleared: '🏁 RUN {n} CLEARED!', clearTime: '⏱ Clear time {t}s',
-      runTag1: 'Warm-up · lines', runTag2: 'Main · technique', runTag3: 'Climax',
+      cleared: '🏁 RUN {n} CLEARED!',
+      runTag1: 'Warm-up · learn the clamp', runTag2: 'Main · moving slots', runTag3: 'Climax · deadlines',
       dayTotal: "Today's total", startRun: '▶ PLAY RUN {n}', startImprove: '▶ IMPROVE A RUN',
       backToRuns: "Today's runs", retryRun: 'Retry RUN {n}',
       lockedRow: 'Clear RUN {n} first', unlockedMsg: '🔓 RUN {n} unlocked!',
       dayDoneMsg: '🏆 All three runs cleared today!', dayTotalLine: 'Daily total {s}',
       dayTopLine: "👑 Today's #1 {s}", dayTopNone: '👑 No score yet today — be the first',
-      reachedOf: 'Gate {n} / {m}', rankedScore: 'Ranked score {s}',
+      reachedOf: 'Gate {n} / {m}',
       overdriveLine: '⚡ Overdrive +{n} (not ranked)',
       medalLine: '{icon} {name}', nextMedal: '{n} pts to {name}',
       m1: 'Bronze', m2: 'Silver', m3: 'Gold', m4: 'Platinum',
       clearStreak: '🏁 {n}-day clear streak!', calLabel: 'LAST 14 DAYS',
-      tipMiss: 'Let go when your line points into the next slot.', tipBurn: 'Red line = laser deadline. Let go before you reach it.', tipEject: 'Let go before the red line!',
       tutHold: 'HOLD', tutGo: 'LET GO', tutResume: 'HOLD to resume',
+      tipMiss: 'Let go when your line points into the next slot.', tipBurn: 'Red line = laser deadline. Let go before you reach it.', tipEject: 'Let go before the red line!',
+      ngMoved: 'NEON GLIDE is now LATCHLINE. Your streak carried over.',
       privacy: 'Privacy', privacyClose: 'Close',
-      privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
+      privacyText: 'No account, no tracking, no ads. When you submit, we store your name, score, date and a short release log (where you let go at each gate) so others can race your ghost; it is public on the leaderboard. Your device keeps an anonymous ID, your settings and best runs in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
-      howto: '누르고 있으면 상승, 떼면 하강.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>🏁 <b>하루에 세 코스 — 워밍업·본편·클라이맥스.</b> 하나를 완주하면 다음이 열리고, 오늘 점수는 세 코스 최고점의 합입니다. 가장자리를 스치듯 지나고, 레이저를 뚫고, 부스트로 통과하면 ★ 체인이 쌓입니다 (실력 플레이 +2 · 별 +1 · 밋밋한 통과 −1, 3점마다 한 단계). ×10이 되면 꼬리가 무지개가 되고 🛡 표시가 등니다 — 한 번은 ★를 치르고 살아납니다.<br><b>오늘은 전 세계가 똑같은 세 코스를 달립니다.</b>',
+      howtoLead: '위아래로는 조종할 수 없어요.',
+      howto: '누르고 있으면 슬롯에 걸려 함께 움직입니다. 떼면 그 높이에서 곧장 발사 — 오래 끌려갈수록 세게 튕겨 나갑니다.<br>슬롯은 정해진 박자로 오르내립니다: 다음 슬롯이 내 줄에 올 때 떼세요. 빨간 선을 넘기면 강제로 튕겨 나갑니다.<br>누르지 않고 통과하면 THREAD·STRAIGHT · ★ 줄과 HOT SLOT으로 체인을 쌓으세요 · ×10이면 한 번 살아납니다.<br>🏁 <b>하루 세 코스, 오늘은 전 세계가 같은 코스를 달립니다.</b>',
       todayCourse: '오늘의 코스', dailyCourse: '데일리 코스', best: '오늘의 최고 기록',
       start: '오늘의 코스 시작', over: 'GAME OVER', share: '📤 점수 공유하기', retry: '다시 도전',
       copied: '점수가 복사됐어요 — 친구에게 도전장을! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n오늘의 코스에서 {score}점 기록!\n같은 코스에서 나를 이겨보세요 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n오늘 코스 {score}점 — 모두 같은 코스예요 👉 {url}',
       lbTitle: '🏆 글로벌 Top 10', yourName: '이름', submit: '등록', saved: '저장 완료!', loading: '불러오는 중…', lbError: '리더보드 오프라인',
       newBest: '🏆 신기록!', rankIn: '🔥 글로벌 TOP 10 진입 점수예요 — 등록하세요!', rankNeed: '글로벌 TOP 10까지 {n}점', streak: '🔥 {n}일 연속 플레이!',
-      revive: '🚀 이어하기 (무료 1회)', skipRevive: '괜찮아요', reached: '게이트 {n}번까지 도달',
-      rotate: '📱 휴대폰을 가로로 돌려주세요!', nextCourse: '🌍 다음 코스까지 {t}', yRank: '🏅 어제 세계 {n}위!',
+      nextCourse: '🌍 다음 코스까지 {t}', yRank: '🏅 어제 세계 {n}위!',
       install: '📲 앱으로 설치하기',
-      cleared: '🏁 RUN {n} 완주!', clearTime: '⏱ 완주 기록 {t}초',
-      runTag1: '워밍업 · 라인', runTag2: '본편 · 기술', runTag3: '클라이맥스',
+      cleared: '🏁 RUN {n} 완주!',
+      runTag1: '워밍업 · 잡기 익히기', runTag2: '본편 · 움직이는 슬롯', runTag3: '클라이맥스 · 데드라인',
       dayTotal: '오늘 합계', startRun: '▶ RUN {n} 시작', startImprove: '▶ 기록 올리기',
       backToRuns: '오늘의 코스', retryRun: 'RUN {n} 다시',
       lockedRow: 'RUN {n} 완주 후 열림', unlockedMsg: '🔓 RUN {n} 열렸습니다!',
       dayDoneMsg: '🏆 오늘 세 코스 모두 완주!', dayTotalLine: '하루 합계 {s}점',
       dayTopLine: '👑 오늘 1위 {s}점', dayTopNone: '👑 오늘 아직 기록 없음 — 1등 가능',
-      reachedOf: '게이트 {n} / {m}', rankedScore: '순위 점수 {s}',
+      reachedOf: '게이트 {n} / {m}',
       overdriveLine: '⚡ 오버드라이브 +{n} (순위 미반영)',
       medalLine: '{icon} {name}', nextMedal: '{name}까지 {n}점',
       m1: '브론즈', m2: '실버', m3: '골드', m4: '플래티넘',
       clearStreak: '🏁 {n}일 연속 완주!', calLabel: '최근 14일',
-      tipMiss: '선이 다음 슬롯을 가리킬 때 손을 떼세요.', tipBurn: '빨간 선은 레이저 마감선이에요. 닿기 전에 떼세요.', tipEject: '빨간 선 전에 떼세요!',
       tutHold: '누르고 있기', tutGo: '지금 떼기', tutResume: '눌러서 계속',
+      tipMiss: '선이 다음 슬롯을 가리킬 때 손을 떼세요.', tipBurn: '빨간 선은 레이저 마감선이에요. 닿기 전에 떼세요.', tipEject: '빨간 선 전에 떼세요!',
+      ngMoved: 'NEON GLIDE가 LATCHLINE이 됐어요. 연속 기록은 그대로예요.',
       privacy: '개인정보', privacyClose: '닫기',
-      privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
+      privacyText: '계정도, 추적도, 광고도 없습니다. 점수를 등록하면 이름·점수·날짜와 짧은 릴리스 기록(각 게이트에서 손을 뗀 위치)이 저장되어 다른 사람이 내 고스트와 달릴 수 있고, 리더보드에 공개됩니다. 기기에는 익명 식별자와 설정·최고 기록이 로컬에 남습니다. 브라우저 데이터를 지우면 모두 사라집니다.' },
     ja: { name: '日本語',
-      howto: '押すと上昇、離すと下降。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>⭐ 星は倍率アップ · 壁の通路は2〜3個のことも · 🔴 レーザーはブレーキで待とう!<br><b>今日のコースは世界中みんな同じ。</b>',
+      howtoLead: '上下には操作できません。',
+      howto: '押し続けるとスロットに掴まって一緒に動きます。離すとその高さからまっすぐ発射 — 長く引っ張られるほど強く飛び出します。<br>スロットは決まったリズムで上下します。次のスロットが自分のラインに来る瞬間に離そう。赤い線を越えると強制発射。<br>押さずに通過で THREAD・STRAIGHT · ★の列と HOT SLOT でチェーンを伸ばそう · ×10 で一度だけ助かる。<br>🏁 <b>1日3コース、今日は世界中が同じコース。</b>',
       todayCourse: '今日のコース', dailyCourse: 'デイリーコース', best: '今日のベスト',
       start: '今日のコースをプレイ', over: 'GAME OVER', share: '📤 スコアをシェア', retry: 'リトライ',
       copied: 'スコアをコピーしました — 友達に挑戦状を! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n今日のコースで{score}点!\n同じコースで勝負しよう 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n今日のコースで{score}点 — 全員同じコース 👉 {url}',
       lbTitle: '🏆 世界Top 10', yourName: '名前', submit: '登録', saved: '保存しました!', loading: '読み込み中…', lbError: 'ランキングはオフライン',
       newBest: '🏆 自己ベスト!', rankIn: '🔥 世界TOP 10入りのスコア — 登録しよう!', rankNeed: '世界TOP 10まであと{n}点', streak: '🔥 {n}日連続プレイ!',
-      revive: '🚀 コンティニュー(無料1回)', skipRevive: 'やめる', reached: 'ゲート{n}まで到達',
-      rotate: '📱 スマホを横向きにしてください!', nextCourse: '🌍 次のコースまで {t}', yRank: '🏅 昨日: 世界{n}位!' },
+      nextCourse: '🌍 次のコースまで {t}', yRank: '🏅 昨日: 世界{n}位!',
+      tutHold: '押し続けて', tutGo: '今 離す', tutResume: '押して再開',
+      tipMiss: '線が次のスロットを指した時に離そう。', tipBurn: '赤い線はレーザーの締切。届く前に離そう。', tipEject: '赤い線の前で離そう!',
+      ngMoved: 'NEON GLIDEはLATCHLINEになりました。連続記録は引き継がれます。' },
     zh: { name: '中文',
-      howto: '按住上升，松开下降。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>⭐ 星星提升倍率 · 墙可能有2~3个通道 · 🔴 用刹车等激光熄灭!<br><b>今天全世界玩的是同一条赛道。</b>',
+      howtoLead: '你无法上下操控。',
+      howto: '按住即可扣住滑槽随之移动。松开就从当前高度笔直射出——被拖得越久，射得越猛。<br>滑槽按固定节奏上下移动：在下一个滑槽将对准你的路线时松开。越过红线会被强制弹出。<br>不按住直接穿过可得 THREAD·STRAIGHT · ★ 列和 HOT SLOT 叠加连锁 · ×10 时可免死一次。<br>🏁 <b>每天三条赛道，今天全世界跑同一条。</b>',
       todayCourse: '今日赛道', dailyCourse: '每日赛道', best: '今日最佳',
       start: '开始今日挑战', over: 'GAME OVER', share: '📤 分享成绩', retry: '再试一次',
       copied: '成绩已复制 — 向朋友发起挑战! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n我在今日赛道拿了{score}分!\n来同一条赛道击败我 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n今日赛道 {score} 分 — 所有人同一赛道 👉 {url}',
       lbTitle: '🏆 全球Top 10', yourName: '你的名字', submit: '提交', saved: '已保存!', loading: '加载中…', lbError: '排行榜离线',
       newBest: '🏆 新纪录!', rankIn: '🔥 这是全球TOP 10的分数 — 快提交!', rankNeed: '距全球TOP 10还差{n}分', streak: '🔥 连续玩了{n}天!',
-      revive: '🚀 继续 (免费1次)', skipRevive: '放弃', reached: '到达第{n}道门',
-      rotate: '📱 请把手机横过来!', nextCourse: '🌍 距新赛道 {t}', yRank: '🏅 昨天: 世界第{n}名!' },
+      nextCourse: '🌍 距新赛道 {t}', yRank: '🏅 昨天: 世界第{n}名!',
+      tutHold: '按住', tutGo: '现在松开', tutResume: '按住继续',
+      tipMiss: '当你的线对准下一个滑槽时松开。', tipBurn: '红线是激光截止线，碰到前松开。', tipEject: '在红线前松开!',
+      ngMoved: 'NEON GLIDE 已更名为 LATCHLINE，连续记录保留。' },
     es: { name: 'Español',
-      howto: 'Mantén pulsado para subir, suelta para bajar.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>⭐ Las estrellas suben el multiplicador · los muros pueden tener 2–3 huecos · 🔴 ¡espera los láseres frenando!<br><b>Hoy todo el mundo juega el mismo recorrido.</b>',
+      howtoLead: 'No puedes moverte arriba ni abajo.',
+      howto: 'Mantén pulsado para engancharte a una ranura y viajar con ella. Suelta para salir disparado en línea recta: cuanto más te arrastre, más fuerte sales.<br>Las ranuras suben y bajan con un ritmo fijo: suelta cuando la siguiente vaya a cruzar tu línea. No pases la línea roja.<br>Cruza sin pulsar para THREAD y STRAIGHT · las filas de ★ y los HOT SLOT suben tu cadena · ×10 = te salvas una vez.<br>🏁 <b>Tres recorridos al día, los mismos para todo el mundo.</b>',
       todayCourse: 'Recorrido de hoy', dailyCourse: 'recorrido diario', best: 'Mejor de hoy',
       start: 'JUGAR EL RECORRIDO DE HOY', over: 'GAME OVER', share: '📤 Compartir puntuación', retry: 'Reintentar',
       copied: '¡Puntuación copiada — reta a un amigo! 📋',
-      shareText: '🛸 NEON GLIDE {date}\n¡Hice {score} puntos en el recorrido de hoy!\nSupérame en el mismo recorrido 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n{score} pts en el recorrido de hoy — el mismo para todos 👉 {url}',
       lbTitle: '🏆 Top 10 Global', yourName: 'Tu nombre', submit: 'Enviar', saved: '¡Guardado!', loading: 'Cargando…', lbError: 'Ranking sin conexión',
       newBest: '🏆 ¡NUEVO RÉCORD!', rankIn: '🔥 ¡Puntuación de TOP 10 global — envíala!', rankNeed: '{n} pts para el TOP 10 global', streak: '🔥 ¡Racha de {n} días!',
-      revive: '🚀 CONTINUAR (gratis ×1)', skipRevive: 'No, gracias', reached: 'Llegaste a la puerta {n}',
-      rotate: '📱 ¡Gira tu móvil!', nextCourse: '🌍 Nuevo recorrido en {t}', yRank: '🏅 Ayer: ¡#{n} del mundo!' },
+      nextCourse: '🌍 Nuevo recorrido en {t}', yRank: '🏅 Ayer: ¡#{n} del mundo!',
+      tutHold: 'MANTÉN', tutGo: 'SUELTA', tutResume: 'MANTÉN para seguir',
+      tipMiss: 'Suelta cuando tu línea apunte a la siguiente ranura.', tipBurn: 'Línea roja = límite del láser. Suelta antes.', tipEject: '¡Suelta antes de la línea roja!',
+      ngMoved: 'NEON GLIDE ahora es LATCHLINE. Tu racha se mantiene.' },
     pt: { name: 'Português',
-      howto: 'Segure para subir, solte para descer.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>⭐ Estrelas aumentam o multiplicador · muros podem ter 2–3 aberturas · 🔴 espere os lasers freando!<br><b>Hoje o mundo inteiro joga o mesmo percurso.</b>',
+      howtoLead: 'Você não pode subir nem descer.',
+      howto: 'Segure para se prender a uma fenda e viajar com ela. Solte para disparar em linha reta — quanto mais for arrastado, mais forte o disparo.<br>As fendas sobem e descem num ritmo fixo: solte quando a próxima for cruzar sua linha. Não passe da linha vermelha.<br>Passe sem segurar para THREAD e STRAIGHT · filas de ★ e HOT SLOTs aumentam a corrente · ×10 = uma salvação.<br>🏁 <b>Três percursos por dia, os mesmos para o mundo inteiro.</b>',
       todayCourse: 'Percurso de hoje', dailyCourse: 'percurso diário', best: 'Melhor de hoje',
       start: 'JOGAR O PERCURSO DE HOJE', over: 'GAME OVER', share: '📤 Compartilhar pontuação', retry: 'Tentar de novo',
       copied: 'Pontuação copiada — desafie um amigo! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nFiz {score} pontos no percurso de hoje!\nMe supere no mesmo percurso 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n{score} pts no percurso de hoje — o mesmo para todos 👉 {url}',
       lbTitle: '🏆 Top 10 Global', yourName: 'Seu nome', submit: 'Enviar', saved: 'Salvo!', loading: 'Carregando…', lbError: 'Ranking offline',
       newBest: '🏆 NOVO RECORDE!', rankIn: '🔥 Pontuação de TOP 10 global — envie!', rankNeed: '{n} pts para o TOP 10 global', streak: '🔥 Sequência de {n} dias!',
-      revive: '🚀 CONTINUAR (grátis ×1)', skipRevive: 'Não, obrigado', reached: 'Chegou ao portão {n}',
-      rotate: '📱 Vire o celular de lado!', nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!' },
+      nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!',
+      tutHold: 'SEGURE', tutGo: 'SOLTE', tutResume: 'SEGURE para continuar',
+      tipMiss: 'Solte quando sua linha apontar para o próximo vão.', tipBurn: 'Linha vermelha = prazo do laser. Solte antes.', tipEject: 'Solte antes da linha vermelha!',
+      ngMoved: 'NEON GLIDE agora é LATCHLINE. Sua sequência continua.' },
     fr: { name: 'Français',
-      howto: 'Maintenez pour monter, relâchez pour descendre.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>⭐ Les étoiles montent le multiplicateur · les murs peuvent avoir 2–3 passages · 🔴 attendez les lasers en freinant !<br><b>Aujourd\'hui, le monde entier joue le même parcours.</b>',
+      howtoLead: 'Impossible de monter ou de descendre.',
+      howto: 'Maintenez pour vous accrocher à une fente et la suivre. Relâchez pour filer tout droit — plus vous êtes tiré loin, plus vous partez vite.<br>Les fentes montent et descendent sur un rythme fixe : relâchez quand la suivante croisera votre ligne. Ne dépassez pas la ligne rouge.<br>Passez sans maintenir pour THREAD et STRAIGHT · les rangées de ★ et les HOT SLOT font monter la chaîne · ×10 = une seconde chance.<br>🏁 <b>Trois parcours par jour, les mêmes pour le monde entier.</b>',
       todayCourse: "Parcours du jour", dailyCourse: 'parcours quotidien', best: "Record du jour",
       start: 'JOUER LE PARCOURS DU JOUR', over: 'GAME OVER', share: '📤 Partager le score', retry: 'Réessayer',
       copied: 'Score copié — défiez un ami ! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nJ\'ai fait {score} points sur le parcours du jour !\nBats-moi sur le même parcours 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n{score} pts sur le parcours du jour — le même pour tous 👉 {url}',
       lbTitle: '🏆 Top 10 Mondial', yourName: 'Votre nom', submit: 'Envoyer', saved: 'Enregistré !', loading: 'Chargement…', lbError: 'Classement hors ligne',
       newBest: '🏆 NOUVEAU RECORD !', rankIn: '🔥 Score digne du TOP 10 mondial — envoyez-le !', rankNeed: '{n} pts avant le TOP 10 mondial', streak: '🔥 Série de {n} jours !',
-      revive: '🚀 CONTINUER (gratuit ×1)', skipRevive: 'Non merci', reached: 'Porte {n} atteinte',
-      rotate: '📱 Tournez votre téléphone !', nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !' },
+      nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !',
+      tutHold: 'MAINTIENS', tutGo: 'LÂCHE', tutResume: 'MAINTIENS pour reprendre',
+      tipMiss: 'Lâche quand ta ligne vise la fente suivante.', tipBurn: 'Ligne rouge = limite du laser. Lâche avant.', tipEject: 'Relâchez avant la ligne rouge !',
+      ngMoved: 'NEON GLIDE devient LATCHLINE. Ta série est conservée.' },
     de: { name: 'Deutsch',
-      howto: 'Halten zum Steigen, loslassen zum Sinken.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>⭐ Sterne erhöhen den Multiplikator · Wände können 2–3 Öffnungen haben · 🔴 Laser mit der Bremse abwarten!<br><b>Heute spielt die ganze Welt denselben Kurs.</b>',
+      howtoLead: 'Du kannst nicht hoch- oder runtersteuern.',
+      howto: 'Halten, um dich in einen Schlitz einzuklinken und mitzufahren. Loslassen schießt dich geradeaus — je weiter du mitgezogen wirst, desto schneller.<br>Die Schlitze gleiten in festem Takt auf und ab: Lass los, wenn der nächste deine Linie treffen wird. Nicht über die rote Linie fahren.<br>Ohne Halten durch = THREAD und STRAIGHT · ★-Reihen und HOT SLOTs erhöhen die Kette · ×10 = einmal gerettet.<br>🏁 <b>Drei Kurse pro Tag, für die ganze Welt gleich.</b>',
       todayCourse: 'Heutiger Kurs', dailyCourse: 'Tageskurs', best: 'Tagesbestwert',
       start: 'HEUTIGEN KURS SPIELEN', over: 'GAME OVER', share: '📤 Score teilen', retry: 'Nochmal',
       copied: 'Score kopiert — fordere einen Freund heraus! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nIch habe {score} Punkte auf dem heutigen Kurs!\nSchlag mich auf demselben Kurs 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n{score} Pkt. auf der heutigen Strecke — gleich für alle 👉 {url}',
       lbTitle: '🏆 Globale Top 10', yourName: 'Dein Name', submit: 'Senden', saved: 'Gespeichert!', loading: 'Laden…', lbError: 'Rangliste offline',
       newBest: '🏆 NEUER REKORD!', rankIn: '🔥 Das ist ein globaler TOP-10-Score — einreichen!', rankNeed: 'Noch {n} Punkte bis zu den globalen TOP 10', streak: '🔥 {n}-Tage-Serie!',
-      revive: '🚀 WEITER (gratis ×1)', skipRevive: 'Nein danke', reached: 'Tor {n} erreicht',
-      rotate: '📱 Handy quer drehen!', nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!' },
+      nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!',
+      tutHold: 'HALTEN', tutGo: 'LOS', tutResume: 'HALTEN zum Weiterspielen',
+      tipMiss: 'Loslassen, wenn deine Linie in den nächsten Schlitz zeigt.', tipBurn: 'Rote Linie = Laser-Frist. Vorher loslassen.', tipEject: 'Vor der roten Linie loslassen!',
+      ngMoved: 'NEON GLIDE heißt jetzt LATCHLINE. Deine Serie bleibt.' },
     ru: { name: 'Русский',
-      howto: 'Держите — подъём, отпустите — спуск.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>⭐ Звёзды повышают множитель · в стенах бывает 2–3 прохода · 🔴 пережидайте лазеры на тормозе!<br><b>Сегодня весь мир играет на одной трассе.</b>',
+      howtoLead: 'Вверх-вниз управлять нельзя.',
+      howto: 'Удерживайте, чтобы зацепиться за щель и ехать с ней. Отпустите — и вылетите строго вперёд: чем дольше тянуло назад, тем сильнее выстрел.<br>Щели ходят вверх-вниз в постоянном ритме: отпускайте, когда следующая окажется на вашей линии. Не заезжайте за красную черту.<br>Пролёт без удержания — THREAD и STRAIGHT · ряды ★ и HOT SLOT растят цепочку · ×10 — одно спасение.<br>🏁 <b>Три трассы в день, одинаковые для всего мира.</b>',
       todayCourse: 'Трасса дня', dailyCourse: 'ежедневная трасса', best: 'Лучший за день',
       start: 'ИГРАТЬ ТРАССУ ДНЯ', over: 'GAME OVER', share: '📤 Поделиться счётом', retry: 'Ещё раз',
       copied: 'Счёт скопирован — вызовите друга! 📋',
-      shareText: '🛸 NEON GLIDE {date}\nЯ набрал {score} на трассе дня!\nПобей меня на той же трассе 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n{score} очков на трассе дня — одна для всех 👉 {url}',
       lbTitle: '🏆 Мировой Топ-10', yourName: 'Ваше имя', submit: 'Отправить', saved: 'Сохранено!', loading: 'Загрузка…', lbError: 'Рейтинг офлайн',
       newBest: '🏆 НОВЫЙ РЕКОРД!', rankIn: '🔥 Это результат мирового ТОП-10 — отправьте его!', rankNeed: '{n} очков до мирового ТОП-10', streak: '🔥 Серия: {n} дн.!',
-      revive: '🚀 ПРОДОЛЖИТЬ (бесплатно ×1)', skipRevive: 'Нет, спасибо', reached: 'Достигнуты врата {n}',
-      rotate: '📱 Поверните телефон горизонтально!', nextCourse: '🌍 Новая трасса через {t}', yRank: '🏅 Вчера: #{n} в мире!' }
+      nextCourse: '🌍 Новая трасса через {t}', yRank: '🏅 Вчера: #{n} в мире!',
+      tutHold: 'ДЕРЖИ', tutGo: 'ОТПУСКАЙ', tutResume: 'ДЕРЖИ, чтобы продолжить',
+      tipMiss: 'Отпускай, когда линия смотрит в следующую прорезь.', tipBurn: 'Красная линия — срок лазера. Отпусти раньше.', tipEject: 'Отпустите до красной черты!',
+      ngMoved: 'NEON GLIDE теперь LATCHLINE. Серия сохранена.' }
   };
-  let lang = localStorage.getItem('ng-lang');
+  let lang = LS.get('ng-lang');
   if (!lang || !I18N[lang]) {
     const nav = (navigator.language || 'en').toLowerCase();
     lang = Object.keys(I18N).find(k => nav.startsWith(k)) || 'en';
@@ -1292,13 +1423,16 @@ window.LLCore = (() => {
   langSel.value = lang;
   langSel.addEventListener('change', () => {
     lang = langSel.value;
-    localStorage.setItem('ng-lang', lang);
+    LS.set('ng-lang', lang);
     applyLang();
   });
   langSel.addEventListener('pointerdown', e => e.stopPropagation());
 
   function applyLang() {
+    document.documentElement.lang = lang;
+    document.getElementById('howto-lead').textContent = T('howtoLead');
     document.getElementById('howto').innerHTML = T('howto');
+    if (NG_MOVED) document.getElementById('ng-moved').textContent = T('ngMoved');
     document.getElementById('seed-tag-start').textContent = `📅 ${T('todayCourse')} · ${dateStr} (UTC)`;
     document.getElementById('seed-tag-over').textContent = `📅 ${dateStr} (UTC) ${T('dailyCourse')}`;
     document.getElementById('btn-start').textContent = T('start');
@@ -1330,10 +1464,10 @@ window.LLCore = (() => {
   // ---------- 출석 스트릭 ----------
   let streakN = 1;
   try {
-    const sd = JSON.parse(localStorage.getItem('ng-streak') || '{}');
+    const sd = JSON.parse(LS.get('ng-streak') || '{}');
     const yest = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     streakN = sd.last === dateStr ? (sd.n || 1) : (sd.last === yest ? (sd.n || 1) + 1 : 1);
-    localStorage.setItem('ng-streak', JSON.stringify({ last: dateStr, n: streakN }));
+    LS.set('ng-streak', JSON.stringify({ last: dateStr, n: streakN }));
   } catch (_) {}
 
   // ---------- 색 (명세 10장 '모눈종이 플로터') ----------
@@ -1351,7 +1485,9 @@ window.LLCore = (() => {
   const FONT_DISPLAY = '"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif';
   const FONT_MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,monospace';
   // 점선 모양은 미리 만든 배열만 쓴다 (setLineDash가 그릴 때마다 새 배열을 만들지 않게)
-  const NO_DASH = [], DASH_RED = [8, 6], DOTS = [2, 6], DOTS_FINE = [2, 4], DASH_YEL = [10, 6];
+  const NO_DASH = [], DASH_RED = [8, 6], DOTS = [2, 6], DOTS_FINE = [2, 4], DASH_YEL = [10, 6], DASH_GHOST = [4, 4];
+  // 움직임 줄이기 설정 (칩 맥박·깜빡임을 멈춘다)
+  const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // ---------- 캔버스 ----------
   const canvas = document.getElementById('game');
@@ -1494,7 +1630,7 @@ window.LLCore = (() => {
   let submitScore = 0;                     // 리더보드에 올라가는 공식 점수 (오늘 세 런 최고점의 합)
   let worldTop = 0, worldTopName = '', worldTopLoaded = false;   // 오늘 세계 1위 합계
   const BESTG_KEY = 'll-bestg-' + dateStr;
-  let bestG = +(localStorage.getItem(BESTG_KEY) || 0);   // 오늘 최고 도달 게이트
+  let bestG = +(LS.get(BESTG_KEY) || 0);   // 오늘 최고 도달 게이트
 
   // ---------- 오늘의 세 코스 ----------
   // 세 코스는 시작할 때 한 번에 만든다 (ll-core buildCourse: 날짜 + 런 키 시드, 오버드라이브 12게이트 포함).
@@ -1524,14 +1660,12 @@ window.LLCore = (() => {
   let runBest = [], runClear = [], runOver = [];
   for (let i = 0; i < RUN_N; i++) { runBest.push(0); runClear.push(false); runOver.push(0); }
   try {
-    const o = JSON.parse(localStorage.getItem(RUN_KEY) || '{}');
+    const o = JSON.parse(LS.get(RUN_KEY) || '{}');
     if (Array.isArray(o.b)) for (let i = 0; i < RUN_N; i++) runBest[i] = +o.b[i] || 0;
     if (Array.isArray(o.c)) for (let i = 0; i < RUN_N; i++) runClear[i] = !!o.c[i];
     if (Array.isArray(o.o)) for (let i = 0; i < RUN_N; i++) runOver[i] = +o.o[i] || 0;
   } catch (_) {}
-  function saveRuns() {
-    try { localStorage.setItem(RUN_KEY, JSON.stringify({ b: runBest, c: runClear, o: runOver })); } catch (_) {}
-  }
+  function saveRuns() { LS.set(RUN_KEY, JSON.stringify({ b: runBest, c: runClear, o: runOver })); }
   function dailyTotal() { let t = 0; for (let i = 0; i < RUN_N; i++) t += runBest[i]; return t; }
   function dailyMax() { let t = 0; for (let i = 0; i < RUN_N; i++) t += courseMaxes[i]; return t; }
   // RUN 1은 항상 열려 있고 다음 런은 앞 런을 완주해야 열린다.
@@ -1543,32 +1677,37 @@ window.LLCore = (() => {
     return runIdx;
   }
 
-  // 런별 베스트 리플레이 로그 (명세 14.1·15.1): 'L1.' + hash6 + ':' + base64url 로그, 그 공식 점수
+  // 런별 베스트 리플레이 로그 (명세 14.1·15.1): 'L1.' + hash6 + ':' + base64url 로그, 그 공식 점수.
+  // 공식 점수가 ll-ghostscore를 넘을 때만 저장한다. 접두사·hash6가 오늘 코스와 다른 로그는 읽을 때 버린다
   function ghostKey(ri) { return 'll-ghost-' + dateStr + '-' + RUNS[ri].key; }
   function ghostScoreKey(ri) { return 'll-ghostscore-' + dateStr + '-' + RUNS[ri].key; }
+  function logPrefix() { return L.COURSE_VER + '.' + HASH6 + ':'; }
   function saveBestLog(ri, official, log) {
-    if (!(official > 0) || official <= +(localStorage.getItem(ghostScoreKey(ri)) || 0)) return;
-    try {
-      localStorage.setItem(ghostKey(ri), L.COURSE_VER + '.' + HASH6 + ':' + log);
-      localStorage.setItem(ghostScoreKey(ri), String(official));
-    } catch (_) {}
+    if (!(official > 0) || official <= +(LS.get(ghostScoreKey(ri)) || 0)) return;
+    LS.set(ghostKey(ri), logPrefix() + log);
+    LS.set(ghostScoreKey(ri), String(official));
   }
-  // 하루 페이로드 (Arcade replay · Firebase g): 세 런의 베스트 로그. 8000자를 넘으면 보내지 않는다
+  // 저장된 런 ri의 베스트 로그 (base64url) — 없거나 접두사·해시가 다르면 ''
+  function bestLog(ri) {
+    const v = LS.get(ghostKey(ri)), pre = logPrefix();
+    return v && v.startsWith(pre) ? v.slice(pre.length) : '';
+  }
+  // 하루 페이로드 'L1.' + hash6 + ':' + r1|r2|r3 (Firebase g · Arcade replay). 저장된 로그가 하나도 없으면 ''
+  function dayLogPayload() {
+    const logs = [bestLog(0), bestLog(1), bestLog(2)];
+    return logs[0] || logs[1] || logs[2] ? L.dayPayload(logs, HASH6) : '';
+  }
+  // Arcade replay: 8000자를 넘으면 보내지 않는다
   function llDayLog() {
-    const pre = L.COURSE_VER + '.' + HASH6 + ':', logs = ['', '', ''];
-    for (let i = 0; i < RUN_N; i++) {
-      const v = localStorage.getItem(ghostKey(i));
-      if (v && v.startsWith(pre)) logs[i] = v.slice(pre.length);    // 접두사·해시가 다른 로그는 버린다
-    }
-    const p = L.dayPayload(logs, HASH6);
-    return p.length <= 8000 ? p : undefined;
+    const p = dayLogPayload();
+    return p && p.length <= 8000 ? p : undefined;
   }
 
   const DAY_KEY = 'ng-days';
   // 메달 컷 (공식 점수 / refMax) — ll-core의 잠정값. 봇 보정(명세 17.4) 결과로 바꾼다
   const MEDAL_CUT = L.MEDAL_CUT;
   const MEDAL_ICON = ['', '🥉', '🥈', '🥇', '💎'];
-  function loadDays() { try { return JSON.parse(localStorage.getItem(DAY_KEY) || '{}'); } catch (_) { return {}; } }
+  function loadDays() { try { return JSON.parse(LS.get(DAY_KEY) || '{}'); } catch (_) { return {}; } }
   function saveDay(rec) {
     const d = loadDays(), prev = d[dateStr];
     // ng-days는 NEON GLIDE 시절의 달력·완주 스트릭을 이어 가려고 키를 그대로 쓴다. 같은 날짜에
@@ -1582,7 +1721,7 @@ window.LLCore = (() => {
     d[dateStr] = rec;
     const keys = Object.keys(d).sort();
     while (keys.length > 60) delete d[keys.shift()];
-    try { localStorage.setItem(DAY_KEY, JSON.stringify(d)); } catch (_) {}
+    LS.set(DAY_KEY, JSON.stringify(d));
   }
   function medalFor(sc, max) {
     if (!max || sc <= 0) return 0;
@@ -1610,7 +1749,7 @@ window.LLCore = (() => {
   // ---------- 사운드 (WebAudio 펑키 일렉트로, 외부 파일 없음) ----------
   let ac = null, master = null, delaySend = null, musicTimer = null, musicStep = 0;
   // 기본값 = 음소거 (사용자가 명시적으로 켠 경우에만 소리)
-  let soundOn = localStorage.getItem('neonglide-sound') === '1';
+  let soundOn = LS.get('neonglide-sound') === '1';
 
   function ensureAudio() {
     if (!soundOn) return;
@@ -1716,7 +1855,7 @@ window.LLCore = (() => {
   // 음소거 토글 — 버튼과 M 키가 함께 쓴다
   function toggleSound() {
     soundOn = !soundOn;
-    localStorage.setItem('neonglide-sound', soundOn ? '1' : '0');
+    LS.set('neonglide-sound', soundOn ? '1' : '0');
     if (soundOn) ensureAudio();
     else if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
     syncMute();
@@ -1724,9 +1863,12 @@ window.LLCore = (() => {
   muteBtn.addEventListener('pointerdown', e => { e.stopPropagation(); toggleSound(); });
   syncMute();
 
-  // ---------- 글로벌 리더보드 (Firebase Realtime DB REST) ----------
-  // LB_URL이 비어 있으면 리더보드 UI는 숨겨진다. 예: 'https://xxxx-default-rtdb.firebaseio.com/neonglide'
+  // ---------- 글로벌 리더보드 (Firebase Realtime DB REST, 명세 14.2) ----------
+  // LB_URL이 비어 있으면 리더보드 UI는 숨겨진다 (Daily Arcade 빌드는 이 줄을 ''로 바꾼다). 주소의 경로는 옛 게임 이름 그대로다.
   const LB_URL = 'https://neon-glide-6e378-default-rtdb.firebaseio.com/neonglide';
+  const LB_NODE = 'll1';
+  // ↑ LATCHLINE 전용 노드. 옛 /scores·/v3는 NEON GLIDE 점수라 다른 게임이므로 읽지 않는다.
+  // 코스·점수 규칙이 바뀌면(COURSE_VER·시드 문자열) 이 노드도 함께 올린다
   // 익명 인증: 사용자는 아무것도 하지 않지만 기기마다 고유 신원이 생겨
   // 이름 도용과 가짜 점수 주입을 막는다 (웹 API 키는 공개용 식별자이며 보안은 DB 규칙이 담당)
   const FB_KEY = 'AIzaSyCTbkVoTWnosOqmH23Ijksq_pT3edeAtXA';
@@ -1737,10 +1879,10 @@ window.LLCore = (() => {
       authTok = j.idToken || j.id_token;
       authUid = j.localId || j.user_id;
       authExp = Date.now() + (+(j.expiresIn || j.expires_in) || 3600) * 1000;
-      try { localStorage.setItem('ng-rt', j.refreshToken || j.refresh_token); } catch (_) {}
+      LS.set('ng-rt', j.refreshToken || j.refresh_token);
       return authTok;
     };
-    const rt = localStorage.getItem('ng-rt');
+    const rt = LS.get('ng-rt');
     if (rt) {
       try {
         const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_KEY}`, {
@@ -1759,11 +1901,11 @@ window.LLCore = (() => {
     } catch (_) {}
     return null;                       // 인증 실패 시엔 조용히 포기 (게임 진행에는 영향 없음)
   }
-  if (!NO_SUBMIT) ensureAuth();        // 시작하자마자 백그라운드로 신원 확보 (개발용 매개변수면 익명 가입도 하지 않는다)
+  if (!NO_SUBMIT && LB_URL) ensureAuth();   // 시작하자마자 백그라운드로 신원 확보 (개발용 매개변수면 익명 가입도 하지 않는다)
   const lbBox = document.getElementById('lb-box');
   const lbList = document.getElementById('lb-list');
   const lbName = document.getElementById('lb-name');
-  lbName.value = localStorage.getItem('ng-name') || '';
+  lbName.value = LS.get('ng-name') || '';
   lbName.addEventListener('pointerdown', e => e.stopPropagation());
   document.getElementById('lb-send').addEventListener('pointerdown', e => e.stopPropagation());
 
@@ -1777,24 +1919,45 @@ window.LLCore = (() => {
     lbDate = nd;
     refreshLb();
   }
-  // 전 세계 전체 순위 리스트 (해당 UTC 날짜, 이름별 최고 기록, 내림차순)
+  // 그날 세 런 점수의 엄격한 상한 (absMax 합) — 코스에서만 나오는 순수 값. 최근 3개 날짜만 기억한다
+  const ABS_CACHE = new Map();
+  function dayAbsMax(date) {
+    if (date === dateStr) return courses[0].absMax + courses[1].absMax + courses[2].absMax;
+    let v = ABS_CACHE.get(date);
+    if (v === undefined) {
+      v = 0;
+      for (let i = 0; i < RUN_N; i++) v += L.buildCourse(date, i).absMax;
+      if (ABS_CACHE.size >= 3) ABS_CACHE.delete(ABS_CACHE.keys().next().value);
+      ABS_CACHE.set(date, v);
+    }
+    return v;
+  }
+  // 전 세계 전체 순위 리스트 (해당 UTC 날짜, 이름별 최고 기록, 내림차순).
+  // 아직 아무도 등록하지 않은 날은 200 + null이 온다 — 그건 '빈 보드'이지 오프라인이 아니다.
+  // 클라이언트 거르기: v === 1, s ≤ 그날 absMax 합, 서버 시각 t가 그 UTC 날짜 ±1시간 안
   async function lbAll(date) {
-    // 신규(인증된 v2)와 레거시 기록을 함께 읽어 과거 순위도 그대로 보이게 한다
-    const [fresh, legacy] = await Promise.all([
-      fetch(`${LB_URL}/v3/${date}.json`).then(r => r.ok ? r.json() : null).catch(() => null),
-      fetch(`${LB_URL}/scores.json?orderBy="s"&limitToLast=500`).then(r => r.ok ? r.json() : null).catch(() => null)
-    ]);
-    if (fresh === null && legacy === null) throw new Error('lb fetch failed');
+    const res = await fetch(`${LB_URL}/${LB_NODE}/${date}.json`);
+    if (!res.ok) throw new Error('lb fetch failed');
+    const fresh = await res.json();
+    const cap = dayAbsMax(date), t0 = Date.parse(date + 'T00:00:00Z');
     const bestByName = {};
     const add = e => {
-      if (!e || typeof e.s !== 'number' || !e.n || e.d !== date) return;
+      if (!e || typeof e.s !== 'number' || !e.n || e.d !== date || e.v !== 1) return;
+      if (e.s < 0 || e.s > cap || !(e.t >= t0 - 3600000 && e.t <= t0 + 90000000)) return;
       if (!bestByName[e.n] || e.s > bestByName[e.n].s) bestByName[e.n] = e;
     };
-    if (fresh) Object.values(fresh).forEach(add);
-    if (legacy) Object.values(legacy).forEach(add);
+    if (fresh && typeof fresh === 'object') Object.values(fresh).forEach(add);
     return Object.values(bestByName)
       .sort((a, b) => b.s - a.s)
       .slice(0, 150);
+  }
+  // 순위 캐시 ll-lbcache-<날짜>: 60초 동안은 다시 받지 않는다. 고스트 로그(g)는 빼고 이름·점수만 둔다
+  const LB_TTL = 60000;
+  function lbCacheGet(date) {
+    try { const o = JSON.parse(LS.get('ll-lbcache-' + date) || 'null'); return o && Array.isArray(o.rows) ? o : null; } catch (_) { return null; }
+  }
+  function lbCachePut(date, rows) {
+    LS.set('ll-lbcache-' + date, JSON.stringify({ at: Date.now(), rows: rows.map(e => ({ n: e.n, s: e.s })) }));
   }
   function renderLb(rows, myName) {
     lbList.innerHTML = '';
@@ -1825,33 +1988,40 @@ window.LLCore = (() => {
       }, 1100);
     }
   }
+  // 오늘 보드를 받은 뒤: 오늘 1위 합계 · 재도전 힌트
+  function onTodayRows(rows) {
+    worldTopLoaded = true;
+    if (rows.length) { worldTop = rows[0].s || 0; worldTopName = rows[0].n || ''; }
+    renderRuns();
+    const hint = document.getElementById('rank-hint');
+    if (submitScore > 0 && lbDate === dateStr) {
+      if (rows.length < 10 || submitScore > rows[9].s) hint.textContent = T('rankIn');
+      else hint.textContent = T('rankNeed').replace('{n}', rows[9].s - submitScore + 1);
+    }
+  }
   async function refreshLb() {
     if (!LB_URL) return;
     lbBox.classList.remove('hidden');
-    document.getElementById('lb-date').textContent = lbDate + ' (UTC)';
-    document.getElementById('lb-next').disabled = lbDate >= dateStr;
-    const myName = localStorage.getItem('ng-name');
-    // 로컬 캐시(전체 순위)를 먼저 띄우고, 네트워크 성공 시 갱신
-    const cached = localStorage.getItem('ng-lbcache-' + lbDate);
-    if (cached) { try { renderLb(JSON.parse(cached), myName); } catch (_) {} }
+    const date = lbDate;
+    document.getElementById('lb-date').textContent = date + ' (UTC)';
+    document.getElementById('lb-next').disabled = date >= dateStr;
+    const myName = LS.get('ng-name');
+    // 로컬 캐시를 먼저 띄우고, 60초가 지났으면 네트워크에서 다시 받는다
+    const cached = lbCacheGet(date);
+    if (cached) renderLb(cached.rows, myName);
     else lbList.textContent = T('loading');
-    try {
-      const rows = await lbAll(lbDate);
-      renderLb(rows, myName);
-      if (lbDate === dateStr) {
-        worldTopLoaded = true;
-        if (rows.length) { worldTop = rows[0].s || 0; worldTopName = rows[0].n || ''; }
-        renderRuns();
-      }
-      try { localStorage.setItem('ng-lbcache-' + lbDate, JSON.stringify(rows)); } catch (_) {}
-      // 재도전 유도: 오늘 보드에서만 TOP 10 진입 힌트
-      const hint = document.getElementById('rank-hint');
-      if (submitScore > 0 && lbDate === dateStr) {
-        if (rows.length < 10 || submitScore > rows[9].s) hint.textContent = T('rankIn');
-        else hint.textContent = T('rankNeed').replace('{n}', rows[9].s - submitScore + 1);
-      }
+    if (cached && Date.now() - cached.at >= 0 && Date.now() - cached.at < LB_TTL) {
+      if (date === dateStr) onTodayRows(cached.rows);
+      return;
     }
-    catch (_) { if (!cached) lbList.textContent = T('lbError'); }
+    try {
+      const rows = await lbAll(date);
+      lbCachePut(date, rows);
+      if (date !== lbDate) return;       // 그사이 다른 날짜로 넘겼다
+      renderLb(rows, myName);
+      if (date === dateStr) onTodayRows(rows);
+    }
+    catch (_) { if (!cached && date === lbDate) lbList.textContent = T('lbError'); }
   }
   document.getElementById('lb-prev').addEventListener('click', e => { e.stopPropagation(); shiftLbDate(-1); });
   document.getElementById('lb-next').addEventListener('click', e => { e.stopPropagation(); shiftLbDate(1); });
@@ -1867,37 +2037,40 @@ window.LLCore = (() => {
     lbName.disabled = false;
     submitRow.style.display = '';
   }
-  // 실제 점수 전송: 익명 인증 신원으로 날짜별 자기 칸에만 기록 (규칙이 경신만 허용).
-  // 인증을 아직 쓸 수 없는 환경에서는 레거시 경로로 폴백해 제출이 끊기지 않게 한다.
+  // 실제 점수 전송: 익명 인증 신원으로 ll1/<날짜>/<uid>에만 기록 (규칙이 경신만 허용, t는 서버 시각).
+  // g = 세 런 베스트 로그의 하루 페이로드 — 1위가 되면 모두가 그 고스트와 달린다 (2300자 이하일 때만)
   async function postScore(name) {
     if (NO_SUBMIT) throw new Error('submit disabled');   // 개발용 매개변수: 실제 리더보드에 쓰지 않는다
-    const body = { n: name, s: submitScore, d: dateStr, t: Date.now() };
-    // 세 런의 베스트 궤적을 '|'로 이어 올린다 — 1위 고스트로 모두가 같이 달린다.
-    // 저장된 건 부활을 쓰지 않은 런뿐이므로 재생 가능한 것만 올라간다.
-    const gs = [];
-    for (let i = 0; i < RUN_N; i++) gs.push(localStorage.getItem(ghostKey(i)) || '');
-    const joined = gs.join('|');
-    if (joined.length > RUN_N - 1 && joined.length <= 2300) body.g = joined;
-    const payload = JSON.stringify(body);
+    const body = { n: name, s: submitScore, d: dateStr, t: { '.sv': 'timestamp' }, v: 1 };
+    const g = dayLogPayload();
+    if (g && g.length <= 2300) body.g = g;
     const tok = await ensureAuth();
     let done = false;
     if (tok && authUid) {
-      const res = await fetch(`${LB_URL}/v3/${dateStr}/${authUid}.json?auth=${encodeURIComponent(tok)}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload
+      const url = `${LB_URL}/${LB_NODE}/${dateStr}/${authUid}.json`;
+      const res = await fetch(`${url}?auth=${encodeURIComponent(tok)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
       });
-      // 기존 최고기록보다 낮으면 규칙이 거부(401/403) — 정상 동작이므로 성공으로 간주
-      done = res.ok || res.status === 401 || res.status === 403;
+      done = res.ok;
+      // 기존 최고기록 이하면 규칙이 거부한다(401/403) — 개선이 아닐 뿐이니 성공이다. 다만 규칙이 아직 배포되지 않은
+      // 노드도 똑같이 401을 돌려주므로(WIREBELL에서 겪음) 내 칸을 다시 읽어, 이 점수 이상이 이미 있을 때만 성공으로 본다
+      if (!done && (res.status === 401 || res.status === 403)) {
+        try {
+          const chk = await fetch(url);
+          const cur = chk.ok ? await chk.json() : null;
+          done = !!(cur && typeof cur.s === 'number' && cur.s >= submitScore);
+        } catch (_) {}
+      }
     }
-    // 옛 /scores 노드는 단일 런 점수라 스케일이 달라 섞을 수 없다 — 폴백하지 않는다
     if (!done) throw new Error('post failed');
     submittedThisRun = true;
-    localStorage.removeItem('ng-lbcache-' + dateStr);   // 방금 올린 내 점수 반영 위해 캐시 폐기
+    LS.del('ll-lbcache-' + dateStr);    // 방금 올린 내 점수 반영 위해 캐시 폐기
     await refreshLb();
   }
   // 게임오버 시 자동 등록: 이름이 이미 있으면 입력창 없이 바로 전송
   async function autoSubmit() {
     if (!LB_URL || NO_SUBMIT || submittedThisRun || !submitScore) return;
-    const name = (localStorage.getItem('ng-name') || '').trim().slice(0, 12);
+    const name = (LS.get('ng-name') || '').trim().slice(0, 12);
     if (name) {
       submitRow.style.display = 'none';       // 자동 등록 → 입력 UI 숨김
       try { await postScore(name); } catch (_) { submitRow.style.display = ''; }
@@ -1910,7 +2083,7 @@ window.LLCore = (() => {
     if (!LB_URL || NO_SUBMIT || submittedThisRun) return;
     const name = lbName.value.trim().slice(0, 12);
     if (!name || !submitScore) return;
-    localStorage.setItem('ng-name', name);
+    LS.set('ng-name', name);
     const btn = document.getElementById('lb-send');
     btn.disabled = true;
     try {
@@ -2283,13 +2456,21 @@ window.LLCore = (() => {
     if (DEV && state === 'play') { const ms = performance.now() - p0; devHook.perf.n++; devHook.perf.sum += ms; if (ms > devHook.perf.max) devHook.perf.max = ms; }
   }
 
-  // 한 프레임: D1 = D + camV(D)·dt·timeScale → 입력 큐를 D에 매핑 → LLCore.frameStep → FX 처리
-  let tutScale = 1;                                      // 튜토리얼 정지·슬로모션 자리 (다음 단계)
+  // 한 프레임: D1 = D + camV(D)·dt·timeScale → 입력 큐를 D에 매핑 → LLCore.frameStep → 고스트 → FX 처리.
+  // timeScale은 보통 1, 히트스톱·튜토리얼 정지 0, 튜토리얼 슬로모션 0.35 — 결과는 D의 함수라 바뀌지 않는다
+  let curTs = 1;                                         // 이번 프레임에 실제로 쓴 timeScale (개발 훅이 읽는다)
   function update(dt) {
-    let ts = tutScale;
+    let ts = tutOn ? tutFrame(dt) : 1;
     if (hitStopT > 0) { hitStopT -= dt; ts = 0; }
     const Dp = S.D;
-    const D1 = ts > 0 ? Dp + L.camV(C, Dp) * dt * ts : Dp;   // 일시정지·히트스톱이면 D1 = D (입력은 멈춘 D에)
+    let D1 = ts > 0 ? Dp + L.camV(C, Dp) * dt * ts : Dp;     // 일시정지·히트스톱이면 D1 = D (입력은 멈춘 D에)
+    // 튜토리얼 정지: 아직 누르지 않았으면 1번 게이트 120D 앞에서 D가 선다. 누름은 멈춘 D에 들어가 끈끈한 무장을 켜고,
+    // 다음 프레임부터 다시 흐른다
+    if (tutOn && tutFreeze) {
+      const fz = C.list[0].D0 - TUT_FREEZE_D;
+      if (D1 > fz) { D1 = Dp > fz ? Dp : fz; if (D1 <= Dp) ts = 0; }
+    }
+    curTs = ts;
     if (AUTOPLAY) autoEdges(Dp, D1);
     const span = Math.max(1e-3, wNow - wPrev);
     let n = 0, dLast = -Infinity;
@@ -2302,10 +2483,76 @@ window.LLCore = (() => {
       iqA = (iqA + 1) % IQ_N; iqLen--;
     }
     L.frameStep(S, C, D1, EV_D, EV_K, n);
+    // 고스트: 플레이어와 같은 D1로 같은 advance — 기록대로 타고·놓고·도킹한다. 끝난 뒤로는 사라지는 시간만 센다
+    if (ghostOn) { if (GS.mode < DEAD) L.advance(GS, C, D1); else gsEndT += dt; }
+    if (gwOn) { if (GW.mode < DEAD) L.advance(GW, C, D1); else gwEndT += dt; }
     drainFx();
+    if (tutOn && S.k >= 2) tutComplete();
+    // 사출 팁: 첫 세션의 RUN 1, 4번 게이트까지에서 처음으로 x < 140까지 끌려가면 한 번 깜빡인다
+    if (TUT_SESSION && !ejTipDone && runIdx === 0 && S.mode === LATCH && S.k <= 3 && S.x < 140) { ejTipDone = true; ejTipT = 0; }
     if (AUTOPLAY) autoObserve();
     syncHud();
     if (S.mode === DEAD || S.mode === DONE) endRun();
+  }
+
+  // ---------- 첫 판 튜토리얼 (명세 8.4) ----------
+  // 'll-tut'이 없는 첫 판의 RUN 1 (순위에 들어가는 보통 판이다):
+  //  0초 기체 위 howtoLead 칩 → 1.2초 기체 아래 tutHold 칩(손가락 그림)이 맥박 친다
+  //  1번 게이트 D0 − 120에서 누를 때까지 D가 선다. 누르면 코어의 끈끈한 무장이 접촉까지 유지돼 탭도 잡기가 된다
+  //  1번 게이트를 탄 채 lo(= D0 + lateMax + 40)를 지나면 tutGo — 1번 게이트는 정적이고 2번은 순항선에 맞춰져 있어 어디서 떼도 깨끗하다
+  //  2번 게이트 1초 전 tutHold, 2번을 타는 동안 지금 떼면 깨끗할 때만 tutGo + 0.35배 슬로모션
+  //  2번 게이트를 떠나면 'll-tut' = '1'. 그 전에 부서지면 게임오버에 tipMiss, 다음 판에 튜토리얼을 다시 한다
+  // 정지·슬로모션·끈끈한 무장은 결과를 바꾸지 않는다 ('가운데 정렬된 정적 게이트에서 통과 대신 잡기' 하나뿐)
+  const TUT_FREEZE_D = 120, TUT_SLOW = 0.35, TUT_HOLD_T = 1.2;
+  const TUT_SESSION = !LS.get('ll-tut');                // 이 세션이 첫 세션인가 (사출 팁은 첫 세션에만)
+  let tutOn = false, tutT = 0, tutFreeze = false, tutClean = false;
+  let ejTipDone = false, ejTipT = 9;
+  // 튜토리얼 한 프레임 (입력·진행 전): 정지 여부와 슬로모션 배율
+  function tutFrame(dt) {
+    tutT += dt;
+    tutFreeze = S.k === 0 && S.mode === CRUISE && !S.sticky && !S.held;
+    tutClean = S.k === 1 && S.mode === LATCH && S.k + 1 < C.N && releaseNow() === 2;
+    return tutClean ? TUT_SLOW : 1;
+  }
+  function tutComplete() {
+    tutOn = false; tutFreeze = false; tutClean = false;
+    LS.set('ll-tut', '1');
+  }
+
+  // ---------- 고스트 (명세 15.2) ----------
+  // 기록된 접촉 로그를 두 번째 상태에 싣고 플레이어의 D1로 같은 advance를 돌린다 — 위치 표본 없이 기록대로
+  // 타고·사출하고·다트하고·도킹한다. GS = 내 베스트(BEST), GW = 오늘 세계 1위(#1 이름, 웹 빌드만). 끝나고 0.5초 뒤 사라진다
+  const GS = L.newState(false), GW = L.newState(false);
+  let ghostOn = false, gwOn = false, gsEndT = 0, gwEndT = 0;
+  let worldLogs = null, worldTag = '';                   // 검증된 오늘 1위의 세 런 로그와 꼬리표 (불러올 때 한 번 만든다)
+  const GHOST_TAG = 'BEST';
+  function ghostLoad(G, str) {
+    if (!str) return false;
+    const n = L.decodeRun(str, RBUF);
+    if (n <= 0) return false;
+    L.resetState(G, C, false);
+    L.loadReplay(G, RBUF, n);
+    return true;
+  }
+  // 런 시작 때 (C가 이미 그 런의 코스일 때)
+  function ghostsForRun(ri) {
+    ghostOn = ghostLoad(GS, bestLog(ri)); gsEndT = 0;
+    gwOn = !!(worldLogs && ghostLoad(GW, worldLogs[ri])); gwEndT = 0;
+  }
+  // 1위 고스트 검증 (명세 14.2): 'L1.' + hash6가 오늘 코스와 같고, 세 로그를 다시 돌린 공식 점수 합이 그 행의 s와 같아야 쓴다
+  function validWorldLogs(row) {
+    const g = typeof row.g === 'string' ? row.g : '', pre = logPrefix();
+    if (!g.startsWith(pre)) return null;
+    const parts = g.slice(pre.length).split('|');
+    if (parts.length !== RUN_N) return null;
+    let sum = 0;
+    for (let i = 0; i < RUN_N; i++) {
+      if (!parts[i]) continue;
+      const n = L.decodeRun(parts[i], RBUF);
+      if (n <= 0) return null;
+      sum += L.simulateRun(courses[i], RBUF, n, RS);
+    }
+    return sum === row.s ? parts : null;
   }
 
   // 연출만 한 프레임 진행 (입자·팝업·고리·타이머). 멈춤에서는 얼린다
@@ -2335,7 +2582,7 @@ window.LLCore = (() => {
         RGX[i] = RGX[j]; RGY[i] = RGY[j]; RGT[i] = RGT[j]; RGR[i] = RGR[j]; RGC[i] = RGC[j];
       }
     }
-    shakeT += dt; kickT += dt; stampT += dt; latchT += dt; relT += dt; threadT += dt; ejectFlashT += dt; dockFlashT += dt;
+    shakeT += dt; kickT += dt; stampT += dt; latchT += dt; relT += dt; threadT += dt; ejectFlashT += dt; dockFlashT += dt; ejTipT += dt;
     if (badgePopT > 0) { badgePopT -= dt; if (badgePopT <= 0) multEl.classList.remove('pop'); }
   }
 
@@ -2520,16 +2767,18 @@ window.LLCore = (() => {
     const reached = Math.min(S.k, C.len);
     if (reached > bestG) {
       bestG = reached;
-      localStorage.setItem(BESTG_KEY, bestG);
+      LS.set(BESTG_KEY, String(bestG));
     }
     if (submitScore > 0) saveDay({ s: submitScore, m: medalOfDay(), g: reached, r: runBest.slice() });
-    // 충돌 팁: 레이저(연소) · 사출 직후의 충돌 · 그 밖의 벽
-    const tip = finished || S.mode !== DEAD ? '' : S.crashKind === L.CR_BURN ? 'tipBurn' : S.ejected ? 'tipEject' : 'tipMiss';
+    // 충돌 팁: 튜토리얼 중(2번 게이트를 떠나기 전) · 레이저(연소) · 사출 직후의 충돌 · 그 밖의 벽
+    const tip = finished || S.mode !== DEAD ? '' : tutOn ? 'tipMiss'
+      : S.crashKind === L.CR_BURN ? 'tipBurn' : S.ejected ? 'tipEject' : 'tipMiss';
     const stats = 'THREAD ' + S.nThread + ' · STRAIGHT ×' + S.bestStraight + ' · LAST CALL ' + S.nLast + ' · HOT ' + S.nHot + ' · EJECT ' + S.nEject;
     lastRun = { best, reached, isNewBest, official, overdrive, medal, nextCut, finished, stats, tip,
                 run: runIdx, len: C.len, justUnlocked, dayDone, total: submitScore };
     if (DEV) devHook.results.push({ date: dateStr, run: RUNS[runIdx].key, official, replayed, score: S.score, finished,
-      mode: S.mode, k: S.k, crashKind: S.crashKind, log: runLog, nLatch: S.nLatch, nFree: S.nFree, nShield: S.nShield, maxMult: S.maxMult });
+      mode: S.mode, k: S.k, crashKind: S.crashKind, log: runLog, nLatch: S.nLatch, nFree: S.nFree, nShield: S.nShield, maxMult: S.maxMult,
+      tip, ghost: ghostOn ? { mode: GS.mode, official: GS.official, D: GS.D, k: GS.k } : null });
     renderOverTexts();
     document.getElementById('new-best').classList.toggle('hidden', !isNewBest);
     document.getElementById('rank-hint').textContent = '';
@@ -2551,8 +2800,8 @@ window.LLCore = (() => {
   }
 
   // ---------- 렌더 (명세 10.1 그리는 순서) ----------
-  // 1 종이·모눈 → 2 구역 → 3 고스트(다음 단계) → 4 게이트 → 5 별 → 6 궤적 → 7 가이드 → 8 늘이기 게이지 → 9 기체
-  // → 10 입자 → 11 팝업 → 13 튜토리얼 칩(다음 단계) → 14 도장 → 15 멈춤 막
+  // 1 종이·모눈 → 2 구역 → 3 고스트 → 4 게이트 → 5 별 → 6 궤적 → 7 가이드 → 8 늘이기 게이지 → 9 기체
+  // → 10 입자 → 11 팝업 → 13 튜토리얼 칩 → 14 도장 → 15 멈춤 막
   function draw(t) {
     // 기기 전체: 레터박스 (어두운 종이색)
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -2572,9 +2821,10 @@ window.LLCore = (() => {
     ctx.drawImage(live && S.finished ? bgCanOD : bgCan, -off, 0, W + GRID_MAJOR, H);
     const ox = fieldOffX(), oy = fieldOffY();
     if (ox !== 0 || oy !== 0) ctx.translate(ox, oy);
+    const sy = live ? shipDrawY() : 0;
     if (live) {
-      const sy = shipDrawY();
       drawZones();
+      if (ghostOn || gwOn) drawGhosts(Dc, sy);
       drawGates(Dc);
       drawStars(Dc);
       drawTrail(Dc, sy);
@@ -2587,6 +2837,7 @@ window.LLCore = (() => {
     drawPopups();
     ctx.restore();
     if (live) {
+      if (state !== 'over') drawChips(sy);               // 칩은 흔들림 밖 (HUD처럼 가만히 있는다)
       drawStamp();
       if (state === 'paused') drawPause();
       if (DBG) drawDbg(Dc);
@@ -2898,19 +3149,24 @@ window.LLCore = (() => {
 
   // 7) 가이드 (명세 8.2) — ll-core 함수로 계산, 할당 없음.
   // 내 줄(전 런) · 착지 틱(R1·R2) · '지금' 색(R1) · 다다음 게이트 속 빈 틱(R1). R3는 레일·끝막이·갈매기표뿐 (Q3)
+  // 잡혀 있을 때 '지금 떼면?' — 실제로 놓이는 D(1/16 격자)에서 다음 게이트 도착 때의 슬롯 중심·반열림을 RT_Y·RT_H에 두고
+  // 결과(2 깨끗 · 1 스내그 · 0 충돌, burnIgnore 반영)를 돌려준다. 가이드와 튜토리얼 슬로모션이 같이 쓴다 (S.k + 1 < C.N일 때만)
+  let RT_Y = 0, RT_H = 0;
+  function releaseNow() {
+    const gi = C.list[S.k], gn = C.list[S.k + 1];
+    const Dq = L.q16(gi, Math.max(S.D, S.Dl + L.MIN_RIDE_D));
+    const Da = L.arriveD(gi, Dq, gn);
+    RT_Y = L.slotY(gn, Da); RT_H = L.slotH(gn, Da);
+    if (!S.burnIgnore && gi.las && Dq > gi.Don) return 0;
+    const e = Math.abs(L.slotY(gi, Dq) - RT_Y);
+    return e <= RT_H - L.SHIP_R ? 2 : e <= RT_H + L.SNAG ? 1 : 0;
+  }
   function drawGuides(Dc, sy) {
     if (S.mode >= DEAD) return;
     const lvl = RUNS[runIdx].guide;
     let outc = -1, tk = -1, tickY = 0, tickH = 0;
     if (S.mode === LATCH) {
-      if (S.k + 1 < C.N) {
-        const gi = C.list[S.k], gn = C.list[S.k + 1];
-        const Dq = L.q16(gi, Math.max(S.D, S.Dl + L.MIN_RIDE_D));   // 지금 떼면 실제로 놓이는 D (1/16 격자)
-        const Da = L.arriveD(gi, Dq, gn);
-        tk = S.k + 1; tickY = L.slotY(gn, Da); tickH = L.slotH(gn, Da);
-        if (!S.burnIgnore && gi.las && Dq > gi.Don) outc = 0;
-        else { const e = Math.abs(L.slotY(gi, Dq) - tickY); outc = e <= tickH - L.SHIP_R ? 2 : e <= tickH + L.SNAG ? 1 : 0; }
-      }
+      if (S.k + 1 < C.N) { outc = releaseNow(); tk = S.k + 1; tickY = RT_Y; tickH = RT_H; }
     } else if (S.mode === CRUISE || S.mode === DART) {
       const g = C.list[S.k], cd = L.contactD(S, C);
       tk = S.k; tickY = L.slotY(g, cd); tickH = L.slotH(g, cd);
@@ -3070,6 +3326,85 @@ window.LLCore = (() => {
     }
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
+  // 3) 고스트: INK_SOFT 45% 속 빈 기체 윤곽(4/4 점선)과 꼬리표 (BEST · #1 이름). 플레이어와 겹치면 25%, 끝나면 0.5초에 옅어진다.
+  // 카메라를 함께 쓰므로 화면 x도 60–358 안에 있다. 끝난 고스트는 그 자리(세계 좌표)에 남아 흘러간다
+  function drawGhost(G, endT, tag, Dc, sy) {
+    if (endT > 0.5) return;
+    const x = G.D + G.x - Dc, y = G.y;
+    if (x < -40 || x > W + 40) return;
+    const near = Math.abs(x - S.x) < 34 * MK && Math.abs(y - sy) < 26 * MK;
+    ctx.globalAlpha = (near ? 0.25 : 0.45) * (endT > 0 ? 1 - endT / 0.5 : 1);
+    const bw = 26 * MK, bh = 18 * MK, jx = x + bw / 2 - 1, jl = 10 * MK, jy = 6 * MK;
+    ctx.strokeStyle = PAL.inkSoft; ctx.lineWidth = 2; ctx.setLineDash(DASH_GHOST);
+    ctx.beginPath();
+    ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, 3 * MK);
+    ctx.moveTo(jx, y - jy); ctx.lineTo(jx + jl, y - jy);   // C자 턱
+    ctx.moveTo(jx, y + jy); ctx.lineTo(jx + jl, y + jy);
+    ctx.stroke();
+    ctx.setLineDash(NO_DASH);
+    ctx.font = FONT_LABEL; ctx.fillStyle = PAL.inkSoft; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(tag, x, y - bh / 2 - 4);
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = 1;
+  }
+  function drawGhosts(Dc, sy) {
+    if (gwOn) drawGhost(GW, gwEndT, worldTag, Dc, sy);
+    if (ghostOn) drawGhost(GS, gsEndT, GHOST_TAG, Dc, sy);
+  }
+
+  // 13) 튜토리얼 칩 (명세 8.4): 종이 이름표 + 3px 잉크 테두리 + 3px 잉크 그림자, 모노 굵은 글자.
+  // kind 0 종이 · 1 노랑(지금 떼기) · 2 빨간 글자(사출 팁). side −1이면 기체 위, +1이면 아래 (필드 밖이면 반대쪽).
+  // 글자는 T()가 돌려주는 상수 문자열, 폭은 CHIP_W 캐시 — 그리는 중 할당이 없다
+  function chip(txt, cx, sy, side, kind, finger, alpha) {
+    ctx.font = FONT_CHIP;
+    let cw = CHIP_W.get(txt);
+    if (cw === undefined) { cw = ctx.measureText(txt).width; CHIP_W.set(txt, cw); }
+    const fw = finger ? 24 * PS : 0, tw = cw + 28 * PS + fw, th = 38 * PS, gap = 34 * MK + th / 2;
+    let cy = sy + side * gap;
+    if (cy - th / 2 < 64 || cy + th / 2 > H - 50) cy = sy - side * gap;
+    let x = cx - tw / 2;
+    if (x < 8) x = 8; else if (x + tw > W - 8) x = W - 8 - tw;
+    const y = cy - th / 2;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = PAL.ink; ctx.fillRect(x + 3, y + 3, tw, th);
+    ctx.fillStyle = kind === 1 ? PAL.dot : PAL.paper; ctx.fillRect(x, y, tw, th);
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 3; ctx.strokeRect(x, y, tw, th);
+    if (finger) drawFinger(x + 6 * PS + fw / 2, cy);
+    ctx.fillStyle = kind === 2 ? PAL.hot : PAL.ink;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, x + fw + (tw - fw) / 2, cy + 1);
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = 1;
+  }
+  // 누르는 손가락 그림: 아래를 향한 손끝(둥근 막대) + 누른 자국 두 줄
+  function drawFinger(cx, cy) {
+    const s = PS;
+    ctx.fillStyle = PAL.paper; ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(cx - 5 * s, cy - 13 * s, 10 * s, 18 * s, 5 * s); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 10 * s, cy + 10 * s); ctx.lineTo(cx - 6 * s, cy + 7 * s);
+    ctx.moveTo(cx + 10 * s, cy + 10 * s); ctx.lineTo(cx + 6 * s, cy + 7 * s);
+    ctx.stroke();
+  }
+  // 칩 맥박 (움직임 줄이기 설정이면 멈춘다)
+  function pulseA() { return REDUCED_MOTION ? 1 : 0.72 + 0.28 * Math.sin(animT * 9); }
+  function drawChips(sy) {
+    if (tutOn && S.mode < DEAD) {
+      const x = S.x;
+      if (S.k === 0 && S.mode !== LATCH) {
+        chip(T('howtoLead'), x, sy, -1, 0, false, 1);
+        if (!S.sticky && !S.held && tutT >= TUT_HOLD_T) chip(T('tutHold'), x, sy, 1, 0, true, pulseA());
+      } else if (S.k === 0) {
+        const g = C.list[0];
+        if (S.D >= g.D0 + g.lateMax + L.SNAP_D) chip(T('tutGo'), x, sy, -1, 1, false, 1);   // lo부터
+      } else if (S.k === 1 && S.mode !== LATCH) {
+        if (L.contactD(S, C) - S.D <= L.camV(C, S.D)) chip(T('tutHold'), x, sy, 1, 0, true, pulseA());   // 2번 게이트 1초 전
+      } else if (S.k === 1 && tutClean) chip(T('tutGo'), x, sy, -1, 1, false, 1);
+    }
+    if (ejTipT < 1.6) chip(T('tipEject'), x0Tip(), sy, -1, 2, false, REDUCED_MOTION || ((ejTipT * 5) | 0) % 2 === 0 ? 1 : 0.3);
+  }
+  function x0Tip() { return S.x < 240 ? 240 : S.x; }
+
   // 14) 도장: 빨간 잉크 FINISH, −6° 기울기, 120ms에 1.6→1배
   function drawStamp() {
     if (stampT > 1.4) return;
@@ -3129,6 +3464,10 @@ window.LLCore = (() => {
     L, results: [], perf: { n: 0, sum: 0, max: 0 }, autoDone: '',
     get S() { return S; }, get C() { return C; }, get state() { return state; }, get runIdx() { return runIdx; },
     get hash() { return COURSE_HASH; }, get fxN() { return devFxN; }, fx: DEV_FX,
+    get GS() { return GS; }, get GW() { return GW; }, get ghostOn() { return ghostOn; }, get gwOn() { return gwOn; },
+    get ts() { return curTs; }, get NG_MOVED() { return NG_MOVED; },
+    get tut() { return { on: tutOn, t: tutT, freeze: tutFreeze, clean: tutClean, session: TUT_SESSION, ejTip: ejTipT < 1.6 }; },
+    T: (k) => T(k), shareText: () => buildShareText(), dayLogPayload: () => dayLogPayload(),
     startGame: (ri) => startGame(ri),
   };
   if (DEV) window.__LL = devHook;
@@ -3136,6 +3475,9 @@ window.LLCore = (() => {
   // ---------- UI ----------
   const startScreen = document.getElementById('start-screen');
   const overScreen = document.getElementById('over-screen');
+  // NEON GLIDE에서 넘어온 플레이어: 이번 부팅의 시작 화면에만 종이 칩 (첫 판을 시작하면 사라진다)
+  const ngMovedEl = document.getElementById('ng-moved');
+  if (NG_MOVED) ngMovedEl.classList.remove('hidden');
   applyLang();
   renderRuns();
 
@@ -3202,26 +3544,30 @@ window.LLCore = (() => {
   });
   document.addEventListener('fullscreenchange', () => setTimeout(resize, 150));
 
-  // 어제 세계 랭킹 배지 (락인 인센티브)
+  // 어제 세계 랭킹 배지 (락인 인센티브) — 어제의 ll1 노드를 읽는다 (전환 첫날엔 비어 있어 뜨지 않는다)
   (async () => {
     try {
-      const myName = localStorage.getItem('ng-name');
+      const myName = LS.get('ng-name');
       if (!myName || !LB_URL) return;
-      const yd = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const yd = new Date(Date.parse(dateStr + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
       const rows = await lbAll(yd);
       const idx = rows.findIndex(e => e.n === myName);
       if (idx >= 0) { yRankIdx = idx; document.getElementById('ybadge').textContent = T('yRank').replace('{n}', idx + 1); }
     } catch (_) {}
   })();
 
-  // 오늘 1위 합계를 받아둔다 (고스트 재생은 다음 단계)
+  // 오늘 1위 합계와 그 고스트를 받아둔다. 고스트는 검증(hash6 · 세 로그 재시뮬 합 = s)을 통과할 때만, 내 기록이면 BEST와 겹치므로 생략
   async function loadWorldTop() {
     if (!LB_URL) return;
     try {
       const rows = await lbAll(dateStr);
-      worldTopLoaded = true;
-      if (rows.length) { worldTop = rows[0].s || 0; worldTopName = rows[0].n || ''; }
-      renderRuns();
+      lbCachePut(dateStr, rows);
+      onTodayRows(rows);
+      const top = rows[0];
+      if (top && top.g && top.n !== LS.get('ng-name')) {
+        const logs = validWorldLogs(top);
+        if (logs) { worldLogs = logs; worldTag = '#1 ' + String(top.n).slice(0, 12); }
+      }
     } catch (_) {}
   }
   loadWorldTop();
@@ -3233,11 +3579,14 @@ window.LLCore = (() => {
     runIdx = ri;
     C = courses[ri];
     courseMax = courseMaxes[ri];
-    // 첫 판(튜토리얼 키 없음)의 RUN 1은 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다
-    L.resetState(S, C, !localStorage.getItem('ll-tut') && ri === 0);
+    // 첫 판(튜토리얼 키 없음)의 RUN 1은 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다 + 튜토리얼 칩·정지·슬로모션
+    L.resetState(S, C, !LS.get('ll-tut') && ri === 0);
+    tutOn = S.tut === 1; tutT = 0; tutFreeze = false; tutClean = false; curTs = 1;
+    ghostsForRun(ri);                                    // 내 베스트·오늘 1위 고스트를 같은 코스에 싣는다
     resetRunFx();
     trPush(S.D + HX, S.y, 0);                            // 궤적의 출발점 = 순항 중인 기체
     iqLen = 0; pauseLatched = false;
+    ngMovedEl.classList.add('hidden');                   // 옛 이름 안내는 시작 화면에서 한 번만
     apLen = 0; apHeld = false; apGate = -1;
     if (AUTOPLAY) apPush(L.START_D + 1, 1);
     lastPhys = physHeld();
@@ -3264,14 +3613,44 @@ window.LLCore = (() => {
   });
   document.getElementById('btn-runs').addEventListener('pointerdown', e => e.stopPropagation());
 
-  // ---------- 점수 공유 ----------
-  document.getElementById('btn-share').addEventListener('click', async e => {
-    e.stopPropagation();
+  // ---------- 점수 공유 (명세 8.5·12.4) ----------
+  // 회로 기판 공유 카드: 오늘 달린 런마다 한 줄, 접촉마다 한 글자 (피니시 게이트까지), 완주면 🏁.
+  //  ┃ 깨끗한 잡기 · ╋ LAST CALL/HOT 놓기나 ROW를 낸 잡기 · ━ 풀린 통과 · ╎ 스내그·사출 · ✕ 충돌
+  // 공유하는 순간에만 만든다: 런마다 저장된 베스트 로그를 RS로 다시 돌려 코어가 적은 접촉 표시(cf)를 읽는다
+  const GLYPH = [];
+  GLYPH[L.CF_LATCH] = '┃'; GLYPH[L.CF_SKILL] = '╋'; GLYPH[L.CF_PASS] = '━'; GLYPH[L.CF_SNAG] = '╎'; GLYPH[L.CF_CRASH] = '✕';
+  function glyphLine(ri, G) {
+    let s = 'R' + (ri + 1) + ' ';
+    const m = Math.min(G.cfN, courses[ri].len);
+    for (let j = 0; j < m; j++) s += GLYPH[G.cf[j]] || '';
+    return s + (G.finished ? '🏁' : '');
+  }
+  function shareGlyphs() {
+    const lines = [];
+    for (let i = 0; i < RUN_N; i++) {
+      const log = bestLog(i);
+      if (!log) continue;
+      const n = L.decodeRun(log, RBUF);
+      if (n <= 0) continue;
+      L.simulateRun(courses[i], RBUF, n, RS);
+      lines.push(glyphLine(i, RS));
+    }
+    // 저장된 로그가 하나도 없으면(저장 실패 등) 방금 달린 런이라도
+    if (!lines.length && lastRun && S.cfN) lines.push(glyphLine(runIdx, S));
+    return lines.join('\n');
+  }
+  function buildShareText() {
     // 어디서 플레이하든(포털 임베드 포함) 공유는 항상 대표 주소로 보낸다.
     // 실행 주소를 쓰면 포털 도메인이나 옛 주소가 퍼진다.
-    let text = T('shareText').replace('{date}', dateStr).replace('{score}', submitScore);
+    const glyphs = shareGlyphs();
+    let text = T('shareText').replace('{date}', dateStr).replace('{score}', dailyTotal());
+    text = glyphs ? text.replace('{glyphs}', glyphs) : text.replace('{glyphs}\n', '');
     // 대표 주소가 비어 있으면(포털 빌드) 꼬리 '👉 {url}'을 통째로 뗀다
-    text = SITE_URL ? text.replace('{url}', SITE_URL) : text.replace(/\s*👉\s*\{url\}/, '');
+    return SITE_URL ? text.replace('{url}', SITE_URL) : text.replace(/\s*👉\s*\{url\}/, '');
+  }
+  document.getElementById('btn-share').addEventListener('click', async e => {
+    e.stopPropagation();
+    const text = buildShareText();
     try {
       if (navigator.share) {
         await navigator.share({ text });
