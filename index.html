@@ -26,6 +26,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NEON GLIDE">
 <style>
+  /* LATCHLINE 팔레트 (모눈종이 플로터) — 캔버스의 PAL과 같은 값 */
+  :root {
+    --paper: #EFE8DA; --paper-dk: #E3DAC7; --ink: #1E1A16; --ink-soft: #6E655A;
+    --wall: #2B55B5; --wall-dk: #1E3F8A; --dot: #F3B71F; --hot: #C8321F;
+    --font-display: "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body {
     width: 100%; height: 100%;
@@ -102,34 +109,29 @@
     display: flex; justify-content: center;
     pointer-events: none; z-index: 5;
   }
-  #hud span {
-    font-size: 34px; font-weight: 800; color: #fff;
-    text-shadow: 0 0 16px #00f0ff;
+  /* HUD (명세 8.1): 굵은 잉크 점수 · 종이 배율 배지(잉크 테두리 + 3px 잉크 그림자, ×10은 노랑) · 모노 게이트 표시 */
+  #hud span:empty { display: none; }
+  #score-live {
+    font: 900 34px var(--font-display);
+    color: var(--ink); line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
   #mult-badge {
-    font-size: 20px !important;
-    color: #ffe14d !important;
-    text-shadow: 0 0 12px rgba(255, 225, 77, 0.9) !important;
-    margin-left: 10px;
+    font: 900 18px var(--font-mono);
+    color: var(--ink); background: var(--paper);
+    border: 2px solid var(--ink); border-radius: 3px;
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 3px 8px; line-height: 1.1;
+    margin-left: 12px;
     align-self: flex-start;
+    transition: transform .12s ease;
   }
-  #mult-badge.fever {
-    color: #ffc93c !important;
-    text-shadow: 0 0 16px rgba(255, 201, 60, 0.95) !important;
-    animation: feverPulse 0.5s infinite alternate;
-  }
-  /* ×10 = 방패 보유. 꼬리와 같은 무지개로 묶어 둔다 */
-  #mult-badge.max {
-    color: #ff2df7 !important;
-    text-shadow: 0 0 18px #ff2df7 !important;
-    animation: maxHue 0.9s linear infinite;
-  }
-  @keyframes maxHue { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+  /* ×10 = 방패 보유: 노란 바탕 */
+  #mult-badge.max { background: var(--dot); }
+  #mult-badge.pop { transform: scale(1.18); }
   #gate-badge {
-    font-size: 22px !important;
-    font-weight: 800;
-    color: #7ff5ff !important;
-    text-shadow: 0 0 10px rgba(0, 240, 255, 0.9) !important;
+    font: 700 15px var(--font-mono);
+    color: var(--ink-soft);
     margin-left: 12px;
     align-self: center;
   }
@@ -138,7 +140,7 @@
     font-size: 22px;
     animation: feverPulse 0.4s infinite alternate;
   }
-  #new-best.hidden, #rank-hint.hidden, #btn-install.hidden, #privacy-box.hidden { display: none; }
+  #new-best.hidden, #rank-hint.hidden, #tip-line.hidden, #btn-install.hidden, #privacy-box.hidden { display: none; }
   /* 개인정보 안내는 항상 보이되, 시작 버튼의 시선을 뺏지 않도록 작고 조용하게 */
   .linky {
     background: none; border: none; box-shadow: none;
@@ -271,6 +273,9 @@
   #medal-line { font-size: 19px; font-weight: 800; color: #ffe14d; }
   #medal-line.hidden, #overdrive-line.hidden { display: none; }
   #overdrive-line { color: #ff8df9; }
+  /* 게임오버 통계 줄(언어 무관, 모노)과 충돌 팁 */
+  #stats-line { font-family: var(--font-mono); font-size: 12px; letter-spacing: .02em; }
+  #tip-line { color: var(--dot); font-weight: 700; }
   #ybadge { font-size: 14px; color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
   /* 회전 컨테이너: 세로로 들면 게임 전체를 가로로 회전시켜 화면을 꽉 채움 */
   #rotator { position: fixed; inset: 0; overflow: hidden; }
@@ -306,9 +311,9 @@
     #lb-list { max-height: 108px; line-height: 1.55; }
     #lb-name, #lb-send { font-size: 12.5px; padding: 6px 9px; }
     #hud { top: 8px; }
-    #hud span { font-size: 24px; }
-    #mult-badge { font-size: 15px !important; }
-    #gate-badge { font-size: 12px !important; }
+    #score-live { font-size: 24px; }
+    #mult-badge { font-size: 14px; padding: 2px 6px; }
+    #gate-badge { font-size: 11px; }
     #mute { font-size: 20px; top: 8px; right: 12px; }
     #pause-btn { font-size: 19px; top: 8px; right: 46px; }
     #lang { top: 8px; left: 8px; font-size: 12px; padding: 3px 5px; }
@@ -390,12 +395,6 @@
   <div class="legal hidden" id="privacy-box"><span id="privacy-text"></span></div>
 </div>
 
-<div class="overlay hidden" id="revive-screen">
-  <div class="big-score" id="revive-count">3</div>
-  <button id="btn-revive"></button>
-  <button class="ghost" id="btn-skip-revive"></button>
-</div>
-
 <div class="overlay hidden" id="over-screen">
   <div id="over-left">
     <div class="sub" id="over-label"></div>
@@ -403,6 +402,8 @@
     <div class="big-score" id="final-score">0</div>
     <div class="best" id="best-over"></div>
     <div class="sub" id="reached-line"></div>
+    <div class="sub" id="stats-line"></div>
+    <div class="sub hidden" id="tip-line"></div>
     <div id="medal-line"></div>
     <div class="sub" id="overdrive-line"></div>
     <div class="sub" id="rank-line"></div>
@@ -1122,26 +1123,30 @@ window.LLCore = (() => {
 (() => {
   'use strict';
 
-  // ---------- 데일리 시드 (UTC 00:00 기준: 전 세계가 같은 날 같은 코스) ----------
-  const dateStr = new Date().toISOString().slice(0, 10);
+  // ---------- LATCHLINE 코어 ----------
+  // 코스·판정·점수·리플레이는 전부 ll-core(LLCore)가 한다. 이 스크립트는 입력·그리기·화면·저장만 맡는다.
+  const L = window.LLCore;
+  const { HX, EX, CRUISE, DART, LATCH, DEAD, DONE } = L;
+  const RUNS = L.RUNS;
 
-  function hashStr(s) {
-    let h = 2166136261 >>> 0;
-    for (let i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return h >>> 0;
-  }
-  function mulberry32(seed) {
-    let a = seed >>> 0;
-    return () => {
-      a = (a + 0x6D2B79F5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
+  // ---------- 대표 주소 ----------
+  // 공유 문구의 {url}. Arcade 빌드는 이 줄을 플랫폼 주소로 바꾼다 (명세 16장 앵커)
+  const SITE_URL = 'https://neon.habitschool.kr/';
+
+  // ---------- 개발용 주소 매개변수 (file: · localhost에서만) ----------
+  // ?date=YYYY-MM-DD 다른 날 코스 · ?dbg=1 황금 놓기·창·폴백·해시 · ?autoplay=ref REF 봇이 사람과 같은 입력 경로로 플레이 · ?fps=50 프레임 제한
+  // 하나라도 쓰면 점수 제출(과 익명 가입)을 끈다 — 개발 중 기록이 실제 리더보드에 섞이지 않게
+  const DEV_HOST = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const QS = DEV_HOST ? new URLSearchParams(location.search) : null;
+  const DEV_DATE = QS && /^\d{4}-\d{2}-\d{2}$/.test(QS.get('date') || '') ? QS.get('date') : '';
+  const DBG = !!QS && QS.get('dbg') === '1';
+  const AUTOPLAY = !!QS && QS.get('autoplay') === 'ref';
+  const FPS_CAP = QS ? Math.max(0, Math.min(240, +QS.get('fps') || 0)) : 0;
+  const DEV = !!(DEV_DATE || DBG || AUTOPLAY || FPS_CAP);
+  const NO_SUBMIT = DEV;
+
+  // ---------- 데일리 시드 (UTC 00:00 기준: 전 세계가 같은 날 같은 코스) ----------
+  const dateStr = DEV_DATE || new Date().toISOString().slice(0, 10);
 
   // ---------- 다국어 ----------
   const I18N = {
@@ -1168,6 +1173,8 @@ window.LLCore = (() => {
       medalLine: '{icon} {name}', nextMedal: '{n} pts to {name}',
       m1: 'Bronze', m2: 'Silver', m3: 'Gold', m4: 'Platinum',
       clearStreak: '🏁 {n}-day clear streak!', calLabel: 'LAST 14 DAYS',
+      tipMiss: 'Let go when your line points into the next slot.', tipBurn: 'Red line = laser deadline. Let go before you reach it.', tipEject: 'Let go before the red line!',
+      tutHold: 'HOLD', tutGo: 'LET GO', tutResume: 'HOLD to resume',
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
@@ -1193,6 +1200,8 @@ window.LLCore = (() => {
       medalLine: '{icon} {name}', nextMedal: '{name}까지 {n}점',
       m1: '브론즈', m2: '실버', m3: '골드', m4: '플래티넘',
       clearStreak: '🏁 {n}일 연속 완주!', calLabel: '최근 14일',
+      tipMiss: '선이 다음 슬롯을 가리킬 때 손을 떼세요.', tipBurn: '빨간 선은 레이저 마감선이에요. 닿기 전에 떼세요.', tipEject: '빨간 선 전에 떼세요!',
+      tutHold: '누르고 있기', tutGo: '지금 떼기', tutResume: '눌러서 계속',
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
@@ -1299,8 +1308,6 @@ window.LLCore = (() => {
     document.getElementById('lb-title').textContent = T('lbTitle');
     document.getElementById('lb-name').placeholder = T('yourName');
     document.getElementById('lb-send').textContent = T('submit');
-    document.getElementById('btn-revive').textContent = T('revive');
-    document.getElementById('btn-skip-revive').textContent = T('skipRevive');
     // 설치 버튼은 beforeinstallprompt 때 한 번만 채워지므로 언어를 바꾸면 옛 문구가 남는다
     const ibtn = document.getElementById('btn-install');
     if (!ibtn.classList.contains('hidden')) ibtn.textContent = T('install');
@@ -1329,9 +1336,27 @@ window.LLCore = (() => {
     localStorage.setItem('ng-streak', JSON.stringify({ last: dateStr, n: streakN }));
   } catch (_) {}
 
+  // ---------- 색 (명세 10장 '모눈종이 플로터') ----------
+  // 모든 색은 여기 한 곳에만 둔다 (CSS :root 변수와 같은 값) — 나중에 어두운 팔레트로 통째로 바꿔 끼울 수 있게
+  const PAL = {
+    paper: '#EFE8DA', paperDk: '#E3DAC7', ink: '#1E1A16', inkSoft: '#6E655A',
+    wall: '#2B55B5', wallDk: '#1E3F8A', dot: '#F3B71F', hot: '#C8321F',
+  };
+  // 모눈 잉크 농도: 보통 7%(굵은 선 13%), 오버드라이브 10%(16%)
+  const GRID_A = 0.07, GRID_MAJOR_A = 0.13, GRID_OD_A = 0.10, GRID_OD_MAJOR_A = 0.16;
+  const GRID_STEP = 48, GRID_MAJOR = 192;
+  // 입자·팝업 색 번호 → 색 (그릴 때 색별로 묶는다)
+  const C_INK = 0, C_HOT = 1, C_DOT = 2, C_SOFT = 3;
+  const PCOL = [PAL.ink, PAL.hot, PAL.dot, PAL.inkSoft];
+  const FONT_DISPLAY = '"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif';
+  const FONT_MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+  // 점선 모양은 미리 만든 배열만 쓴다 (setLineDash가 그릴 때마다 새 배열을 만들지 않게)
+  const NO_DASH = [], DASH_RED = [8, 6], DOTS = [2, 6], DOTS_FINE = [2, 4], DASH_YEL = [10, 6];
+
   // ---------- 캔버스 ----------
   const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
+  // 불투명 캔버스 — 종이가 늘 필드를 다 덮으므로 알파 합성을 건너뛴다
+  const ctx = canvas.getContext('2d', { alpha: false });
   // 가상 해상도(플레이 필드)를 고정 → 세로·가로·어떤 화면이든 난이도 동일
   const VW = 1280, VH = 720;
   let W = VW, H = VH, DPR = 1;
@@ -1339,6 +1364,63 @@ window.LLCore = (() => {
   let rotated = false;                                  // 세로 화면에서 게임을 90° 회전해 가로로 표시
   const isTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
   const rotatorEl = document.getElementById('rotator');
+  // 종이 + 모눈: (1280+192)×720을 화면 배율로 resize()에서만 굽고, 매 프레임 −(D mod 192)에 한 장 붙인다.
+  // 오버드라이브는 모눈이 진한 판을 따로 구워 둔다
+  const bgCan = document.createElement('canvas'), bgCtx = bgCan.getContext('2d', { alpha: false });
+  const bgCanOD = document.createElement('canvas'), bgCtxOD = bgCanOD.getContext('2d', { alpha: false });
+  // 화면 크기에 따라 resize()에서만 다시 정하는 값들 (그리기는 읽기만 한다) — WIREBELL에서 옮겨 왔다
+  //  MK: 표식 배율 — 폰(vscale≈0.54)에서 표식이 점처럼 보이지 않게 CSS 기준 크기를 지켜 준다 (데스크톱은 1)
+  //  STR_LW: 가는 선 굵기 — 가상 1.5px는 폰에서 0.8 CSS px라 흐릿했다. 최소 1.3 CSS px
+  //  HUD_HALF: 화면 위 DOM HUD(점수·배율·게이트)가 덮는 가운데 폭의 절반 (가상 좌표) — 그 아래로는 위쪽 글자를 내린다
+  //  FONT_POP: 팝업 글꼴 — 폰에서도 CSS 기준 16px 안팎이 되게. PS는 팝업 상자 배율
+  let MK = 1, STR_LW = 1.5, HUD_HALF = 200, PS = 1, FRAME_W = 3;
+  let FONT_POP = '900 22px ' + FONT_DISPLAY, FONT_PTS = '800 15px ' + FONT_MONO, FONT_PILL = '700 13px ' + FONT_MONO;
+  let FONT_LABEL = '700 10px ' + FONT_MONO, FONT_GAUGE = '800 13px ' + FONT_MONO, FONT_STAMP = '900 64px ' + FONT_DISPLAY;
+  let FONT_PAUSE = '900 44px ' + FONT_DISPLAY, FONT_CHIP = '800 18px ' + FONT_MONO, FONT_STENCIL = '900 13px ' + FONT_MONO;
+  let FONT_XN = '900 15px ' + FONT_MONO, PTS_DW = 9;
+  const FONT_DBG = '600 12px ' + FONT_MONO;
+  // 팝업 단어 폭 캐시 — 단어는 상수 문자열뿐이라 크기가 한정된다 (resize 때 비운다)
+  const WORD_W = new Map(), CHIP_W = new Map();
+  // 빗금(45°)·체커 무늬: 8×8 · 18×18 오프스크린 캔버스에서 한 번 만든다
+  let hatchHot = null, checkerPat = null;
+  function makeHatch(col, lw) {
+    const c = document.createElement('canvas'); c.width = c.height = 8;
+    const x = c.getContext('2d');
+    x.strokeStyle = col; x.lineWidth = lw; x.lineCap = 'square';
+    x.beginPath(); x.moveTo(-2, 10); x.lineTo(10, -2); x.moveTo(-2, 2); x.lineTo(2, -2); x.moveTo(6, 10); x.lineTo(10, 6);
+    x.stroke();
+    return ctx.createPattern(c, 'repeat');
+  }
+  function makeChecker() {
+    const c = document.createElement('canvas'); c.width = c.height = 18;
+    const x = c.getContext('2d');
+    x.fillStyle = PAL.paper; x.fillRect(0, 0, 18, 18);
+    x.fillStyle = PAL.ink; x.fillRect(0, 0, 9, 9); x.fillRect(9, 9, 9, 9);
+    return ctx.createPattern(c, 'repeat');
+  }
+  // 종이 한 판 굽기: s = 기기 픽셀/가상 픽셀
+  function bakePaper(c, x, s, aMinor, aMajor) {
+    const bw = Math.max(1, Math.ceil((W + GRID_MAJOR) * s)), bh = Math.max(1, Math.ceil(H * s));
+    c.width = bw; c.height = bh;
+    x.setTransform(s, 0, 0, s, 0, 0);
+    x.fillStyle = PAL.paper; x.fillRect(0, 0, W + GRID_MAJOR, H);
+    x.strokeStyle = PAL.ink;
+    for (let pass = 0; pass < 2; pass++) {
+      x.globalAlpha = pass ? aMajor : aMinor;
+      x.lineWidth = (pass ? 1.6 : 1) / s;
+      x.beginPath();
+      for (let gx = 0; gx <= W + GRID_MAJOR; gx += GRID_STEP) {
+        if ((gx % GRID_MAJOR === 0) !== !!pass) continue;
+        x.moveTo(gx, 0); x.lineTo(gx, H);
+      }
+      for (let gy = 0; gy <= H; gy += GRID_STEP) {
+        if ((gy % GRID_MAJOR === 0) !== !!pass) continue;
+        x.moveTo(0, gy); x.lineTo(W + GRID_MAJOR, gy);
+      }
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+  }
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 1.25);   // 픽셀 수를 줄여 렌더 부담 완화
     // 터치 기기 + 세로 화면이면 회전 (전체화면 가로 잠금이 걸리면 화면이 가로가 되어 자동 해제)
@@ -1354,374 +1436,101 @@ window.LLCore = (() => {
     voffX = (cssW - VW * vscale) / 2;
     voffY = (cssH - VH * vscale) / 2;
     document.body.classList.toggle('landscape', cssW > cssH * 1.15);   // 게임오버 2단 분할 여부
-    // 그라데이션 캐싱 (매 프레임 재생성 방지)
-    bgGradDev = ctx.createLinearGradient(0, 0, 0, cssH);
-    bgGradDev.addColorStop(0, '#0a0220'); bgGradDev.addColorStop(0.6, '#05010f'); bgGradDev.addColorStop(1, '#120432');
-    bgGradField = ctx.createLinearGradient(0, 0, 0, H);
-    bgGradField.addColorStop(0, '#0a0220'); bgGradField.addColorStop(0.6, '#05010f'); bgGradField.addColorStop(1, '#120432');
+    const vs = Math.max(vscale, 0.05);                 // 크기 0인 순간(숨은 iframe 등)에도 나눗셈이 터지지 않게
+    MK = Math.min(1.5, Math.max(1, 0.75 / vs));
+    STR_LW = Math.max(1.5, 1.3 / vs);
+    PS = 1 / Math.max(Math.min(vs, 1), 0.65);
+    FRAME_W = 3 / vs;                                  // 필드 테두리 = CSS 3px
+    FONT_POP = '900 ' + Math.round(22 * PS) + 'px ' + FONT_DISPLAY;
+    FONT_PTS = '800 ' + Math.round(15 * PS) + 'px ' + FONT_MONO;
+    FONT_PILL = '700 ' + Math.round(13 * MK) + 'px ' + FONT_MONO;
+    FONT_LABEL = '700 ' + Math.round(10 * MK) + 'px ' + FONT_MONO;
+    FONT_GAUGE = '800 ' + Math.round(13 * MK) + 'px ' + FONT_MONO;
+    FONT_STENCIL = '900 ' + Math.round(13 * MK) + 'px ' + FONT_MONO;
+    FONT_XN = '900 ' + Math.round(15 * MK) + 'px ' + FONT_MONO;
+    FONT_STAMP = '900 ' + Math.round(64 * Math.min(PS, 1.3)) + 'px ' + FONT_DISPLAY;
+    FONT_PAUSE = '900 ' + Math.round(44 * Math.min(PS, 1.3)) + 'px ' + FONT_DISPLAY;
+    FONT_CHIP = '800 ' + Math.round(18 * PS) + 'px ' + FONT_MONO;
+    // HUD는 가운데 정렬된 글자 셋이다. 가장 길 때(5자리 점수 · MAX ×10 · R2 🏁 OVERDRIVE 12/12)의 폭을 글자 크기에서 어림한다 —
+    // 달리는 도중에 DOM 크기를 읽으면 강제 레이아웃이 생기므로 여기서 한 번만.
+    const hudEl = document.getElementById('score-live');
+    const hudFs = (hudEl && parseFloat(getComputedStyle(hudEl).fontSize)) || 34;
+    HUD_HALF = (hudFs * 5.4 + 28) / vs;
+    // 종이 굽기 (기기 픽셀 그대로 — 붙일 때 다시 늘어나지 않게)
+    const s = DPR * vs;
+    bakePaper(bgCan, bgCtx, s, GRID_A, GRID_MAJOR_A);
+    bakePaper(bgCanOD, bgCtxOD, s, GRID_OD_A, GRID_OD_MAJOR_A);
+    if (!hatchHot) { hatchHot = makeHatch(PAL.hot, 1.6); checkerPat = makeChecker(); }
+    WORD_W.clear(); CHIP_W.clear();
+    ctx.font = FONT_PTS;
+    PTS_DW = ctx.measureText('0').width;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  let bgGradDev = null, bgGradField = null;
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 100));
   resize();
 
+  // ---------- 미리 만든 문자열 (그리는 중에 문자열을 새로 만들지 않게) ----------
+  const PLUS_STR = [];
+  for (let i = 0; i <= 1500; i++) PLUS_STR.push('+' + i);
+  function plusStr(n) { return n >= 0 && n <= 1500 ? PLUS_STR[n] : '+' + n; }
+  // 늘이기 게이지 눈금 ×1.0 … ×2.5 (지금 놓으면 1 + q)
+  const DF_STR = [];
+  for (let i = 0; i <= 25; i++) DF_STR.push('×' + (1 + i / 10).toFixed(1));
+  const XN_STR = [], STRAIGHT_STR = [];
+  for (let i = 0; i <= 64; i++) { XN_STR.push('×' + i); STRAIGHT_STR.push('STRAIGHT ×' + i); }
+  // 배율 배지: ×m + 체인 점(다음 단계까지 0~2) · ×10은 MAX
+  const MULT_STR = [];
+  for (let m = 0; m <= 9; m++) { const row = []; for (let p = 0; p < 3; p++) row.push('×' + m + (p ? ' ' + '•'.repeat(p) : '')); MULT_STR.push(row); }
+  const MULT_MAX = 'MAX ×10';
+  const COS30 = 0.8660254037844387, SIN30 = 0.5, COS15 = 0.9659258262890683, SIN15 = 0.25881904510252074;
+
   // ---------- 상태 ----------
-  const NEONS = ['#00f0ff', '#ff2df7', '#ffe14d', '#39ff88', '#6a5bff'];
-  // 점수 체계가 바뀌어 옛 기록과 자릿수가 다르므로 키를 분리한다
-  let state = 'idle';            // idle | play | over
-  let gates = [], particles = [], coins = [], popups = [];
-  let stars = seededStars(mulberry32(hashStr('STARS:' + dateStr)));
-  let player, speed, score, dist, holding, elapsed;
-  // 상승 반응. 예전엔 누르든 떼든 같은 계수(3.6)를 써서, 전속 하강 중에 누르면
-  // 하강이 멈추기까지만 193ms가 걸렸다 — 150ms짜리 짧은 탭은 끝까지 떨어지기만 해서
-  // '클릭이 안 먹었다'가 된다. 올라가는 쪽만 빠르게 물리고, 떨어지는 쪽은 활공 느낌을 남긴다.
-  const LIFT_K = 9, FALL_K = 4.2;
-  // 프레임과 프레임 사이에 눌렀다 뗀 탭은 update()가 영영 못 본다 — 최소 상승 시간을 보장한다
-  const HOLD_MIN = 0.09;
-  let holdMin = 0;
-  let gatesPassed = 0, mult = 1;
-  let shakeT = 0;
-  // ---------- 점수 배분 ----------
-  // 예전에는 점수의 63%가 '게이트를 그냥 지나가기'였다. 오래 버티는 사람이 이기는 구조라
-  // 가장 안전하고 지루한 플레이가 최적해였다. 이제 기본 통과는 거의 점수를 주지 않고
-  // 아슬아슬한 라인·레이저 관통·부스트 통과 같은 실력 플레이가 점수를 만든다.
-  const SC_GATE = 6, SC_STAR = 20, SC_CLOSE = 14, SC_THREAD = 30, SC_BOOST = 10;
-  // 체인은 실력 플레이 3번에 ★ 한 단계. 밋밋하게 지나가면 1씩 깎이므로
-  // 절반 넘게 붙어서 달려야 배율이 오른다 — 안전 운전만으로는 ×10에 닿지 않는다.
-  // 실력 +2 · 별 +1 · 밋밋한 통과 −1, 3점마다 한 단계.
-  // 예전엔 실력도 +1이라 깎이는 쪽과 1:1이었다. 게이트 절반을 아슬아슬하게 붙어도
-  // 체인이 제자리였고, ×10에 필요한 27점은 사실상 닿을 수 없는 숫자였다.
-  const CHAIN_PER_LEVEL = 3, CHAIN_PENALTY = 1, CHAIN_SKILL = 2;
-  function multOf(c) { return 1 + Math.min(9, (c / CHAIN_PER_LEVEL) | 0); }
-  let chain = 0;                           // 연속 실력 플레이 카운터 (= 배율의 원천)
-  // ×10에 올라서면 잠깐은 무지개를 붙잡아 둔다. 예전엔 체인 27에서 ×10이 켜지고
-  // 바로 다음 평범한 통과에 26 → ×9가 되어 꼬리·오라·방패가 한꺼번에 꺼졌다 —
-  // 보상이 켜졌다는 걸 알아차릴 시간조차 없었고, 벽에 닿을 때쯤엔 방패도 이미 없었다.
-  const MAX_HOLD = 6;
-  let maxHoldT = 0;
-  // 체인에서 배율을 다시 계산한다. 실력으로 27을 넘긴 순간마다 보유 시간을 갱신하고,
-  // 보유 중에는 체인이 깎여도 ×10을 바닥으로 받쳐 준다.
-  function syncMult() {
-    const raw = multOf(chain);
-    if (raw >= 10) maxHoldT = MAX_HOLD;
-    return maxHoldT > 0 ? Math.max(10, raw) : raw;
-  }
-  let finished = false, clearTime = 0, officialScore = 0;   // 피니시 라인 통과 기록
-  let cleanGates = 0;                      // 노미스로 지나온 게이트 수 (연출용)
-  let speedF = 1;                          // 브레이크/부스트 속도 배율
-  let keyThrottle = 0, mouseBrake = false, touchBrake = false, touchBoost = false;
-  let energy = 100;                        // 가감속 에너지 (부스트/브레이크 소모, 순항 시 회복)
-  let invulnT = 0;                         // MAX 방패 발동 후 무적 시간
-  // MAX 모드(×10) 방패: 벽 −10★, 레이저 −5★ 하며 살아남기. 방패 발동 성공 시 true
-  // 방패를 쓰면 체인이 0으로 날아가 ×1이 됐다 — 한 번 살아나고도 남는 게 없었다.
-  // 이제 ×5 선에서 멈추니, 살아난 뒤에도 다시 쌓아 올릴 발판이 남는다.
-  const SHIELD_FLOOR = CHAIN_PER_LEVEL * 4;
-  function maxShield(cost) {
-    if (mult < 10) return false;
-    maxHoldT = 0;                          // 방패를 썼으면 보유 시간도 여기서 끝난다
-    chain = Math.max(SHIELD_FLOOR, chain - cost * CHAIN_PER_LEVEL);
-    mult = multOf(chain);
-    updateHud();
-    popup(player.x + 22, player.y - 42, '🛡 −' + cost + '★', '#ffe14d');
-    burst(player.x, player.y, '#ffe14d', 18);
-    invulnT = cost >= 10 ? 1.1 : 0.8;
-    shakeT = 0.22;
-    return true;
-  }
-  let gateSeq = 0;                         // 코스에서 다음에 투입할 게이트 번호
-  let reviveUsed = false, reviveTimer = null;
+  let state = 'idle';            // idle | play | paused | over
+  // 기체 상태는 코어의 S 하나뿐이다 (화면 x는 언제나 D에서 유도된다). RS는 게임오버 때 자기 로그를 다시 돌려 보는 검증용
+  const S = L.newState(true), RS = L.newState(false);
+  const RBUF = new Uint8Array(512);
   let lastRun = null, yRankIdx = -1;       // 언어 재적용용 마지막 게임오버 데이터
-  let submitScore = 0;                     // 리더보드에 올라가는 공식 점수 (피니시 라인 기준)
-  const BESTG_KEY = 'neonglide-bestg-' + dateStr;
+  let submitScore = 0;                     // 리더보드에 올라가는 공식 점수 (오늘 세 런 최고점의 합)
+  let worldTop = 0, worldTopName = '', worldTopLoaded = false;   // 오늘 세계 1위 합계
+  const BESTG_KEY = 'll-bestg-' + dateStr;
   let bestG = +(localStorage.getItem(BESTG_KEY) || 0);   // 오늘 최고 도달 게이트
-  function throttleNow() {
-    const want = keyThrottle !== 0 ? keyThrottle : (mouseBrake || touchBrake ? -1 : (touchBoost ? 1 : 0));
-    return (want !== 0 && energy <= 0) ? 0 : want;   // 에너지 소진 시 순항 강제
-  }
-
-  function updateHud() {
-    document.getElementById('score-live').textContent = score;
-    const badge = document.getElementById('mult-badge');
-    const dots = '•'.repeat(chain % CHAIN_PER_LEVEL);
-    badge.textContent = mult >= 10 ? '🛡 ×' + mult
-      : (mult > 1 ? '×' + mult + (dots ? ' ' + dots : '') : dots);
-    badge.classList.toggle('fever', mult >= 5);
-    badge.classList.toggle('max', mult >= 10);
-    document.getElementById('gate-badge').textContent =
-      gatesPassed >= CUR.len ? 'R' + (runIdx + 1) + ' 🏁 OVERDRIVE ' + (gatesPassed - CUR.len)
-      : (gatesPassed > 0 ? 'R' + (runIdx + 1) + '  ' + gatesPassed + ' / ' + CUR.len : '');
-  }
-  function popup(x, y, txt, color) {
-    popups.push({ x, y, txt, color, life: 0.9 });
-  }
-
-  function seededStars(seedRng) {
-    const arr = [];
-    for (let i = 0; i < 58; i++) {
-      arr.push({
-        x: seedRng() * 1.2, y: seedRng(),
-        r: 0.6 + seedRng() * 1.6,
-        depth: 0.15 + seedRng() * 0.55,
-        tw: seedRng() * Math.PI * 2
-      });
-    }
-    return arr;
-  }
 
   // ---------- 오늘의 세 코스 ----------
-  // 예전에는 플레이 도중에 게이트를 하나씩 만들면서 그 순간의 speed·gatesPassed를 읽었다.
-  // 그래서 브레이크를 많이 쓰면 분기가 달라져 rng() 호출 횟수가 바뀌고 시드 스트림이
-  // 어긋났다 — 같은 날짜인데도 주행 방식에 따라 65개 게이트 중 58개가 달랐다.
-  // 이제 런이 시작되기 전에 코스 전체를 한 번에 만든다. 누가 어떻게 달리든 완전히 동일하다.
-  //
-  // 하루에 난이도가 다른 세 런을 둔다. RUN 1은 라인을 익히는 워밍업, RUN 2가 본편,
-  // RUN 3는 짧고 잔혹한 클라이맥스다. RUN 3를 RUN 2보다 짧게 둔 건 의도적이다 —
-  // 어렵고 긴 코스는 죽을 때 되돌아가는 비용이 커서 재도전을 포기하게 만든다.
-  // 세 코스 모두 '날짜 + 런 번호' 시드로 미리 만들어지므로 전 세계가 같은 셋을 달린다.
-  const RUNS = [
-    // 수치는 봇 4종(가운데 주행 / 가장자리 / +부스트 / 레이저 관통)으로 실제 주행을
-    // 측정해 맞췄다. 네 봇 모두 세 런을 1회에 완주하고, 총점은 5,783 ~ 25,925로
-    // 4.5배 벌어진다 — 완주 자체는 누구나, 점수는 실력이 가른다.
-    { key: 'r1', len: 26, s0: 195, s1: 380, h0: 190, h1: 132, c0: 1.48, c1: 1.14,
-      gap2: 11, gap3: 999, mover: 18, pulse: 999, laser: 999, dens: 0.55 },
-    { key: 'r2', len: 50, s0: 225, s1: 480, h0: 172, h1: 108, c0: 1.50, c1: 1.06,
-      gap2: 10, gap3: 34, mover: 14, pulse: 28, laser: 22, dens: 0.85 },
-    { key: 'r3', len: 40, s0: 270, s1: 500, h0: 162, h1: 104, c0: 1.42, c1: 1.04,
-      gap2: 6, gap3: 20, mover: 10, pulse: 12, laser: 12, dens: 0.90 },
-  ];
+  // 세 코스는 시작할 때 한 번에 만든다 (ll-core buildCourse: 날짜 + 런 키 시드, 오버드라이브 12게이트 포함).
+  // 런 선택 화면에서 각 런의 메달 분모(refMax)를 바로 써야 하고, 하루치 생성은 수 ms다.
   const RUN_N = RUNS.length;
   let runIdx = 0;                   // 지금 달리는 런 (0..2)
-  let CUR = RUNS[0];                // = RUNS[runIdx] — 아래 난이도 함수들이 이걸 읽는다
-  // 코스를 미리 만들 때는 그 런의 프로파일을 잠시 끼워 넣는다
-  function withProfile(ri, fn) {
-    const save = CUR;
-    CUR = RUNS[ri];
-    try { return fn(); } finally { CUR = save; }
-  }
-
-  // 기본 스크롤 속도도 '경과 시간'이 아니라 '지나온 게이트 수'로 정한다.
-  // 시간 기준이면 천천히 달린 사람의 코스가 더 빨라져 도달 가능성 계산이 어긋난다.
-  function speedAt(i) {
-    const p = Math.max(0, Math.min(1, i / CUR.len));
-    return CUR.s0 + (CUR.s1 - CUR.s0) * Math.pow(p, 0.85);
-  }
-  // 오버드라이브(완주 후 보너스 구간)는 순위에 들어가지 않으므로 계속 더 빨라진다.
-  function speedOver(i) { return CUR.s1 + Math.min(170, (i - CUR.len) * 2.4); }
-  function curSpeedTarget() {
-    return gatesPassed >= CUR.len ? speedOver(gatesPassed) : speedAt(gatesPassed);
-  }
-
-  // 난이도 아크: 통로 폭과 게이트 간격의 시작·끝이 런마다 다르다
-  function arcHalf(p) { return CUR.h0 - (CUR.h0 - CUR.h1) * Math.pow(p, 1.3); }
-  function arcCadence(p) { return CUR.c0 - (CUR.c0 - CUR.c1) * p; }   // 게이트 사이 목표 간격(초)
-
-  let course = null;          // 오늘의 코스 전체 (게이트 스펙 배열)
-  let courseMax = 0;          // 이론상 만점 — 메달 기준선의 분모
-  let coursePar = 0;          // 순항으로 완주했을 때의 예상 시간(초)
-  let overRng = null;         // 오버드라이브 전용 난수 (순위와 무관)
-
-  // 게이트 스펙 하나. i만으로 난이도가 정해지므로 주행 방식과 무관하게 동일하다.
-  function makeGateSpec(r, i, anchor) {
-    const p = Math.min(1, (i - 1) / (CUR.len - 1));
-    const k = Math.min(1, Math.max(0, i - CUR.len) / 60);   // 오버드라이브 가중
-    const margin = 70;
-    const spd = i <= CUR.len ? speedAt(i) : speedOver(i);
-    const cad = arcCadence(p) - 0.10 * k;
-    const dx = spd * cad;
-    // 통로 개수 — 9번 게이트부터 2개, 30번부터 3개가 나오기 시작
-    let nGaps = 1;
-    if (i >= CUR.gap2) {
-      const rr = r();
-      const p3 = i >= CUR.gap3 ? Math.min(0.34, (0.05 + 0.15 * p + 0.08 * k) * CUR.dens) : 0;
-      const p2 = Math.min(0.92 - p3, (0.22 + 0.30 * p) * CUR.dens);
-      nGaps = rr < p3 ? 3 : (rr < p3 + p2 ? 2 : 1);
-    }
-    const baseHalf = Math.max(52, arcHalf(p) - 13 * k) * (nGaps > 1 ? 0.84 : 1);
-    // 도달 가능성: 직전 기준점에서 물리적으로 닿는 통로를 하나는 보장
-    const reach = Math.max(150, cad * 370 * 0.72);
-    const usable = H - margin * 2;
-    const centers = [];
-    for (let j = 0; j < nGaps; j++) {
-      const band = usable / nGaps;
-      centers.push(margin + band * j + band * (0.3 + r() * 0.4));
-    }
-    let bi = 0;
-    for (let j = 1; j < nGaps; j++) if (Math.abs(centers[j] - anchor) < Math.abs(centers[bi] - anchor)) bi = j;
-    centers[bi] = Math.max(margin + baseHalf, Math.min(H - margin - baseHalf,
-      Math.max(anchor - reach, Math.min(anchor + reach, centers[bi]))));
-    const gaps = centers.map(cy => ({ cy, half: baseHalf * (0.88 + r() * 0.24), laser: null, segTop: r() < 0.5 }));
-    const spec = {
-      idx: i, dx, gaps,
-      color: NEONS[(r() * NEONS.length) | 0],
-      amp: 0, phase: r() * Math.PI * 2,
-      pulseAmp: 0, pulse: r() * Math.PI * 2,
-      coins: []
-    };
-    if (i >= CUR.mover && r() < (0.12 + 0.38 * p + 0.1 * k) * CUR.dens) spec.amp = 32 + 78 * p + 20 * k;
-    if (i >= CUR.pulse && r() < (0.10 + 0.30 * p + 0.1 * k) * CUR.dens) spec.pulseAmp = 0.09 + 0.13 * p;
-    // 레이저: 다중 통로면 한 통로를 통째로, 단일 통로면 틈의 55%만 (브레이크로 타이밍 조절)
-    const rl = r();
-    if (nGaps >= 2 && i >= CUR.laser + 2 && rl < (0.18 + 0.34 * p + 0.1 * k) * CUR.dens) {
-      gaps[(r() * nGaps) | 0].laser = { full: true, pulse: r() * 1.6 };
-    } else if (nGaps === 1 && i >= CUR.laser && rl < (0.16 + 0.30 * p + 0.1 * k) * CUR.dens) {
-      gaps[0].laser = { full: false, pulse: r() * 1.6 };
-    }
-    // 이 게이트 바로 앞 구간의 별 (게이트 x 기준 음수 오프셋)
-    const rc = r();
-    if (rc < 0.16) {
-      // 스타 러시: 곡선을 그리는 별 5개
-      const y0 = 110 + r() * (H - 220), amp = 40 + r() * 70, dir = r() < 0.5 ? 1 : -1;
-      for (let j = 0; j < 5; j++) {
-        spec.coins.push({
-          ox: -dx * 0.78 + j * 46,
-          y: Math.max(60, Math.min(H - 60, y0 + Math.sin(j * 0.8) * amp * dir)),
-          spin: r() * 7
-        });
-      }
-    } else if (rc < 0.62) {
-      spec.coins.push({ ox: -dx * (0.35 + r() * 0.3), y: 80 + r() * (H - 160), spin: r() * 7 });
-    }
-    return { spec, anchor: gaps[bi].cy };
-  }
-
-  function buildCourse(ri) {
-    const r = mulberry32(hashStr('NEONGLIDE-DAILY-v3:' + dateStr + ':' + RUNS[ri].key));
-    const list = [];
-    let anchor = H / 2;
-    for (let i = 1; i <= RUNS[ri].len; i++) {
-      const made = makeGateSpec(r, i, anchor);
-      anchor = made.anchor;
-      list.push(made.spec);
-    }
-    return list;
-  }
-
-  // 순항(부스트·브레이크 없이)으로 완주했을 때의 예상 시간 — 타임 보너스의 기준선
-  function parTime(list) {
-    let t = (W + 220 - W * 0.28) / CUR.s0;
-    for (let i = 1; i < list.length; i++) t += list[i].dx / speedAt(i + 1);
-    return t;
-  }
-
-  // 이론상 만점: 모든 게이트에서 CLOSE+BOOST, 레이저는 전부 관통, 별은 전부 획득,
-  // 체인이 한 번도 끊기지 않았을 때. 메달 기준선은 이 값의 비율로 정해진다.
-  function estimateMax(list) {
-    let c = 0, total = 0;
-    for (const spec of list) {
-      for (let j = 0; j < spec.coins.length; j++) { total += SC_STAR * multOf(c); c++; }
-      let per = SC_GATE + SC_CLOSE + SC_BOOST;
-      if (spec.gaps.some(g => g.laser)) per += SC_THREAD;
-      total += per * multOf(c); c++;
-    }
-    return total + 1000;          // 완주 보너스 (타임 보너스는 제외 — 사람마다 다름)
-  }
-
-  let overAnchor = 0;
-  function nextSpec(i) {
-    if (i <= CUR.len) return course[i - 1];
-    const made = makeGateSpec(overRng, i, overAnchor);
-    overAnchor = made.anchor;
-    return made.spec;
-  }
-
-  // 그리기용 재사용 버퍼 — 매 프레임 배열·객체를 새로 만들면 GC가 주기적으로 프레임을 끊는다
-  const GAP_TOP = new Float64Array(16), GAP_BOT = new Float64Array(16), GAP_HALF = new Float64Array(16);
-  const CAPS = new Float64Array(1024);
-  let LS_A = 0, LS_B = 0;        // laserSegTo의 결과
-  function spawnGate(spec, x) {
-    const g = makeGate(spec, x);
-    g.sorted = g.gaps.slice().sort((a, b) => a.cy - b.cy);   // 통로는 겹치지 않아 위→아래 순서가 고정
-    return g;
-  }
-  function makeGate(spec, x) {
-    return {
-      x, idx: spec.idx,
-      gaps: spec.gaps.map(g => ({
-        cy: g.cy, half: g.half, segTop: g.segTop,
-        laser: g.laser ? { full: g.laser.full, pulse: g.laser.pulse } : null
-      })),
-      color: spec.color, passed: false,
-      pulse: spec.pulse, amp: spec.amp, phase: spec.phase, pulseAmp: spec.pulseAmp,
-      finish: spec.idx === CUR.len,
-      numStr: '' + spec.idx
-    };
-  }
-
-  // 코스의 다음 게이트를 대기열에 올린다 (별도 함께 배치)
-  function pushNextGate() {
-    const spec = nextSpec(++gateSeq);
-    const x = gates.length ? gates[gates.length - 1].x + spec.dx : W + 220;
-    gates.push(spawnGate(spec, x));
-    for (const c of spec.coins) coins.push({ x: x + c.ox, y: c.y, taken: false, spin: c.spin });
-  }
-
-  // ---------- 고스트 (코스가 고정이므로 거리 기준으로 정확히 재생된다) ----------
-  const GHOST_STEP = 90;                   // 필드 좌표 90px마다 한 번 y를 기록
-  let ghostRec = [], ghostMine = null, ghostWorld = null, ghostWorldName = '';
-  let worldGhosts = [];              // 월드 1위의 런별 궤적
-  let worldTop = 0, worldTopName = '', worldTopLoaded = false;   // 오늘 세계 1위 합계
-  function ghostKey(ri) { return 'ng-ghost-' + dateStr + '-' + RUNS[ri].key; }
-  function ghostScoreKey(ri) { return 'ng-ghostscore-' + dateStr + '-' + RUNS[ri].key; }
-  // 부활하면 코스가 앞으로 밀려 거리-y 대응이 깨진다 — 그 지점에서 기록을 얼린다
-  let ghostFrozen = false, ghostFreezeScore = 0;
-  function ghostSample() {
-    if (ghostFrozen) return;
-    const k = (dist / GHOST_STEP) | 0;
-    if (k < ghostRec.length || k > 4000) return;
-    const v = Math.max(0, Math.min(255, Math.round(player.y / H * 255)));
-    while (ghostRec.length <= k) ghostRec.push(v);
-  }
-  function ghostEncode(arr) {
-    let bin = '';
-    for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
-    try { return btoa(bin); } catch (_) { return ''; }
-  }
-  function ghostDecode(str) {
-    try {
-      const bin = atob(str), a = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-      return a;
-    } catch (_) { return null; }
-  }
-  function ghostY(g, d) {
-    if (!g || g.length < 2) return null;
-    const f = d / GHOST_STEP, i = f | 0;
-    if (i >= g.length - 1) return null;
-    const t = f - i;
-    return (g[i] * (1 - t) + g[i + 1] * t) / 255 * H;
-  }
-
-  // ---------- 하루치 기록 (메달 달력·완주 스트릭) ----------
-  // 세 코스는 시작할 때 한 번에 만들어 둔다 — 런 선택 화면에서 각 런의 만점과
-  // 메달 기준을 바로 보여줘야 하고, 125게이트 생성은 순수 계산이라 비용이 거의 없다.
-  let courses = [], courseMaxes = [], coursePars = [];
+  let courses = [], courseMaxes = [], COURSE_HASH = '', HASH6 = '';
   function buildAllCourses() {
-    courses = []; courseMaxes = []; coursePars = [];
+    courses = []; courseMaxes = [];
     for (let i = 0; i < RUN_N; i++) {
-      withProfile(i, () => {
-        const list = buildCourse(i);
-        courses.push(list);
-        coursePars.push(parTime(list));
-        courseMaxes.push(estimateMax(list));
-      });
+      const c = L.buildCourse(dateStr, i);
+      courses.push(c);
+      courseMaxes.push(c.refMax);
+      // ?dbg: 레이저는 어떤 도착보다도 늦게 켜져야 한다 (명세 3.3: Don > D0 + lateMax)
+      if (DBG) for (const g of c.list) console.assert(!g.las || g.Don > g.D0 + g.lateMax, 'LATCHLINE: laser before lateMax', c.key, g.idx);
     }
+    COURSE_HASH = L.courseHash(dateStr, courses);
+    HASH6 = COURSE_HASH.slice(0, 6);
   }
   buildAllCourses();
+  let C = courses[0], courseMax = courseMaxes[0];
 
-  // 오늘의 런별 기록. b[i] = 최고 공식 점수, c[i] = 완주 여부.
+  // 오늘의 런별 기록. b[i] = 최고 공식 점수, c[i] = 완주 여부, o[i] = 최고 오버드라이브 게이트 수 (순위 미반영).
   // 순위에 올라가는 값은 b의 합이므로 어느 런을 개선해도 총점은 단조 증가한다
   // — 그래서 '개선만 허용'하는 리더보드 규칙이 그대로 통한다.
-  const RUN_KEY = 'ng-runs-' + dateStr;
-  let runBest = [], runClear = [];
-  for (let i = 0; i < RUN_N; i++) { runBest.push(0); runClear.push(false); }
+  const RUN_KEY = 'll-runs-' + dateStr;
+  let runBest = [], runClear = [], runOver = [];
+  for (let i = 0; i < RUN_N; i++) { runBest.push(0); runClear.push(false); runOver.push(0); }
   try {
     const o = JSON.parse(localStorage.getItem(RUN_KEY) || '{}');
     if (Array.isArray(o.b)) for (let i = 0; i < RUN_N; i++) runBest[i] = +o.b[i] || 0;
     if (Array.isArray(o.c)) for (let i = 0; i < RUN_N; i++) runClear[i] = !!o.c[i];
+    if (Array.isArray(o.o)) for (let i = 0; i < RUN_N; i++) runOver[i] = +o.o[i] || 0;
   } catch (_) {}
   function saveRuns() {
-    try { localStorage.setItem(RUN_KEY, JSON.stringify({ b: runBest, c: runClear })); } catch (_) {}
+    try { localStorage.setItem(RUN_KEY, JSON.stringify({ b: runBest, c: runClear, o: runOver })); } catch (_) {}
   }
   function dailyTotal() { let t = 0; for (let i = 0; i < RUN_N; i++) t += runBest[i]; return t; }
   function dailyMax() { let t = 0; for (let i = 0; i < RUN_N; i++) t += courseMaxes[i]; return t; }
@@ -1734,17 +1543,42 @@ window.LLCore = (() => {
     return runIdx;
   }
 
+  // 런별 베스트 리플레이 로그 (명세 14.1·15.1): 'L1.' + hash6 + ':' + base64url 로그, 그 공식 점수
+  function ghostKey(ri) { return 'll-ghost-' + dateStr + '-' + RUNS[ri].key; }
+  function ghostScoreKey(ri) { return 'll-ghostscore-' + dateStr + '-' + RUNS[ri].key; }
+  function saveBestLog(ri, official, log) {
+    if (!(official > 0) || official <= +(localStorage.getItem(ghostScoreKey(ri)) || 0)) return;
+    try {
+      localStorage.setItem(ghostKey(ri), L.COURSE_VER + '.' + HASH6 + ':' + log);
+      localStorage.setItem(ghostScoreKey(ri), String(official));
+    } catch (_) {}
+  }
+  // 하루 페이로드 (Arcade replay · Firebase g): 세 런의 베스트 로그. 8000자를 넘으면 보내지 않는다
+  function llDayLog() {
+    const pre = L.COURSE_VER + '.' + HASH6 + ':', logs = ['', '', ''];
+    for (let i = 0; i < RUN_N; i++) {
+      const v = localStorage.getItem(ghostKey(i));
+      if (v && v.startsWith(pre)) logs[i] = v.slice(pre.length);    // 접두사·해시가 다른 로그는 버린다
+    }
+    const p = L.dayPayload(logs, HASH6);
+    return p.length <= 8000 ? p : undefined;
+  }
+
   const DAY_KEY = 'ng-days';
-  // 이론상 만점 대비 동·은·금·플래티넘. 런 하나에도, 하루 총점에도 같은 비율을 쓴다.
-  // 봇으로 실제 주행을 측정해 맞춘 값 — 세 런을 가운데로만 안전하게 완주하면 9%(동),
-  // 가장자리를 노리면 32%(금 직전), 부스트까지 쓰면 40%. 플래티넘 44%는 봇보다
-  // 잘 달려야 닿는다.
-  const MEDAL_CUT = [0.07, 0.20, 0.31, 0.44];
+  // 메달 컷 (공식 점수 / refMax) — ll-core의 잠정값. 봇 보정(명세 17.4) 결과로 바꾼다
+  const MEDAL_CUT = L.MEDAL_CUT;
   const MEDAL_ICON = ['', '🥉', '🥈', '🥇', '💎'];
   function loadDays() { try { return JSON.parse(localStorage.getItem(DAY_KEY) || '{}'); } catch (_) { return {}; } }
   function saveDay(rec) {
     const d = loadDays(), prev = d[dateStr];
-    if (prev && prev.s >= rec.s) return;
+    // ng-days는 NEON GLIDE 시절의 달력·완주 스트릭을 이어 가려고 키를 그대로 쓴다. 같은 날짜에
+    // 옛 게임 기록이 있을 수 있는데(전환 당일) 점수 단위가 달라 비교할 수 없다 — ll 표시가 없는 기록은 덮어쓴다.
+    // 같은 합계라도 하루 메달이 오를 수 있다 — 완주 못 한 런의 점수가 나중의 완주보다 높으면 합계는 그대로인데
+    // 세 런 완주가 막 채워진다. 그때도 메달은 기록해야 완주 스트릭이 끊기지 않는다
+    if (prev && prev.ll && prev.s >= rec.s && (prev.m || 0) >= (rec.m || 0)) return;
+    // 메달은 그날 딴 것 중 높은 쪽을 지킨다 — 옛 기록(메달 있음)을 첫 LATCHLINE 기록이 덮어도 완주 스트릭이 끊기지 않게
+    if (prev && (prev.m || 0) > (rec.m || 0)) rec.m = prev.m;
+    rec.ll = 1;
     d[dateStr] = rec;
     const keys = Object.keys(d).sort();
     while (keys.length > 60) delete d[keys.shift()];
@@ -1756,10 +1590,11 @@ window.LLCore = (() => {
     for (let i = 0; i < MEDAL_CUT.length; i++) if (sc >= max * MEDAL_CUT[i]) m = i + 1;
     return m;
   }
-  function medalOf(sc, didFinish) { return didFinish ? medalFor(sc, courseMax) : 0; }
-  function medalOfRun(i) { return runClear[i] ? medalFor(runBest[i], courseMaxes[i]) : 0; }
+  // 완주한 런은 언제나 브론즈 이상 (명세 7.4)
+  function medalOf(sc, didFinish) { return didFinish ? Math.max(1, medalFor(sc, courseMax)) : 0; }
+  function medalOfRun(i) { return runClear[i] ? Math.max(1, medalFor(runBest[i], courseMaxes[i])) : 0; }
   // 하루 메달은 세 런을 모두 완주했을 때만 — 달력 한 칸이 '오늘을 끝냈다'를 뜻하게 한다
-  function medalOfDay() { return allCleared() ? medalFor(dailyTotal(), dailyMax()) : 0; }
+  function medalOfDay() { return allCleared() ? Math.max(1, medalFor(dailyTotal(), dailyMax())) : 0; }
   // 완주 스트릭: 오늘(또는 어제)부터 거슬러 올라가며 메달을 딴 날이 며칠 이어졌나
   function clearStreak() {
     const d = loadDays();
@@ -1771,71 +1606,6 @@ window.LLCore = (() => {
     }
     return n;
   }
-
-  function reset(ri) {
-    runIdx = ri;
-    CUR = RUNS[ri];
-    course = courses[ri];
-    coursePar = coursePars[ri];
-    courseMax = courseMaxes[ri];
-    overRng = mulberry32(hashStr('NEONGLIDE-OVER:' + dateStr + ':' + CUR.key));
-    overAnchor = H / 2;
-    stars = seededStars(mulberry32(hashStr('STARS:' + dateStr + ':' + CUR.key)));
-    gates = [];
-    particles = [];
-    coins = [];
-    popups = [];
-    player = { x: 0, y: H / 2, vy: 0, trail: [] };
-    speed = CUR.s0;
-    speedF = 1; keyThrottle = 0; mouseBrake = false; touchBrake = false; touchBoost = false;
-    ptrZone.clear();
-    energy = 100;
-    invulnT = 0;
-    gatesPassed = 0;
-    gateSeq = 0;
-    reviveUsed = false;
-    finished = false; clearTime = 0; officialScore = 0;
-    chain = 0; cleanGates = 0; maxHoldT = 0;
-    score = 0;
-    mult = 1;
-    dist = 0; elapsed = 0;
-    holding = false; holdMin = 0;
-    ghostRec = [];
-    ghostFrozen = false; ghostFreezeScore = 0;
-    for (let i = 0; i < 6; i++) pushNextGate();
-  }
-
-  // 무버 게이트의 현재 상하 오프셋 (모든 통로가 함께 이동, 화면 밖 이탈 방지)
-  function gateDY(g) {
-    if (!g.amp) return 0;
-    const dy = Math.sin(elapsed * 2.2 + g.phase) * g.amp;
-    let minC = Infinity, maxC = -Infinity;
-    for (const gp2 of g.gaps) {
-      minC = Math.min(minC, gp2.cy - gp2.half);
-      maxC = Math.max(maxC, gp2.cy + gp2.half);
-    }
-    return Math.max(40 - minC, Math.min(H - 40 - maxC, dy));
-  }
-  // 펄스 게이트의 현재 통로 반높이
-  function gapHalf(g, gp2) {
-    if (!g.pulseAmp) return gp2.half;
-    return gp2.half * (1 + g.pulseAmp * Math.sin(elapsed * 2.6 + g.pulse));
-  }
-  const LASER_FRAC = 0.55;
-  // laserSeg와 같지만 배열을 만들지 않고 LS_A·LS_B에 쓴다 (매 프레임 그리기용)
-  function laserSegTo(gp2, cy, half) {
-    if (gp2.laser.full) { LS_A = cy - half; LS_B = cy + half; return; }
-    const segLen = half * 2 * LASER_FRAC;
-    if (gp2.segTop) { LS_A = cy - half; LS_B = cy - half + segLen; } else { LS_A = cy + half - segLen; LS_B = cy + half; }
-  }
-  function laserSeg(gp2, cy, half) {
-    if (gp2.laser.full) return [cy - half, cy + half];
-    const segLen = half * 2 * LASER_FRAC;
-    return gp2.segTop ? [cy - half, cy - half + segLen] : [cy + half - segLen, cy + half];
-  }
-  function laserPhase(l) { return (elapsed + l.pulse) % 1.6; }
-  function laserOn(l) { return laserPhase(l) < 0.7; }
-  function laserWarn(l) { return laserPhase(l) > 1.35; }
 
   // ---------- 사운드 (WebAudio 펑키 일렉트로, 외부 파일 없음) ----------
   let ac = null, master = null, delaySend = null, musicTimer = null, musicStep = 0;
@@ -1883,12 +1653,15 @@ window.LLCore = (() => {
     if (opts.echo) g.connect(master);
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
+  // 노이즈 버퍼용 xorshift — Math.random은 꾸밈 입자에만 쓴다
+  let nzS = 0x2545F491;
+  function nz() { nzS ^= nzS << 13; nzS ^= nzS >>> 17; nzS ^= nzS << 5; return (nzS >>> 0) / 4294967296; }
   function noiseHit(dur, vol, fType, fFreq, q) {
     if (!ac || !soundOn) return;
     const len = (ac.sampleRate * dur) | 0;
     const buf = ac.createBuffer(1, len, ac.sampleRate);
     const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    for (let i = 0; i < len; i++) d[i] = (nz() * 2 - 1) * (1 - i / len);
     const src = ac.createBufferSource(); src.buffer = buf;
     const f = ac.createBiquadFilter(); f.type = fType; f.frequency.value = fFreq; f.Q.value = q || 1;
     const g = ac.createGain(); g.gain.value = vol;
@@ -1903,7 +1676,7 @@ window.LLCore = (() => {
     if (!ac || !soundOn) return;
     const s = musicStep % 32;
     // 진행도에 따라 음악이 4단계로 진화 (0: 인트로, 1: 5게이트~, 2: 15게이트~, 3: 30게이트~)
-    const tier = state === 'play' ? (gatesPassed >= 30 ? 3 : gatesPassed >= 15 ? 2 : gatesPassed >= 5 ? 1 : 0) : 0;
+    const tier = state === 'play' ? (S.k >= 30 ? 3 : S.k >= 15 ? 2 : S.k >= 5 ? 1 : 0) : 0;
     // 킥
     if (s % 4 === 0) tone(150, 0.13, 'sine', 0.5, { slideTo: 42 });
     if (tier >= 1 && (s === 14 || s === 30)) tone(150, 0.09, 'sine', 0.25, { slideTo: 50 });
@@ -1925,7 +1698,7 @@ window.LLCore = (() => {
     // 리드 (티어1 합류, 티어2 옥타브 상승, 티어3 밀도 2배)
     if (state === 'play' && tier >= 1) {
       const base = LEAD[s];
-      if (base) tone(base * (tier >= 2 ? 2 : 1), 0.13, 'triangle', (mult >= 5 ? 0.06 : 0.035) + tier * 0.006, { echo: true });
+      if (base) tone(base * (tier >= 2 ? 2 : 1), 0.13, 'triangle', (S.mult >= 5 ? 0.06 : 0.035) + tier * 0.006, { echo: true });
       else if (tier >= 3 && s % 2 === 0) {
         const f2 = LEAD[(s + 4) % 32];
         tone((f2 || 440) * 2, 0.09, 'triangle', 0.028, { echo: true });
@@ -1933,21 +1706,22 @@ window.LLCore = (() => {
     }
     musicStep++;
   }
-  function passSfx() { tone(520 + Math.min(500, gatesPassed * 18), 0.09, 'sine', 0.14, { slideTo: 820 + Math.min(500, gatesPassed * 18) }); }
+  function passSfx() { tone(520 + Math.min(500, S.k * 18), 0.09, 'sine', 0.14, { slideTo: 820 + Math.min(500, S.k * 18) }); }
   function coinSfx() { tone(1318.5, 0.07, 'square', 0.07); setTimeout(() => tone(1760, 0.1, 'square', 0.07), 60); }
   function multSfx() { tone(880, 0.09, 'triangle', 0.09); setTimeout(() => tone(1174.7, 0.09, 'triangle', 0.09), 70); setTimeout(() => tone(1760, 0.14, 'triangle', 0.09), 140); }
   function dieSfx() { tone(320, 0.5, 'sawtooth', 0.22, { slideTo: 50 }); noiseHit(0.35, 0.2, 'highpass', 700); }
 
   const muteBtn = document.getElementById('mute');
   function syncMute() { muteBtn.textContent = soundOn ? '🔊' : '🔇'; }
-  muteBtn.addEventListener('pointerdown', e => {
-    e.stopPropagation();
+  // 음소거 토글 — 버튼과 M 키가 함께 쓴다
+  function toggleSound() {
     soundOn = !soundOn;
     localStorage.setItem('neonglide-sound', soundOn ? '1' : '0');
     if (soundOn) ensureAudio();
     else if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
     syncMute();
-  });
+  }
+  muteBtn.addEventListener('pointerdown', e => { e.stopPropagation(); toggleSound(); });
   syncMute();
 
   // ---------- 글로벌 리더보드 (Firebase Realtime DB REST) ----------
@@ -1985,7 +1759,7 @@ window.LLCore = (() => {
     } catch (_) {}
     return null;                       // 인증 실패 시엔 조용히 포기 (게임 진행에는 영향 없음)
   }
-  ensureAuth();                        // 시작하자마자 백그라운드로 신원 확보
+  if (!NO_SUBMIT) ensureAuth();        // 시작하자마자 백그라운드로 신원 확보 (개발용 매개변수면 익명 가입도 하지 않는다)
   const lbBox = document.getElementById('lb-box');
   const lbList = document.getElementById('lb-list');
   const lbName = document.getElementById('lb-name');
@@ -2096,6 +1870,7 @@ window.LLCore = (() => {
   // 실제 점수 전송: 익명 인증 신원으로 날짜별 자기 칸에만 기록 (규칙이 경신만 허용).
   // 인증을 아직 쓸 수 없는 환경에서는 레거시 경로로 폴백해 제출이 끊기지 않게 한다.
   async function postScore(name) {
+    if (NO_SUBMIT) throw new Error('submit disabled');   // 개발용 매개변수: 실제 리더보드에 쓰지 않는다
     const body = { n: name, s: submitScore, d: dateStr, t: Date.now() };
     // 세 런의 베스트 궤적을 '|'로 이어 올린다 — 1위 고스트로 모두가 같이 달린다.
     // 저장된 건 부활을 쓰지 않은 런뿐이므로 재생 가능한 것만 올라간다.
@@ -2121,7 +1896,7 @@ window.LLCore = (() => {
   }
   // 게임오버 시 자동 등록: 이름이 이미 있으면 입력창 없이 바로 전송
   async function autoSubmit() {
-    if (!LB_URL || submittedThisRun || !submitScore) return;
+    if (!LB_URL || NO_SUBMIT || submittedThisRun || !submitScore) return;
     const name = (localStorage.getItem('ng-name') || '').trim().slice(0, 12);
     if (name) {
       submitRow.style.display = 'none';       // 자동 등록 → 입력 UI 숨김
@@ -2132,7 +1907,7 @@ window.LLCore = (() => {
   }
   document.getElementById('lb-send').addEventListener('click', async e => {
     e.stopPropagation();
-    if (!LB_URL || submittedThisRun) return;
+    if (!LB_URL || NO_SUBMIT || submittedThisRun) return;
     const name = lbName.value.trim().slice(0, 12);
     if (!name || !submitScore) return;
     localStorage.setItem('ng-name', name);
@@ -2148,105 +1923,313 @@ window.LLCore = (() => {
     }
   });
 
-  // ---------- 입력 ----------
-  // 터치 존: 오른쪽 절반 = 상승(UP) · 왼쪽 위 = 가속 · 왼쪽 아래 = 감속
-  // 마우스: 좌클릭 어디서나 = 상승 · 우클릭 = 감속 (데스크톱)
-  const ptrZone = new Map();
-  function zoneOf(e) {
-    const gx = rotated ? e.clientY : e.clientX;            // 게임 가로축 좌표
-    const gy = rotated ? (cssH - e.clientX) : e.clientY;   // 게임 세로축 좌표
-    if (gx > cssW / 2) return 'rise';                      // 오른쪽 절반 = 상승
-    return gy < cssH / 2 ? 'boost' : 'brake';              // 왼쪽 위 = 가속, 아래 = 감속
-  }
-  function recomputeTouch() {
-    let rise = false, boost = false, brake = false;
-    for (const z of ptrZone.values()) {
-      if (z === 'rise') rise = true; else if (z === 'boost') boost = true; else if (z === 'brake') brake = true;
-    }
-    holding = rise; touchBoost = boost; touchBrake = brake;
-  }
+  // ---------- 입력 (명세 3.4·3.5) ----------
+  // held = 포인터(구석 버튼 제외)가 하나라도 눌려 있거나 Space·Enter·↑·W 중 하나라도 눌려 있음.
+  // 포인터는 id 집합으로 센다 — 두 손가락 중 하나만 떼도 놓기가 되지 않게. 마우스는 왼쪽 버튼만.
   // 플레이 중 입력을 가져가도 되는 건 화면 구석 컨트롤뿐이다. 그 밖의 모든 요소는
-  // 캡처 단계에서 먼저 받으므로, 어디를 눌러도 상승이 걸린다 —
-  // 예전엔 자식 요소의 stopPropagation 하나가 조용히 입력을 삼켜 그대로 죽었다.
+  // 캡처 단계에서 먼저 받으므로, 어디를 눌러도 잡기가 걸린다.
+  const ptrs = new Set();
+  let keyHeld = 0;                         // 누르고 있는 잡기 키 비트 (Space 1 · Enter 2 · ↑ 4 · W 8)
+  let apHeld = false;                      // ?autoplay=ref의 가상 손가락
+  function physHeld() { return ptrs.size > 0 || keyHeld !== 0 || apHeld; }
+  function holdBit(code) {
+    switch (code) { case 'Space': return 1; case 'Enter': return 2; case 'ArrowUp': return 4; case 'KeyW': return 8; }
+    return 0;
+  }
   const CHROME_SEL = '#pause-btn, #mute, #fs-btn, #lang';
   function chromeHit(e) {
     const t = e.target;
     return !!(t && t.closest && t.closest(CHROME_SEL));
   }
-  function press(e) {
+  // 입력은 '언제 눌렀나'까지 기억했다가 그 순간의 D에 적용한다 — 50Hz에서도 144Hz만큼 정확하게
+  const IQ_N = 32, IQ_TS = new Float64Array(IQ_N), IQ_K = new Uint8Array(IQ_N);
+  let iqA = 0, iqLen = 0, wPrev = 0, wNow = 0, lastPhys = false;
+  const EV_D = new Float64Array(IQ_N), EV_K = new Uint8Array(IQ_N);
+  function edge(ts) {                                    // pointer/key 핸들러에서 held 변화가 있을 때만
+    const h = physHeld(); if (h === lastPhys) return; lastPhys = h;
+    if (Math.abs(ts - performance.now()) > 1000) ts = performance.now();   // 옛 Safari epoch 방어
+    if (state === 'play' && iqLen < IQ_N) { const k = (iqA + iqLen++) % IQ_N; IQ_TS[k] = ts; IQ_K[k] = h ? 1 : 0; }
+    if (h && state === 'play') sfxArm();                // 핸들러 안에서 바로 '딸깍' — 소리 지연 최소
+  }
+  // 쌓인 입력을 지금 D에 한꺼번에 넣는다 (일시정지 직전) — 멈추기 전에 일어난 입력이 사라지지 않게
+  function flushInputAt(D) {
+    let n = 0;
+    while (iqLen > 0) { EV_D[n] = D; EV_K[n] = IQ_K[iqA]; n++; iqA = (iqA + 1) % IQ_N; iqLen--; }
+    if (n) { L.frameStep(S, C, D, EV_D, EV_K, n); drainFx(); }
+  }
+  // 일시정지 중 누름: 잡혀 있던 채 멈췄으면 이 누름이 곧 '다시 쥐기'라 입력으로 넣고(true),
+  // 아니면 재개만 하고 그 탭은 삼킨다(false)
+  function resumeFromPress() {
+    const latched = pauseLatched;
+    resumeGame();
+    return latched;
+  }
+  function onPtrDown(e) {
     if (chromeHit(e)) return;                              // 구석 버튼은 자기 일만 한다
-    if (state === 'paused') { togglePause(); return; }     // 일시정지 중 아무 곳이나 탭 = 재개
-    if (state !== 'play') return;
-    if (e.pointerType === 'mouse') {
-      if (e.button === 0) { holding = true; holdMin = HOLD_MIN; }   // 좌클릭 = 상승
-      e.preventDefault(); return;
-    }
-    ptrZone.set(e.pointerId, zoneOf(e));
-    recomputeTouch();
-    if (holding) holdMin = HOLD_MIN;
+    if (state !== 'play' && state !== 'paused') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;   // 마우스는 왼쪽 버튼만 (오른쪽 브레이크는 없앴다)
     e.preventDefault();
+    if (ptrs.has(e.pointerId)) return;
+    ptrs.add(e.pointerId);
+    if (state === 'paused' && !resumeFromPress()) { lastPhys = physHeld(); return; }
+    edge(e.timeStamp);
   }
-  function move(e) {
-    if (e.pointerType === 'mouse') return;
-    if (ptrZone.has(e.pointerId)) { ptrZone.set(e.pointerId, zoneOf(e)); recomputeTouch(); }
-  }
-  function release(e) {
-    if (e && e.pointerType === 'mouse') { holding = false; return; }
-    if (e) ptrZone.delete(e.pointerId);
-    recomputeTouch();
+  function onPtrUp(e) {
+    if (!ptrs.delete(e.pointerId)) return;
+    edge(e.timeStamp);
   }
   // 캡처 단계 — 중간의 어떤 요소도 입력을 가로채지 못하게
-  window.addEventListener('pointerdown', press, true);
-  window.addEventListener('pointermove', move, true);
-  window.addEventListener('pointerup', release, true);
-  window.addEventListener('pointercancel', release, true);
-  // 창 밖에서 손을 떼면 pointerup이 안 온다 — 눌린 채로 굳어 천장에 박히는 걸 막는다
-  function releaseAll() {
-    ptrZone.clear();
-    holding = false; holdMin = 0; touchBrake = false; touchBoost = false;
-    mouseBrake = false; keyThrottle = 0;
-  }
-  // 창이 포커스를 잃으면 클릭도 키도 도착하지 않는다 — 그대로 두면 가만히 앉아 죽는다
-  function autoPause() {
-    releaseAll();
-    if (state === 'play') togglePause();
-  }
-  window.addEventListener('blur', autoPause);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
-  // 마우스 우클릭 = 브레이크
-  window.addEventListener('mousedown', e => { if (e.button === 2 && state === 'play') mouseBrake = true; });
-  window.addEventListener('mouseup', e => { if (e.button === 2) mouseBrake = false; });
-  window.addEventListener('contextmenu', e => { if (state === 'play') e.preventDefault(); });
-  // 키보드: Space/W 상승 · A 감속 · D 가속 · P/Esc 일시정지
+  window.addEventListener('pointerdown', onPtrDown, true);
+  window.addEventListener('pointerup', onPtrUp, true);
+  window.addEventListener('pointercancel', onPtrUp, true);
+  window.addEventListener('contextmenu', e => { if (state === 'play' || state === 'paused') e.preventDefault(); });
+  // 키보드: Space·Enter·↑·W = 잡기 · P/Esc = 일시정지 · M = 음소거
+  window.addEventListener('keydown', e => {
+    const tg = e.target, typing = !!(tg && (tg.tagName === 'INPUT' || tg.tagName === 'SELECT' || tg.tagName === 'TEXTAREA'));
+    const b = holdBit(e.code);
+    if (b) {
+      if (state !== 'play' && state !== 'paused') return;  // 메뉴에서는 버튼이 Space·Enter를 받는다
+      e.preventDefault();
+      if (e.repeat || (keyHeld & b)) return;
+      keyHeld |= b;
+      if (state === 'paused' && !resumeFromPress()) { lastPhys = physHeld(); return; }
+      edge(e.timeStamp);
+      return;
+    }
+    if (e.repeat || typing) return;
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+    else if (e.code === 'KeyM') toggleSound();
+  });
+  window.addEventListener('keyup', e => {
+    const b = holdBit(e.code);
+    if (!b || !(keyHeld & b)) return;
+    keyHeld &= ~b;
+    edge(e.timeStamp);
+  });
+  // 일시정지 (명세 3.4): D가 멈추고 손 입력은 비운다. 잡혀서 쥐고 있던 중이면 놓지 않은 채 멈추고,
+  // 재개는 '눌러서 계속'(누르는 순간 재개, 그대로 쥐고 탄다). 그 밖에는 아무 탭이나 재개하고 그 탭은 삼킨다.
   const pauseBtn = document.getElementById('pause-btn');
+  let pauseLatched = false;
+  function pauseGame() {
+    if (state !== 'play') return;
+    flushInputAt(S.D);
+    state = 'paused';
+    ptrs.clear(); keyHeld = 0;
+    lastPhys = physHeld();
+    pauseLatched = S.mode === LATCH && S.held === 1;
+    if (!pauseLatched && S.held) {                       // 날던 중 쥐고 있던 것(무장)은 여기서 놓는다
+      EV_D[0] = S.D; EV_K[0] = 0;
+      L.frameStep(S, C, S.D, EV_D, EV_K, 1);
+      drainFx();
+    }
+    pauseBtn.textContent = '▶';
+  }
+  function resumeGame() {
+    if (state !== 'paused') return;
+    state = 'play';
+    pauseLatched = false;
+    pauseBtn.textContent = '⏸';
+  }
   function togglePause() {
-    if (state === 'play') state = 'paused';
-    else if (state === 'paused') state = 'play';
-    pauseBtn.textContent = state === 'paused' ? '▶' : '⏸';
+    if (state === 'play') pauseGame();
+    else if (state === 'paused' && !pauseLatched) resumeGame();   // 잡힌 채 멈춘 경우엔 눌러야만 재개
   }
   pauseBtn.addEventListener('pointerdown', e => e.stopPropagation());
   pauseBtn.addEventListener('click', e => { e.stopPropagation(); togglePause(); });
-  window.addEventListener('keydown', e => {
-    if (e.code === 'Space' || e.code === 'KeyW') {
-      if (state === 'play') { holding = true; holdMin = HOLD_MIN; e.preventDefault(); }
-    }
-    else if (e.code === 'KeyA' || e.code === 'ArrowDown') { keyThrottle = -1; e.preventDefault(); }
-    else if (e.code === 'KeyD' || e.code === 'ArrowUp') { keyThrottle = 1; e.preventDefault(); }
-    else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-  });
-  window.addEventListener('keyup', e => {
-    if (e.code === 'Space' || e.code === 'KeyW') holding = false;
-    else if (e.code === 'KeyA' || e.code === 'ArrowDown' || e.code === 'KeyD' || e.code === 'ArrowUp') keyThrottle = 0;
-  });
+  // 창이 포커스를 잃으면 클릭도 키도 도착하지 않는다 — 그대로 두면 손을 뗀 줄도 모르고 끝까지 끌려간다
+  function autoPause() {
+    if (AUTOPLAY) return;
+    if (state === 'play') pauseGame();
+    else { ptrs.clear(); keyHeld = 0; lastPhys = physHeld(); }
+  }
+  window.addEventListener('blur', autoPause);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 
-  // 색 문자열 표 — 꼬리·오라·스파클 색을 매 프레임 새 문자열로 만들지 않게
-  const HUE66 = [], HUE65 = [], GOLD = [], LOW_E = [];
-  for (let h = 0; h < 360; h++) { HUE66.push(`hsl(${h}, 100%, 66%)`); HUE65.push(`hsl(${h},100%,65%)`); }
-  for (let h = 0; h <= 24; h++) GOLD.push(`hsl(${32 + h}, 100%, 62%)`);
-  for (let i = 0; i <= 16; i++) { const f = i / 16; LOW_E.push(`rgb(255,${Math.round(215 - 120 * f)},${Math.round(220 - 150 * f)})`); }
-  const hueIdx = (x) => ((Math.floor(x) % 360) + 360) % 360;
-  let kmVal = -1, kmStr = '';
-  const kmFmt = new Intl.NumberFormat();
+  // 소리 자리 (명세 9장) — 효과음은 다음 단계(Feel)에서 채운다. 지금은 아무것도 하지 않는다
+  function sfxArm() {}
+
+  // ---------- ?autoplay=ref (P1) ----------
+  // REF 정책(접촉마다 쥐고 있다가 정확히 gold에서 놓기)을 D 공간에 예약하고, 그 D가 이번 프레임에 들어오면
+  // 같은 비율의 타임스탬프로 바꿔 사람 입력과 똑같이 edge()로 넣는다
+  const AP_N = 8, AP_D = new Float64Array(AP_N), AP_K = new Uint8Array(AP_N);
+  let apA = 0, apLen = 0, apGate = -1;
+  function apPush(d, k) { if (apLen < AP_N) { const i = (apA + apLen++) % AP_N; AP_D[i] = d; AP_K[i] = k; } }
+  function autoEdges(Dp, D1) {
+    while (apLen > 0) {
+      const d = AP_D[apA];
+      if (d > D1) break;
+      const ts = (d <= Dp || D1 <= Dp) ? wPrev : wPrev + (d - Dp) / (D1 - Dp) * (wNow - wPrev);
+      apHeld = AP_K[apA] === 1;
+      apA = (apA + 1) % AP_N; apLen--;
+      edge(ts);
+    }
+  }
+  function autoObserve() {
+    if (S.mode !== LATCH || apGate === S.k) return;
+    apGate = S.k;
+    const g = C.list[S.k];
+    if (!(g.gold === g.gold)) return;                     // 배열의 마지막 게이트엔 gold가 없다
+    const d = g.gold > S.D ? g.gold : S.D;
+    apPush(d, 0); apPush(d + 1, 1);
+  }
+  function autoNext() {
+    if (!AUTOPLAY || state !== 'over') return;
+    if (!lastRun || !lastRun.finished) { if (DEV) devHook.autoDone = 'fail'; return; }
+    if (allCleared()) { if (DEV) devHook.autoDone = 'ok'; return; }
+    startGame(nextRun());
+  }
+
+  // ---------- 연출 풀 (명세 10.1) ----------
+  // 입자 128개: Float32Array ×6 (세계 x, y, vx, vy, 남은 수명, 대시 길이) + 색 번호. Math.random은 여기서만 (꾸밈용)
+  const PT_N = 128;
+  const PTX = new Float32Array(PT_N), PTY = new Float32Array(PT_N), PTVX = new Float32Array(PT_N),
+    PTVY = new Float32Array(PT_N), PTL = new Float32Array(PT_N), PTW = new Float32Array(PT_N), PTC = new Uint8Array(PT_N);
+  let ptN = 0;
+  function spawnParticle(wx, y, vx, vy, life, col, len) {
+    if (ptN >= PT_N) return;
+    const i = ptN++;
+    PTX[i] = wx; PTY[i] = y; PTVX[i] = vx; PTVY[i] = vy; PTL[i] = life; PTW[i] = len; PTC[i] = col;
+  }
+  // 사각 잉크 조각 n개를 사방으로
+  function burst(wx, y, n, col, spd) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283185307179586, s = spd * (0.35 + Math.random() * 0.65);
+      spawnParticle(wx, y, Math.cos(a) * s, Math.sin(a) * s, 0.3 + Math.random() * 0.4, col, 0);
+    }
+  }
+  // 팝업 12개: 종이 이름표 + 2px 잉크 테두리 + 3px 잉크 그림자, 굵은 대문자. 단어는 영어 고정 (명세 7.1)
+  const PO_N = 12, POP_LIFE = 0.9;
+  const POX = new Float32Array(PO_N), POY = new Float32Array(PO_N), POT = new Float32Array(PO_N),
+    POBW = new Float32Array(PO_N), POV = new Int32Array(PO_N), POC = new Uint8Array(PO_N);
+  const POW = new Array(PO_N).fill('');
+  let poN = 0, popStack = 0;
+  function wordW(s) {
+    let w = WORD_W.get(s);
+    if (w === undefined) { ctx.font = FONT_POP; w = ctx.measureText(s).width; WORD_W.set(s, w); }
+    return w;
+  }
+  function popup(sx, y, word, pts, col) {
+    let i = poN;
+    if (poN < PO_N) poN++;
+    else { i = 0; for (let j = 1; j < PO_N; j++) if (POT[j] > POT[i]) i = j; }   // 가득 차면 가장 오래된 것을 쓴다
+    const ww = wordW(word), pw = pts > 0 ? PTS_DW * (digits(pts) + 1) : 0;
+    POX[i] = sx < 200 ? 200 : sx > W - 120 ? W - 120 : sx;
+    POY[i] = Math.max(70, Math.min(H - 60, y - 46 - 34 * PS * popStack));
+    POT[i] = 0; POBW[i] = Math.max(ww, pw) + 20 * PS; POV[i] = pts; POC[i] = col; POW[i] = word;
+    popStack++;
+  }
+  function digits(n) { return n < 10 ? 1 : n < 100 ? 2 : n < 1000 ? 3 : n < 10000 ? 4 : 5; }
+  // 고리 8개: 퍼지며 옅어지는 원 (LAST CALL 노란 고리, 방패 섬광)
+  const RG_N = 8, RGX = new Float32Array(RG_N), RGY = new Float32Array(RG_N), RGT = new Float32Array(RG_N),
+    RGR = new Float32Array(RG_N), RGC = new Uint8Array(RG_N);
+  let rgN = 0;
+  function ring(wx, y, r, col) {
+    let i = rgN;
+    if (rgN < RG_N) rgN++; else { i = 0; for (let j = 1; j < RG_N; j++) if (RGT[j] > RGT[i]) i = j; }
+    RGX[i] = wx; RGY[i] = y; RGT[i] = 0; RGR[i] = r; RGC[i] = col;
+  }
+  // 회로 궤적 (명세 10.1의 서명): 세계 좌표 꼭짓점 고리 Float32Array(2·256). 잡을 때(도착 높이, 슬롯 중심)와 놓을 때만 넣는다.
+  // TRV = 1이면 비아 고리(잡기·놓기 모서리)
+  const TR_N = 256, TR = new Float32Array(TR_N * 2), TRV = new Uint8Array(TR_N);
+  let trHead = 0, trLen = 0, trLastX = 0, trLastY = 0;
+  function trPush(wx, wy, via) {
+    if (trLen > 0 && Math.abs(wx - trLastX) < 0.01 && Math.abs(wy - trLastY) < 0.01) {   // 같은 점: 비아 표시만 옮긴다
+      if (via) TRV[(trHead + trLen - 1) % TR_N] = 1;
+      return;
+    }
+    let i;
+    if (trLen < TR_N) i = (trHead + trLen++) % TR_N;
+    else { i = trHead; trHead = (trHead + 1) % TR_N; }
+    TR[2 * i] = wx; TR[2 * i + 1] = wy; TRV[i] = via; trLastX = wx; trLastY = wy;
+  }
+  // 풀린 통과 표시 (노란 마름모) 64개 고리
+  const PD_N = 64, PD = new Float32Array(PD_N * 2);
+  let pdHead = 0, pdLen = 0;
+  function pdPush(wx, y) {
+    let i;
+    if (pdLen < PD_N) i = (pdHead + pdLen++) % PD_N; else { i = pdHead; pdHead = (pdHead + 1) % PD_N; }
+    PD[2 * i] = wx; PD[2 * i + 1] = y;
+  }
+  // 별 줄: 모은 줄 표시와 그 시각 (잉크 ✓로 찍히고 옅어진다)
+  const rowGot = new Uint8Array(64), rowT = new Float32Array(64);
+  // 연출 타이머 (초). 9 = 꺼짐
+  let hitStopT = 0, shakeA = 0, shakeT = 9, kickA = 0, kickT = 9, stampT = 9, latchT = 9, relT = 9, relQ = 0;
+  let threadT = 9, ejectFlashT = 9, dockFlashT = 9, badgePopT = 0, yEaseOff = 0, animT = 0;
+  let stampWord = 'FINISH';
+  function resetRunFx() {
+    ptN = 0; poN = 0; rgN = 0; trHead = 0; trLen = 0; pdHead = 0; pdLen = 0;
+    rowGot.fill(0);
+    hitStopT = 0; shakeT = 9; kickT = 9; stampT = 9; latchT = 9; relT = 9; threadT = 9; ejectFlashT = 9; dockFlashT = 9;
+    yEaseOff = 0; fxR = 0;
+  }
+  // 히트스톱 = 벽시계로 N초 동안 timeScale 0 (결과는 D의 함수라 바뀌지 않는다)
+  function hitStop(s) { if (s > hitStopT) hitStopT = s; }
+
+  // ---------- 코어 FX 링 → 팝업·입자·도장 (명세 9장) ----------
+  let fxR = 0;
+  function drainFx() {
+    if (S.fxW - fxR > L.FX_N) fxR = S.fxW - L.FX_N;      // 넘친 건 버린다 (한 프레임에 32개는 넘지 않는다)
+    popStack = 0;
+    for (; fxR < S.fxW; fxR++) {
+      const i = fxR & (L.FX_N - 1);
+      const t = S.fxT[i];
+      // FREE 뒤에 같은 접촉의 THREAD·STRAIGHT가 오면 팝업은 그쪽 하나만 (마름모는 그대로)
+      let quiet = false;
+      if (t === L.FX_FREE && fxR + 1 < S.fxW) {
+        const j = (fxR + 1) & (L.FX_N - 1);
+        quiet = (S.fxT[j] === L.FX_THREAD || S.fxT[j] === L.FX_STRAIGHT) && S.fxB[j] === S.fxB[i];
+      }
+      onFx(t, S.fxA[i], S.fxB[i], S.fxX[i], S.fxY[i], quiet);
+    }
+  }
+  function onFx(t, a, b, x, y, quiet) {
+    const wx = b + x;                                    // 그 순간의 세계 x
+    if (DEV) devFx(t, a, b, x, y);
+    switch (t) {
+      case L.FX_LATCH: case L.FX_SNAG: {
+        const yArr = trLastY;                            // 날던 높이 = 마지막 꼭짓점 높이 (vy ≡ 0)
+        trPush(wx, yArr, 0); trPush(wx, y, 1);           // 도착점 → 슬롯 중심으로 직각 스텝
+        yEaseOff = yArr - y; latchT = 0;                 // 그리는 y만 50ms 동안 도착 높이에서 중심으로
+        burst(wx, y, 6, C_INK, 140);
+        if (t === L.FX_SNAG) popup(x, y, 'SNAG', 0, C_SOFT);
+        break;
+      }
+      case L.FX_RELEASE:
+        trPush(wx, y, 1);
+        relQ = a; relT = 0;
+        kickA = 4 + 6 * a / L.Q_MAX; kickT = 0;
+        for (let k = -1; k <= 1; k++) spawnParticle(wx - 16, y + 6 * k, -160 - 60 * a, 0, 0.22, C_INK, 12 + 6 * a);
+        break;
+      case L.FX_LAST: popup(x, y, 'LAST CALL', a, C_INK); ring(wx, y, 40, C_DOT); hitStop(0.05); break;
+      case L.FX_HOT: popup(x, y, 'HOT SLOT', a, C_HOT); burst(wx, y, 10, C_HOT, 220); hitStop(0.05); break;
+      case L.FX_EJECT: popup(x, y, 'EJECT', 0, C_SOFT); ejectFlashT = 0; kickA = 10; kickT = 0; break;
+      case L.FX_DOCK: dockFlashT = 0; break;
+      case L.FX_FREE: pdPush(wx, y); if (!quiet) popup(x, y, 'FREE', a, C_INK); break;
+      case L.FX_THREAD: popup(x, y, 'THREAD', a, C_INK); threadT = 0; break;
+      case L.FX_STRAIGHT: popup(x, y, STRAIGHT_STR[a < 64 ? a : 64], 0, C_INK); break;
+      case L.FX_ROW: popup(x, y, 'ROW', a, C_INK); markRow(wx); break;
+      case L.FX_MULT: badgePopT = 0.16; break;
+      case L.FX_MAX: popup(x, y, 'MAX', 0, C_INK); ring(wx, y, 60, C_DOT); hitStop(0.08); break;
+      case L.FX_SHIELD: popup(x, y, 'SHIELD', 0, C_INK); ring(wx, y, 90, C_DOT); ring(wx, y, 60, C_INK); hitStop(0.08); break;
+      case L.FX_CRASH: case L.FX_BURN:
+        burst(wx, y, 18, C_INK, 260); burst(wx, y, 12, C_HOT, 300);
+        hitStop(0.12); shakeA = 10; shakeT = -0.12;      // 120ms 멈춘 뒤 흔들림
+        break;
+      case L.FX_FINISH:
+        stampWord = 'FINISH'; stampT = 0; hitStop(0.12);
+        try { if (window.CrazyGames) CrazyGames.SDK.game.happytime(); } catch (_) {}
+        break;
+      case L.FX_DONE: popup(x, y, 'OVERDRIVE CLEAR', 0, C_INK); break;
+      case L.FX_PEND: burst(wx, y, 3, C_INK, 90); break;
+    }
+  }
+  // 모은 별 줄 찾기: FX의 세계 x = 그 줄 첫 별의 x
+  function markRow(wx) {
+    for (let i = Math.max(0, S.k - 4); i <= S.k && i < C.N; i++) {
+      const row = C.list[i].star;
+      if (row && Math.abs(row.x - wx) < 2) { rowGot[i] = 1; rowT[i] = animT; return; }
+    }
+  }
 
   // ---------- 게임 루프 ----------
   let lastT = 0;
@@ -2275,278 +2258,129 @@ window.LLCore = (() => {
     dtDebt -= pay;
     return Math.min(dt + pay, 0.033);
   }
+  // 한 프레임이 예외로 끊겨도 다음 프레임 예약은 반드시 한다 (WIREBELL) — 죽은 뒤에도 연출이 가라앉는다
   function loop(t) {
+    try { frame(t); } finally { requestAnimationFrame(loop); }
+  }
+  const FPS_STEP = FPS_CAP ? 1000 / FPS_CAP : 0;
+  let fpsNext = 0;
+  function frame(t) {
+    if (FPS_STEP) {                                       // ?fps=50: 화면이 더 빨라도 이 주기로만 진행 (개발용)
+      if (t < fpsNext - 1) return;
+      fpsNext = Math.max(fpsNext + FPS_STEP, t);
+    }
+    const p0 = DEV ? performance.now() : 0;
     const dt = smoothDt((t - lastT) / 1000);
     lastT = t;
+    wPrev = wNow; wNow = t;                              // 입력 타임스탬프 → D 보간의 기준 (rAF 시각)
     if (chromeOff !== (state === 'play')) {
       chromeOff = state === 'play';
       document.body.classList.toggle('playing', chromeOff);
     }
     if (state === 'play') update(dt);
+    if (state !== 'paused') stepFx(dt);
     draw(t / 1000);
-    requestAnimationFrame(loop);
+    if (DEV && state === 'play') { const ms = performance.now() - p0; devHook.perf.n++; devHook.perf.sum += ms; if (ms > devHook.perf.max) devHook.perf.max = ms; }
   }
 
+  // 한 프레임: D1 = D + camV(D)·dt·timeScale → 입력 큐를 D에 매핑 → LLCore.frameStep → FX 처리
+  let tutScale = 1;                                      // 튜토리얼 정지·슬로모션 자리 (다음 단계)
   function update(dt) {
-    elapsed += dt;
-    // 속도는 '얼마나 오래 달렸나'가 아니라 '몇 번째 게이트인가'로 정해진다.
-    // 시간 기준이면 브레이크를 많이 쓴 사람의 코스가 더 빨라져 똑같은 코스가 아니게 된다.
-    speed += (curSpeedTarget() - speed) * Math.min(1, dt * 1.8);
-    // 브레이크/부스트: 감속 ×0.45, 가속 ×1.65 — 에너지 소모/회복
-    const thr = throttleNow();
-    if (thr !== 0) energy = Math.max(0, energy - (thr > 0 ? 30 : 22) * dt);
-    else energy = Math.min(100, energy + 18 * dt);
-    const tgtF = thr > 0 ? 1.65 : (thr < 0 ? 0.45 : 1);
-    speedF += (tgtF - speedF) * Math.min(1, dt * 6);
-    const spd = speed * speedF;
-    const px = W * 0.28;
-    player.x = px;
-
-    // 활공 물리: 누르면 상승, 떼면 하강. 누른 순간 눈에 보이게 떠야 한다.
-    if (holdMin > 0) holdMin = Math.max(0, holdMin - dt);
-    const lift = holding || holdMin > 0;
-    const target = lift ? -370 : 370;
-    // 지수 보간 — 프레임률이 흔들려도 반응 속도가 같다 (선형 보간은 저프레임에서 둔해진다)
-    player.vy += (target - player.vy) * (1 - Math.exp(-(lift ? LIFT_K : FALL_K) * dt));
-    player.y += player.vy * dt;
-
-    const trailMax = mult >= 10 ? 46 : (mult >= 5 ? 30 : 22);   // MAX 모드에서 꼬리가 확 길어짐
-    // 꼬리 점 객체는 재사용한다 (끝에서 빼서 앞에 붙임) — 프레임마다 새 객체를 만들지 않게
-    while (player.trail.length > trailMax) player.trail.pop();
-    const tp = player.trail.length === trailMax ? player.trail.pop() : { x: 0, y: 0 };
-    tp.x = px; tp.y = player.y;
-    player.trail.unshift(tp);
-    for (const p of player.trail) p.x -= spd * dt;
-    // MAX 모드(×10): 반짝이 스파클을 흩뿌림 (개수 상한으로 과부하 방지)
-    if (mult >= 10 && particles.length < 90 && Math.random() < 0.35) {
-      const a = Math.random() * Math.PI * 2;
-      particles.push({ x: px - 8, y: player.y, vx: -spd * 0.3 + Math.cos(a) * 40, vy: Math.sin(a) * 40,
-        life: 0.4 + Math.random() * 0.4, color: HUE65[hueIdx(elapsed * 300 + Math.random() * 80)] });
+    let ts = tutScale;
+    if (hitStopT > 0) { hitStopT -= dt; ts = 0; }
+    const Dp = S.D;
+    const D1 = ts > 0 ? Dp + L.camV(C, Dp) * dt * ts : Dp;   // 일시정지·히트스톱이면 D1 = D (입력은 멈춘 D에)
+    if (AUTOPLAY) autoEdges(Dp, D1);
+    const span = Math.max(1e-3, wNow - wPrev);
+    let n = 0, dLast = -Infinity;
+    while (iqLen > 0) {
+      let f = (IQ_TS[iqA] - wPrev) / span;
+      f = f < 0 ? 0 : f > 1 ? 1 : f;
+      let Din = Dp + f * (D1 - Dp);
+      if (Din < dLast) Din = dLast;                      // 앞 입력보다 이른 D는 없다
+      EV_D[n] = Din; EV_K[n] = IQ_K[iqA]; n++; dLast = Din;
+      iqA = (iqA + 1) % IQ_N; iqLen--;
     }
-
-    if (invulnT > 0) { invulnT -= dt; player.y = Math.max(20, Math.min(H - 20, player.y)); }
-
-    // MAX 보유 시간이 끝나면 체인이 말하는 배율로 돌아온다
-    if (maxHoldT > 0) {
-      maxHoldT = Math.max(0, maxHoldT - dt);
-      if (maxHoldT === 0) {
-        const nm = multOf(chain);
-        if (nm !== mult) {
-          mult = nm;
-          popup(px, player.y - 86, '×' + mult, '#8f9ac4');
-          updateHud();
-        }
-      }
-    }
-
-    // 천장/바닥 충돌
-    if (invulnT <= 0 && (player.y < 14 || player.y > H - 14)) {
-      if (maxShield(10)) { player.y = player.y < H / 2 ? 70 : H - 70; player.vy = 0; }
-      else return die();
-    }
-
-    // 게이트 이동/충돌/점수
-    dist += spd * dt;
-    if (!reviveUsed) ghostSample();     // 부활한 런은 코스 정렬이 깨지므로 기록하지 않는다
-    for (const g of gates) {
-      g.x -= spd * dt;
-      const gateW = 26;
-      if (invulnT <= 0 && Math.abs(g.x - px) < gateW / 2 + 12) {
-        const dy = gateDY(g);
-        let inGap = null;
-        for (const gp2 of g.gaps) {
-          const half = gapHalf(g, gp2), c = gp2.cy + dy;
-          if (player.y > c - half + 10 && player.y < c + half - 10) { inGap = { gp: gp2, c, half }; break; }
-        }
-        if (!inGap) {
-          // 벽 충돌: MAX면 −10★ 하고 가장 가까운 통로로 이동해 생존
-          if (maxShield(10)) {
-            let best = g.gaps[0], bd = Infinity;
-            for (const gp2 of g.gaps) { const d = Math.abs((gp2.cy + dy) - player.y); if (d < bd) { bd = d; best = gp2; } }
-            player.y = best.cy + dy; player.vy = 0;
-          } else return die();
-        } else if (inGap.gp.laser && laserOn(inGap.gp.laser)) {
-          const [la, lb] = laserSeg(inGap.gp, inGap.c, inGap.half);
-          if (player.y > la && player.y < lb) {
-            // 레이저 충돌: MAX면 −5★ 하고 통로 반대편으로 밀려나며 생존
-            if (maxShield(5)) { player.y = inGap.gp.segTop ? (inGap.c + inGap.half - 14) : (inGap.c - inGap.half + 14); player.vy = 0; }
-            else return die();
-          }
-        }
-      }
-      if (!g.passed && g.x < px) {
-        g.passed = true;
-        gatesPassed++;
-        // 통과한 통로를 찾아 실력 보너스를 판정한다
-        const dy2 = gateDY(g);
-        let th = null;
-        for (const gp2 of g.gaps) {
-          const half = gapHalf(g, gp2), c = gp2.cy + dy2;
-          if (player.y > c - half && player.y < c + half) { th = { gp: gp2, c, half }; break; }
-        }
-        let gain = SC_GATE * mult, skill = false, label = '';
-        if (th) {
-          // 아슬아슬한 라인 — 통로가 좁을수록 기준도 함께 좁아진다
-          const edge = Math.min(player.y - (th.c - th.half), (th.c + th.half) - player.y);
-          // 통로의 바깥쪽 절반으로 지나가면 CLOSE — 가운데는 안전하지만 점수가 없다
-          if (edge < Math.min(55, th.half * 0.5)) {
-            gain += SC_CLOSE * mult; skill = true; label = 'CLOSE';
-          }
-          // 꺼진 레이저 구간을 뚫고 통과
-          if (th.gp.laser) {
-            const [la, lb] = laserSeg(th.gp, th.c, th.half);
-            if (player.y > la && player.y < lb) {
-              gain += SC_THREAD * mult; skill = true; label = 'THREAD';
-            }
-          }
-        }
-        // 부스트를 켠 채로 통과
-        if (speedF > 1.25) { gain += SC_BOOST * mult; skill = true; label = label ? label + '+BOOST' : 'BOOST'; }
-        score += gain;
-        if (skill) {
-          chain += CHAIN_SKILL;
-          cleanGates++;
-          popup(px + 24, player.y - 46, label + ' +' + gain, '#ff2df7');
-        } else {
-          // 밋밋하게 지나가면 체인이 깎인다 — ×10을 유지하려면 계속 붙어서 달려야 한다
-          if (chain > 0 && mult > 1) popup(px + 24, player.y - 46, 'CHAIN −', '#8f9ac4');
-          chain = Math.max(0, chain - CHAIN_PENALTY);
-          popup(px + 24, player.y - 26, '+' + gain, g.color);
-        }
-        const nm = syncMult();
-        if (nm !== mult) {
-          const up = nm > mult;
-          mult = nm;
-          popup(px, player.y - 86, mult >= 10 ? '★ MAX POWER!' : '×' + mult, mult >= 10 ? '#ff2df7' : (up ? '#ffe14d' : '#8f9ac4'));
-          if (up) { multSfx(); if (mult >= 10) burst(px, player.y, '#ff2df7', 24); }
-        }
-        if (g.finish) onFinish();
-        else if (g.idx % 10 === 0 && g.idx < CUR.len) {
-          popup(W * 0.5, H * 0.3, '🚩 ' + g.idx + ' / ' + CUR.len, '#ffe14d');
-          multSfx();
-        }
-        passSfx();
-        burst(px, player.y, g.color, 14);
-        updateHud();
-      }
-    }
-    while (gates.length && gates[0].x < -60) gates.shift();
-    while (gates.length < 6) pushNextGate();
-
-    // 별 수집
-    for (const c of coins) {
-      c.x -= spd * dt;
-      if (!c.taken && Math.hypot(c.x - px, c.y - player.y) < 28) {
-        c.taken = true;
-        const gain = SC_STAR * mult;
-        score += gain;
-        popup(c.x, c.y - 22, '★ +' + gain, '#ffe14d');
-        chain++;                              // 별도 체인을 이어준다
-        const nm = syncMult();
-        if (nm !== mult) {
-          mult = nm;
-          popup(c.x, c.y - 52, mult >= 10 ? '★ MAX POWER!' : '×' + mult, mult >= 10 ? '#ff2df7' : '#ffe14d');
-          if (mult >= 10) burst(c.x, c.y, '#ff2df7', 24);
-        }
-        coinSfx();
-        burst(c.x, c.y, '#ffe14d', 12);
-        updateHud();
-      }
-    }
-    while (coins.length && coins[0].x < -40) coins.shift();
-
-    // 파티클
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
-    // 점수 팝업
-    for (let i = popups.length - 1; i >= 0; i--) {
-      const p = popups[i];
-      p.y -= 65 * dt; p.x -= speed * speedF * dt * 0.25; p.life -= dt;
-      if (p.life <= 0) popups.splice(i, 1);
-    }
-    if (shakeT > 0) shakeT -= dt;
+    L.frameStep(S, C, D1, EV_D, EV_K, n);
+    drainFx();
+    if (AUTOPLAY) autoObserve();
+    syncHud();
+    if (S.mode === DEAD || S.mode === DONE) endRun();
   }
 
-  // 피니시 라인 통과 — 여기서 공식 기록이 확정되고, 이후는 오버드라이브 보너스 구간
-  function onFinish() {
-    finished = true;
-    clearTime = elapsed;
-    const timeBonus = Math.max(0, Math.round((coursePar * 1.25 - clearTime) * 45));
-    const fin = 1000 + timeBonus;
-    score += fin;
-    officialScore = score;
-    popup(W * 0.5, H * 0.28, '🏁 COURSE CLEAR  +' + fin, '#ffe14d');
-    if (timeBonus > 0) popup(W * 0.5, H * 0.38, '⏱ ' + clearTime.toFixed(1) + 's  +' + timeBonus, '#39ff88');
-    burst(player.x, player.y, '#ffe14d', 40);
-    burst(player.x, player.y, '#00f0ff', 26);
-    shakeT = 0.3;
-    multSfx();
-    try { if (window.CrazyGames) CrazyGames.SDK.game.happytime(); } catch (_) {}
+  // 연출만 한 프레임 진행 (입자·팝업·고리·타이머). 멈춤에서는 얼린다
+  function stepFx(dt) {
+    animT += dt;
+    for (let i = ptN - 1; i >= 0; i--) {
+      PTL[i] -= dt;
+      if (PTL[i] <= 0) {                                 // 다 탄 것은 맨 뒤 것으로 자리를 메운다
+        const j = --ptN;
+        PTX[i] = PTX[j]; PTY[i] = PTY[j]; PTVX[i] = PTVX[j]; PTVY[i] = PTVY[j]; PTL[i] = PTL[j]; PTW[i] = PTW[j]; PTC[i] = PTC[j];
+        continue;
+      }
+      PTX[i] += PTVX[i] * dt; PTY[i] += PTVY[i] * dt;
+      if (PTW[i] === 0) PTVY[i] += 420 * dt;             // 조각은 살짝 떨어진다
+    }
+    for (let i = poN - 1; i >= 0; i--) {
+      POT[i] += dt;
+      if (POT[i] >= POP_LIFE) {
+        const j = --poN;
+        POX[i] = POX[j]; POY[i] = POY[j]; POT[i] = POT[j]; POBW[i] = POBW[j]; POV[i] = POV[j]; POC[i] = POC[j]; POW[i] = POW[j];
+      }
+    }
+    for (let i = rgN - 1; i >= 0; i--) {
+      RGT[i] += dt;
+      if (RGT[i] >= 0.35) {
+        const j = --rgN;
+        RGX[i] = RGX[j]; RGY[i] = RGY[j]; RGT[i] = RGT[j]; RGR[i] = RGR[j]; RGC[i] = RGC[j];
+      }
+    }
+    shakeT += dt; kickT += dt; stampT += dt; latchT += dt; relT += dt; threadT += dt; ejectFlashT += dt; dockFlashT += dt;
+    if (badgePopT > 0) { badgePopT -= dt; if (badgePopT <= 0) multEl.classList.remove('pop'); }
   }
 
-  function burst(x, y, color, n) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 220;
-      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.5, color });
+  // ---------- DOM HUD (명세 8.1) ----------
+  const scoreEl = document.getElementById('score-live');
+  const multEl = document.getElementById('mult-badge');
+  const gateEl = document.getElementById('gate-badge');
+  let hudScore = -1, hudMult = -1, hudPips = -1, hudGate = -1, hudOD = -1;
+  let GATE_STR = [], OD_STR = [];                        // 런 시작 때 한 번 만든다 ('R2 · 17/40', 'R2 🏁 OVERDRIVE 3/12')
+  // 지나온 게이트 수: 잡혀 있으면 그 게이트까지, 마지막 게이트에 닿아 끝났으면 그것까지 센다
+  function gatesDone() { return (S.mode === LATCH || S.mode === DONE) ? S.k + 1 : S.k; }
+  function hudReset() {
+    hudScore = hudMult = hudPips = hudGate = hudOD = -1;
+    GATE_STR = []; OD_STR = [];
+    const r = 'R' + (runIdx + 1);
+    for (let n = 0; n <= C.len; n++) GATE_STR.push(r + ' · ' + n + '/' + C.len);
+    for (let n = 0; n <= C.N - C.len; n++) OD_STR.push(r + ' 🏁 OVERDRIVE ' + n + '/' + (C.N - C.len));
+  }
+  function hudClear() {
+    scoreEl.textContent = ''; multEl.textContent = ''; gateEl.textContent = '';
+    multEl.classList.remove('max', 'pop');
+    hudScore = hudMult = hudPips = hudGate = hudOD = -1;
+  }
+  function syncHud() {
+    if (S.score !== hudScore) { hudScore = S.score; scoreEl.textContent = S.score; }
+    const pips = S.mult >= 10 ? 0 : S.chain % L.CHAIN_PER_LEVEL;
+    if (S.mult !== hudMult || pips !== hudPips) {
+      const up = S.mult > hudMult && hudMult > 0;
+      hudMult = S.mult; hudPips = pips;
+      multEl.textContent = S.mult >= 10 ? MULT_MAX : MULT_STR[S.mult][pips];
+      multEl.classList.toggle('max', S.mult >= 10);
+      if (up) { multEl.classList.add('pop'); badgePopT = 0.16; }
+    }
+    const gd = gatesDone(), od = S.finished ? 1 : 0;
+    if (gd !== hudGate || od !== hudOD) {
+      hudGate = gd; hudOD = od;
+      gateEl.textContent = od ? OD_STR[Math.max(0, Math.min(OD_STR.length - 1, gd - C.len))] : GATE_STR[Math.min(gd, C.len)];
     }
   }
 
-  function die() {
+  // ---------- 런 끝 (충돌 · 오버드라이브 끝까지) ----------
+  // WIREBELL의 die()에서 이어하기를 뺀 것: 바로 게임오버로 간다. 파편·흔들림은 루프가 마저 가라앉힌다
+  function endRun() {
     state = 'over';
-    dieSfx();
-    shakeT = 0.35;
-    burst(player.x, player.y, '#ff2d55', 40);
-    document.getElementById('score-live').textContent = '';
-    document.getElementById('mult-badge').textContent = '';
-    document.getElementById('gate-badge').textContent = '';
-    // 무료 이어하기 1회 (3게이트 이상 진행 시)
-    if (!reviveUsed && gatesPassed >= 3) {
-      setTimeout(showRevive, 450);
-      return;
-    }
     finishOver();
-  }
-
-  function showRevive() {
-    const rs = document.getElementById('revive-screen');
-    rs.classList.remove('hidden');
-    let n = 3;
-    document.getElementById('revive-count').textContent = n;
-    reviveTimer = setInterval(() => {
-      n--;
-      if (n <= 0) {
-        clearInterval(reviveTimer);
-        rs.classList.add('hidden');
-        finishOver();
-      } else {
-        document.getElementById('revive-count').textContent = n;
-      }
-    }, 1000);
-  }
-
-  function doRevive() {
-    clearInterval(reviveTimer);
-    document.getElementById('revive-screen').classList.add('hidden');
-    reviveUsed = true;
-    // 코스가 고정이므로 죽은 지점의 게이트를 그대로 다시 깔아준다
-    gates = []; coins = []; popups = [];
-    player.y = H / 2; player.vy = 0;
-    player.trail = [];
-    gateSeq = gatesPassed;
-    for (let i = 0; i < 6; i++) pushNextGate();
-    const lead = 280;                      // 숨 돌릴 거리
-    for (const g of gates) g.x += lead;
-    for (const c of coins) c.x += lead;
-    ghostFrozen = true; ghostFreezeScore = score;   // 여기까지가 코스와 정렬된 궤적
-    chain = 0; mult = 1; maxHoldT = 0;     // 부활하면 체인은 끊긴다
-    holding = false; holdMin = 0; keyThrottle = 0; mouseBrake = false; touchBrake = false; touchBoost = false;
-    energy = 100;
-    invulnT = 0;
-    state = 'play';
-    updateHud();
   }
 
   // 최근 14일 메달 달력 — 돌아올 이유를 눈에 보이게 남긴다
@@ -2620,9 +2454,13 @@ window.LLCore = (() => {
     document.getElementById('best-over').textContent = `${T('best')}: ${r.best}`;
     document.getElementById('over-label').textContent = r.finished
       ? T('cleared').replace('{n}', r.run + 1) : 'RUN ' + (r.run + 1) + '  ' + T('over');
+    // 완주하면 도달 줄은 비운다 (완주 시간 줄은 없앴다 — D 공간에선 시간이 모두에게 같다)
     document.getElementById('reached-line').textContent = r.finished
-      ? T('clearTime').replace('{t}', r.clearTime.toFixed(1))
-      : T('reachedOf').replace('{n}', r.gatesPassed).replace('{m}', r.len || CUR.len);
+      ? '' : T('reachedOf').replace('{n}', r.reached).replace('{m}', r.len);
+    document.getElementById('stats-line').textContent = r.stats;        // 언어 무관 통계 줄
+    const tip = document.getElementById('tip-line');
+    tip.textContent = r.tip ? T(r.tip) : '';
+    tip.classList.toggle('hidden', !r.tip);
     const ml = document.getElementById('medal-line');
     if (r.medal > 0) {
       ml.classList.remove('hidden');
@@ -2647,10 +2485,11 @@ window.LLCore = (() => {
   }
 
   function finishOver() {
-    // 리더보드에 올라가는 값은 피니시 라인에서 확정된 공식 점수.
+    // 리더보드에 올라가는 값은 피니시 게이트에서 확정된 공식 점수 (코어의 S.official).
     // 오버드라이브(완주 후 보너스 구간) 점수는 순위에 섞이지 않는다.
-    const official = finished ? officialScore : score;
-    const overdrive = finished ? score - officialScore : 0;
+    const finished = !!S.finished;
+    const official = S.official;
+    const overdrive = finished ? S.score - S.official : 0;
     const medal = medalOf(official, finished);
     let nextCut = null;
     for (let i = 0; i < MEDAL_CUT.length; i++) {
@@ -2663,34 +2502,34 @@ window.LLCore = (() => {
     const hadAll = allCleared();
     if (isNewBest) runBest[runIdx] = official;
     if (finished) runClear[runIdx] = true;
+    const odGates = finished ? Math.max(0, gatesDone() - C.len) : 0;
+    if (odGates > runOver[runIdx]) runOver[runIdx] = odGates;
     saveRuns();
     const best = runBest[runIdx];
     // 다음 런이 방금 열렸는지 / 오늘 세 런을 방금 다 끝냈는지
     const justUnlocked = finished && !hadCleared && runIdx + 1 < RUN_N;
     const dayDone = finished && !hadAll && allCleared();
+    // 자기 로그를 다시 돌려 공식 점수가 비트까지 같은지 본다 (같을 때만 베스트 로그로 남긴다)
+    const runLog = L.encodeRun(S);
+    const nb = L.decodeRun(runLog, RBUF);
+    const replayed = nb >= 0 ? L.simulateRun(C, RBUF, nb, RS) : -1;
+    if (replayed !== official) console.warn('LATCHLINE: replay mismatch', RUNS[runIdx].key, official, replayed);
+    else saveBestLog(runIdx, official, runLog);
     // 순위에 올라가는 값은 세 런 최고점의 합 — 어느 런을 개선해도 단조 증가한다
     submitScore = dailyTotal();
-    if (gatesPassed > bestG) {
-      bestG = gatesPassed;
+    const reached = Math.min(S.k, C.len);
+    if (reached > bestG) {
+      bestG = reached;
       localStorage.setItem(BESTG_KEY, bestG);
     }
-    if (submitScore > 0) saveDay({ s: submitScore, m: medalOfDay(), g: gatesPassed, r: runBest.slice(), t: finished ? +clearTime.toFixed(1) : 0 });
-    // 내 베스트 고스트. 부활을 쓴 런은 '부활 직전까지'만 코스와 정렬되므로
-    // 그 지점의 점수로 베스트를 가리고 잘린 궤적을 저장한다. 예전처럼 부활한 런을
-    // 통째로 버리면, 거의 항상 부활을 쓰게 되는 RUN 2·3에는 고스트가 영영 안 생긴다.
-    const gScore = reviveUsed ? ghostFreezeScore : official;
-    if (ghostRec.length > 8 && gScore > 0) {
-      const gsKey = ghostScoreKey(runIdx);
-      if (gScore > +(localStorage.getItem(gsKey) || 0)) {
-        ghostMine = Uint8Array.from(ghostRec);
-        try {
-          localStorage.setItem(ghostKey(runIdx), ghostEncode(ghostRec));
-          localStorage.setItem(gsKey, gScore);
-        } catch (_) {}
-      }
-    }
-    lastRun = { best, gatesPassed, isNewBest, official, overdrive, medal, nextCut, finished, clearTime,
-                run: runIdx, len: CUR.len, justUnlocked, dayDone, total: submitScore };
+    if (submitScore > 0) saveDay({ s: submitScore, m: medalOfDay(), g: reached, r: runBest.slice() });
+    // 충돌 팁: 레이저(연소) · 사출 직후의 충돌 · 그 밖의 벽
+    const tip = finished || S.mode !== DEAD ? '' : S.crashKind === L.CR_BURN ? 'tipBurn' : S.ejected ? 'tipEject' : 'tipMiss';
+    const stats = 'THREAD ' + S.nThread + ' · STRAIGHT ×' + S.bestStraight + ' · LAST CALL ' + S.nLast + ' · HOT ' + S.nHot + ' · EJECT ' + S.nEject;
+    lastRun = { best, reached, isNewBest, official, overdrive, medal, nextCut, finished, stats, tip,
+                run: runIdx, len: C.len, justUnlocked, dayDone, total: submitScore };
+    if (DEV) devHook.results.push({ date: dateStr, run: RUNS[runIdx].key, official, replayed, score: S.score, finished,
+      mode: S.mode, k: S.k, crashKind: S.crashKind, log: runLog, nLatch: S.nLatch, nFree: S.nFree, nShield: S.nShield, maxMult: S.maxMult });
     renderOverTexts();
     document.getElementById('new-best').classList.toggle('hidden', !isNewBest);
     document.getElementById('rank-hint').textContent = '';
@@ -2704,381 +2543,595 @@ window.LLCore = (() => {
     resetSubmitUI();
     lbDate = dateStr;    // 게임오버 시엔 항상 오늘 보드부터
     setTimeout(() => {
+      if (state === 'over') hudClear();
       document.getElementById('over-screen').classList.remove('hidden');
       refreshLb().then(autoSubmit);   // 리더보드 표시 후 자동 등록 → 내 기록 강조
     }, 450);
+    if (AUTOPLAY) setTimeout(autoNext, 1500);
   }
 
-  // ---------- 렌더 ----------
+  // ---------- 렌더 (명세 10.1 그리는 순서) ----------
+  // 1 종이·모눈 → 2 구역 → 3 고스트(다음 단계) → 4 게이트 → 5 별 → 6 궤적 → 7 가이드 → 8 늘이기 게이지 → 9 기체
+  // → 10 입자 → 11 팝업 → 13 튜토리얼 칩(다음 단계) → 14 도장 → 15 멈춤 막
   function draw(t) {
-    // 1) 디바이스 전체를 그라데이션 + 앰비언트 별로 채워 레터박스(검은 여백)를 자연스럽게
+    // 기기 전체: 레터박스 (어두운 종이색)
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.fillStyle = bgGradDev;
+    ctx.fillStyle = PAL.paperDk;
     ctx.fillRect(0, 0, cssW, cssH);
-    const scroll0 = state === 'play' ? dist : t * 40;
-    ctx.fillStyle = '#cfeaff';
-    ctx.globalAlpha = 0.4 + 0.12 * Math.sin(t * 1.5);   // 전체 은은한 반짝임 (한 번의 배칭 fill)
-    ctx.beginPath();
-    for (const s of stars) {
-      const x = ((s.x * cssW - scroll0 * s.depth * 0.5) % (cssW * 1.2) + cssW * 1.2) % (cssW * 1.2) - cssW * 0.1;
-      ctx.moveTo(x + s.r, s.y * cssH);
-      ctx.arc(x, s.y * cssH, s.r * 0.8, 0, 7);
-    }
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // 2) 가상 해상도 변환 적용 (플레이 필드를 화면 중앙에 스케일)
+    // 가상 해상도 변환 (플레이 필드를 화면 중앙에 스케일)
     ctx.setTransform(DPR * vscale, 0, 0, DPR * vscale, DPR * voffX, DPR * voffY);
+    ctx.fillStyle = PAL.ink;                              // 필드 테두리 (잉크 3 CSS px) — 레터박스가 일부러 그런 것처럼 보이게
+    ctx.fillRect(-FRAME_W, -FRAME_W, W + 2 * FRAME_W, H + 2 * FRAME_W);
+    const live = state !== 'idle';
+    const Dc = live ? S.D : t * 40;                       // 카메라 D (시작 화면에선 천천히 흐른다)
+    // 필드 밖(레터박스)으로는 아무것도 번지지 않게 먼저 자른다 — 종이 판은 필드보다 192px 넓다
     ctx.save();
-    if (shakeT > 0) ctx.translate((Math.random() - .5) * shakeT * 30, (Math.random() - .5) * shakeT * 30);
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    // 1) 종이 + 모눈: 구워 둔 판을 −(D mod 192)에 한 장. 기기 픽셀 단위로 맞춰 붙여 모눈선이 번지지 않게
+    const ps = DPR * vscale, off = Math.round((Dc - Math.floor(Dc / GRID_MAJOR) * GRID_MAJOR) * ps) / ps;
+    ctx.drawImage(live && S.finished ? bgCanOD : bgCan, -off, 0, W + GRID_MAJOR, H);
+    const ox = fieldOffX(), oy = fieldOffY();
+    if (ox !== 0 || oy !== 0) ctx.translate(ox, oy);
+    if (live) {
+      const sy = shipDrawY();
+      drawZones();
+      drawGates(Dc);
+      drawStars(Dc);
+      drawTrail(Dc, sy);
+      drawGuides(Dc, sy);
+      drawGauge(sy);
+      drawShip(sy);
+    }
+    drawParticles(Dc);
+    drawRings(Dc);
+    drawPopups();
+    ctx.restore();
+    if (live) {
+      drawStamp();
+      if (state === 'paused') drawPause();
+      if (DBG) drawDbg(Dc);
+    }
+  }
+  // 흔들림(충돌, 120ms 멈춘 뒤 0.35s)·킥(놓기·사출) — 필드 변환에만 걸린다 (DOM HUD는 그대로)
+  function fieldOffX() {
+    let o = 0;
+    if (kickT < 0.25) o -= kickA * Math.exp(-kickT / 0.04);
+    if (shakeT >= 0 && shakeT < 0.35) o += shakeA * Math.exp(-shakeT / 0.12) * Math.sin(182.21237390820801 * shakeT);   // 29Hz
+    return o;
+  }
+  function fieldOffY() {
+    if (shakeT >= 0 && shakeT < 0.35) return shakeA * Math.exp(-shakeT / 0.12) * Math.sin(144.51326206513048 * shakeT);   // 23Hz
+    return 0;
+  }
+  // 그리는 y: 잡는 순간 50ms 동안 도착 높이에서 슬롯 중심으로 (코어의 y는 이미 중심)
+  function shipDrawY() {
+    if (latchT < 0.05 && S.mode === LATCH) return S.y + yEaseOff * (1 - latchT / 0.05);
+    return S.y;
+  }
 
-    // 배경 (플레이 필드)
-    ctx.fillStyle = bgGradField;
-    ctx.fillRect(-20, -20, W + 40, H + 40);
+  // 2) 구역: LAST CALL 빗금 · 사출선 · 홈 레일 · 연소선과 HOT 띠
+  function drawZones() {
+    const lat = S.mode === LATCH;
+    ctx.globalAlpha = lat ? 0.22 : 0.10;
+    ctx.fillStyle = hatchHot;
+    ctx.fillRect(EX, 0, L.LAST_X - EX, H);
+    // 연소선: 잡혀 있는 기체가 D = Don에 있을 화면 x (고정). 탄 게이트면 진하게, 그 게이트로 날아가는 중이면 40%
+    if (S.mode < DEAD) {
+      const g = C.list[S.k];
+      if (g.las && !(lat && S.burnIgnore)) {
+        const xb = g.G - g.Don, a = lat ? 1 : 0.4;
+        ctx.globalAlpha = 0.30 * a;
+        ctx.fillStyle = hatchHot;
+        ctx.fillRect(xb, 0, L.HOT_T * g.v, H);            // HOT 띠: 연소 직전 0.15s
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = PAL.hot; ctx.lineWidth = 2.5;
+        ctx.setLineDash(DASH_RED);
+        ctx.beginPath(); ctx.moveTo(xb, 0); ctx.lineTo(xb, H); ctx.stroke();
+        ctx.setLineDash(NO_DASH);
+        vLabel('BURN', xb - 5, H - 92, PAL.hot);
+      }
+    }
+    // 사출선 x = 60 (빨간 파선, 작은 EJECT 표지). 사출되면 번쩍
+    const ef = ejectFlashT < 0.25 ? 1 - ejectFlashT / 0.25 : 0;
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = PAL.hot; ctx.lineWidth = 2 + 3 * ef;
+    ctx.setLineDash(DASH_RED);
+    ctx.beginPath(); ctx.moveTo(EX, 0); ctx.lineTo(EX, H); ctx.stroke();
+    ctx.setLineDash(NO_DASH);
+    vLabel('EJECT', EX - 5, H - 92, PAL.hot);
+    // 홈 레일 x = 358: 점선 + ▶ 노치 (도킹하면 노랗게)
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.55;
+    ctx.setLineDash(DOTS);
+    ctx.beginPath(); ctx.moveTo(HX, 0); ctx.lineTo(HX, H); ctx.stroke();
+    ctx.setLineDash(NO_DASH);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = dockFlashT < 0.2 ? PAL.dot : PAL.ink;
+    ctx.beginPath(); ctx.moveTo(HX - 7, H - 62); ctx.lineTo(HX + 3, H - 55); ctx.lineTo(HX - 7, H - 48); ctx.closePath(); ctx.fill();
+    if (dockFlashT < 0.2) { ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  // 세로로 돌린 작은 표지 글자 (모노)
+  function vLabel(txt, x, y, col) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(-1.5707963267948966);
+    ctx.font = FONT_LABEL; ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText(txt, 0, 0);
+    ctx.restore();
+  }
 
-    // 별 (패럴랙스) — 한 번의 배칭 fill로 효율화
-    const scroll = state === 'play' ? dist : t * 40;
-    ctx.fillStyle = '#cfeaff';
-    ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t * 1.5);
+  // 4) 게이트: 기둥(그림자 띠 → 벽) → 레일·끝막이 → 턱 → 갈매기표·펄스 표식 → 레이저 → 번호·표지
+  const GV_N = 24, GV_I = new Int32Array(GV_N), GV_X = new Float64Array(GV_N), GV_C = new Float64Array(GV_N), GV_H = new Float64Array(GV_N);
+  function drawGates(Dc) {
+    // 보이는 게이트를 모아 둔다 (화면 x = G − D)
+    let nv = 0;
+    for (let i = Math.max(0, S.k - 3); i < C.N && nv < GV_N; i++) {
+      const g = C.list[i], x = g.G - Dc;
+      if (x > W + 60) break;
+      if (x < -60) continue;
+      GV_I[nv] = i; GV_X[nv] = x; GV_C[nv] = L.slotY(g, Dc); GV_H[nv] = L.slotH(g, Dc); nv++;
+    }
+    if (!nv) return;
+    const lat = S.mode === LATCH, latK = lat ? S.k : -1, nextK = lat ? S.k + 1 : S.k;
+    const armed = S.held === 1 && !lat && S.mode < DEAD;
+    // 그림자 띠 (오른쪽 4px, 잉크 사각형 — 흐림 없음)
+    ctx.fillStyle = PAL.ink;
     ctx.beginPath();
-    for (const s of stars) {
-      const x = ((s.x * W - scroll * s.depth) % (W * 1.2) + W * 1.2) % (W * 1.2) - W * 0.1;
-      ctx.moveTo(x + s.r, s.y * H);
-      ctx.arc(x, s.y * H, s.r, 0, 7);
+    for (let v = 0; v < nv; v++) {
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v];
+      ctx.rect(x + 9, 4, 4, Math.max(0, c - h - 4)); ctx.rect(x + 9, c + h + 4, 4, Math.max(0, H - c - h - 4));
     }
     ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // 그리드 바닥 (신스웨이브 느낌) — 한 번의 stroke로 배칭
-    ctx.strokeStyle = 'rgba(106, 91, 255, 0.22)';
-    ctx.lineWidth = 1;
-    const gridOff = (scroll * 0.6) % 70;
+    // 벽 (코발트). 피니시 게이트는 체커
+    ctx.fillStyle = PAL.wall;
     ctx.beginPath();
-    for (let x = -gridOff; x < W; x += 70) { ctx.moveTo(x, H * 0.82); ctx.lineTo(x - 90, H); }
-    for (let i = 0; i < 5; i++) {
-      const y = H * 0.82 + (H * 0.18) * (i / 4) ** 1.6;
-      ctx.moveTo(0, y); ctx.lineTo(W, y);
+    for (let v = 0; v < nv; v++) {
+      if (C.list[GV_I[v]].idx === C.len) continue;
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v];
+      ctx.rect(x - 9, 0, 18, Math.max(0, c - h)); ctx.rect(x - 9, c + h, 18, Math.max(0, H - c - h));
+    }
+    ctx.fill();
+    ctx.fillStyle = PAL.wallDk;                           // 왼쪽 가장자리 띠
+    ctx.beginPath();
+    for (let v = 0; v < nv; v++) {
+      if (C.list[GV_I[v]].idx === C.len) continue;
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v];
+      ctx.rect(x - 9, 0, 3, Math.max(0, c - h)); ctx.rect(x - 9, c + h, 3, Math.max(0, H - c - h));
+    }
+    ctx.fill();
+    for (let v = 0; v < nv; v++) {
+      if (C.list[GV_I[v]].idx !== C.len) continue;
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v];
+      ctx.save(); ctx.translate(x - 9, 0);
+      ctx.fillStyle = checkerPat;
+      ctx.fillRect(0, 0, 18, Math.max(0, c - h)); ctx.fillRect(0, c + h, 18, Math.max(0, H - c - h));
+      ctx.restore();
+    }
+    // 레일 (움직이는 슬롯의 이동 범위 base ± (A + h0)) · 끝막이 (base ± A)
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = Math.max(1.2, STR_LW * 0.8); ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    for (let v = 0; v < nv; v++) {
+      const g = C.list[GV_I[v]];
+      if (!(g.A > 0)) continue;
+      const x = GV_X[v];
+      ctx.moveTo(x, g.base - g.A - g.h0); ctx.lineTo(x, g.base + g.A + g.h0);
     }
     ctx.stroke();
-
-    // 게이트 (글로우는 shadowBlur 대신 저비용 반투명 레이어)
-    if (state !== 'idle') {
-      let nCap = 0;            // 모든 게이트의 통로 끝 캡을 CAPS에 모아 한 번에 그린다
-      for (const g of gates) {
-        if (g.x < -40 || g.x > W + 40) continue;
-        const dy = gateDY(g);
-        const pulse = 0.75 + 0.25 * Math.sin(t * 5 + g.pulse);
-        // 통로(위→아래로 정렬돼 있음)의 위·아래 끝. 그 사이사이가 기둥(막힌) 구간이다
-        const ng = Math.min(g.sorted.length, 16);
-        for (let k = 0; k < ng; k++) {
-          const gp2 = g.sorted[k], half = gapHalf(g, gp2);
-          GAP_TOP[k] = gp2.cy + dy - half; GAP_BOT[k] = gp2.cy + dy + half; GAP_HALF[k] = half;
-        }
-        ctx.fillStyle = g.color;
-        // 글로우 레이어 1회 + 코어 1회 = 게이트당 fill 2회로 배칭
-        for (let pass = 0; pass < 2; pass++) {
-          const hw = pass ? 8 : 13, rr = pass ? 8 : 10;
-          ctx.globalAlpha = pass ? 1 : 0.28 * pulse;
-          ctx.beginPath();
-          let cur = -10;
-          for (let k = 0; k <= ng; k++) {
-            const y1 = k < ng ? GAP_TOP[k] : H + 10;
-            if (y1 - cur > 0) ctx.roundRect(g.x - hw, cur, hw * 2, y1 - cur, rr);
-            if (k < ng) cur = GAP_BOT[k];
-          }
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        // 통로 끝 캡은 전 게이트를 모아 마지막에 한 번에 그림
-        for (let k = 0; k < ng && nCap <= CAPS.length - 4; k++) {
-          CAPS[nCap++] = g.x; CAPS[nCap++] = GAP_TOP[k]; CAPS[nCap++] = GAP_BOT[k]; CAPS[nCap++] = 5 * pulse + 2;
-        }
-        // 게이트 번호 (크고 잘 보이게) + BEST 깃발
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        // 번호 배경 알약
-        ctx.fillStyle = 'rgba(5,1,15,0.55)';
-        const numStr = g.numStr, numW = 20 + numStr.length * 15;
-        roundRect(g.x - numW / 2, 8, numW, 34, 10);
-        ctx.fillStyle = g.color;
-        ctx.font = '800 26px "Segoe UI", sans-serif';
-        ctx.fillText(numStr, g.x, 26);
-        if (bestG > 0 && g.idx === bestG + 1 && !g.finish) {
-          ctx.fillStyle = '#ffe14d';
-          ctx.font = '800 16px "Segoe UI", sans-serif';
-          ctx.fillText('★ BEST', g.x, 56);
-        }
-        if (g.finish) {
-          // 피니시 라인 — 체커 기둥 + 금색 표지 (shadowBlur 없이)
-          ctx.globalAlpha = 0.5;
-          for (let yy = 0; yy < H; yy += 24) {
-            ctx.fillStyle = ((yy / 24) | 0) % 2 ? '#ffffff' : '#1a1030';
-            ctx.fillRect(g.x - 20, yy, 7, 24);
-            ctx.fillRect(g.x + 13, yy, 7, 24);
-          }
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = '#ffe14d';
-          ctx.font = '800 20px "Segoe UI", sans-serif';
-          ctx.fillText('🏁 FINISH', g.x, 58);
-        }
-        ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
-        // 레이저: 켜지면 붉게, 켜지기 직전엔 흐릿한 예고
-        for (let k = 0; k < ng; k++) {
-          const gp2 = g.sorted[k];
-          if (!gp2.laser) continue;
-          const on = laserOn(gp2.laser), warn = laserWarn(gp2.laser);
-          if (!on && !warn) continue;
-          laserSegTo(gp2, gp2.cy + dy, GAP_HALF[k]);
-          const a = LS_A, b = LS_B;
-          ctx.strokeStyle = '#ff2d55';
-          if (on) {
-            const flick = 0.75 + 0.25 * Math.sin(t * 40);
-            ctx.globalAlpha = 0.25 * flick;
-            ctx.lineWidth = 11;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
-            ctx.globalAlpha = flick;
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
-            ctx.strokeStyle = '#ffd7de';
-            ctx.globalAlpha = 0.9;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
-            ctx.fillStyle = '#ff2d55';
-            ctx.beginPath(); ctx.arc(g.x, gp2.laser.full ? a : (gp2.segTop ? a : b), 6, 0, 7); ctx.fill();
-            ctx.fillStyle = '#fff';
-          } else {
-            ctx.globalAlpha = 0.22;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(g.x, a + 2); ctx.lineTo(g.x, b - 2); ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-        }
-      }
-
-      // 모든 게이트의 통로 끝 캡을 한 번의 fill로
-      if (nCap) {
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        for (let i = 0; i < nCap; i += 4) {
-          const x = CAPS[i], tp = CAPS[i + 1], bt = CAPS[i + 2], r = CAPS[i + 3];
-          ctx.moveTo(x + r, tp); ctx.arc(x, tp, r, 0, 7);
-          ctx.moveTo(x + r, bt); ctx.arc(x, bt, r, 0, 7);
-        }
-        ctx.fill();
-      }
-
-      // 별
-      for (const c of coins) {
-        if (c.taken || c.x < -30 || c.x > W + 30) continue;
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.fillStyle = '#ffe14d';
-        ctx.globalAlpha = 0.2;
-        ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.rotate(t * 2 + c.spin);
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const r = i % 2 ? 4.5 : 10, a = i * Math.PI / 5 - Math.PI / 2;
-          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath(); ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // 파티클
-    for (const p of particles) {
-      ctx.globalAlpha = Math.max(0, p.life * 1.6);
-      ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 7); ctx.fill();
-    }
     ctx.globalAlpha = 1;
-
-    // 점수 팝업
-    if (popups.length) {
-      ctx.font = '800 19px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      for (const p of popups) {
-        ctx.globalAlpha = Math.min(1, p.life * 1.8);
-        ctx.fillStyle = p.color;
-        ctx.fillText(p.txt, p.x, p.y);
-      }
-      ctx.globalAlpha = 1;
-      ctx.textAlign = 'start';
+    ctx.fillStyle = PAL.ink;
+    ctx.beginPath();
+    for (let v = 0; v < nv; v++) {
+      const g = C.list[GV_I[v]];
+      if (!(g.A > 0)) continue;
+      const x = GV_X[v];
+      ctx.rect(x - 11, g.base - g.A - 1.5, 22, 3); ctx.rect(x - 11, g.base + g.A - 1.5, 22, 3);
     }
-
-    // 고스트 (내 베스트 · 월드 1위) — 코스가 거리 기준으로 고정이라 정확히 겹쳐 달린다
-    if (state === 'play' || state === 'paused') {
-      drawGhost(ghostWorld, '#ffd700', 0.30);
-      drawGhost(ghostMine, '#7ff5ff', 0.36);
+    ctx.fill();
+    // 턱 (26×6 잉크): 잡힌 게이트는 3px 물고, LAST CALL 구역에선 ±1px 떤다 (난수 없이 sinP)
+    const jit = lat && S.x <= L.LAST_X ? L.sinP(Dc * 0.9) : 0;
+    ctx.fillStyle = PAL.ink;
+    ctx.beginPath();
+    for (let v = 0; v < nv; v++) {
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v], bite = GV_I[v] === latK ? 3 : 0, j = GV_I[v] === latK ? jit : 0;
+      ctx.rect(x - 13, c - h - 6 + bite + j, 26, 6); ctx.rect(x - 13, c + h - bite + j, 26, 6);
     }
-
-    // 플레이어 + 트레일
-    if (state === 'play' || state === 'paused' || (state === 'over' && shakeT > 0)) {
-      const fever = mult >= 5, maxMode = mult >= 10;
-      const tlen = player.trail.length;
-      for (let i = tlen - 1; i > 0; i--) {
-        const p = player.trail[i];
-        const f = 1 - i / tlen;
-        ctx.globalAlpha = f * (maxMode ? 0.8 : 0.5);
-        // 꼬리 색이 곧 '방패가 있나'를 말해야 한다. 예전엔 ×5부터 이미 무지개라
-        // 방패 없는 ×5~×9와 방패 있는 ×10이 똑같아 보였고, 무지개를 달고도 한 방에 죽었다.
-        // 이제 ×5~×9는 금색 한 가지, 무지개는 ×10에서만 돈다.
-        ctx.fillStyle = maxMode ? HUE66[hueIdx(t * 400 + i * 26)]
-          : (fever ? GOLD[Math.round(12 + Math.sin(t * 3 + i * 0.25) * 12)] : '#00f0ff');
-        ctx.beginPath(); ctx.arc(p.x, p.y, (maxMode ? 12 : 8) * f + 1, 0, 7); ctx.fill();
+    ctx.fill();
+    // 다음에 닿을 게이트는 턱 끝이 노랗다 (쥐고 날면 더 굵게)
+    for (let v = 0; v < nv; v++) {
+      if (GV_I[v] !== nextK) continue;
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v], tw = armed ? 4 : 2;
+      ctx.fillStyle = PAL.dot;
+      ctx.fillRect(x - 13, c - h - tw, 26, tw); ctx.fillRect(x - 13, c + h, 26, tw);
+    }
+    // 갈매기표 ▲/▼ (앞서 가는 턱 너머, slotV의 부호) · 펄스 슬롯엔 ⇕ 표식
+    ctx.fillStyle = PAL.paper;
+    ctx.beginPath();
+    for (let v = 0; v < nv; v++) {
+      const g = C.list[GV_I[v]];
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v];
+      if (g.A > 0) {
+        if (L.slotV(g, Dc) > 0) { const y = c + h + 10; ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 8); ctx.closePath(); }
+        else { const y = c - h - 10; ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.lineTo(x, y - 8); ctx.closePath(); }
       }
-      ctx.globalAlpha = 1;
-      // 방패 발동 직후: 금색 보호막 링 점멸
-      if (invulnT > 0 && state === 'play') {
-        ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 25);
-        ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(player.x, player.y, 30, 0, 7); ctx.stroke();
+      if (g.pA > 0) {
+        const yt = c - h - 26, yb = c + h + 26;
+        ctx.moveTo(x - 4, yt + 3); ctx.lineTo(x + 4, yt + 3); ctx.lineTo(x, yt - 3); ctx.closePath();
+        ctx.moveTo(x - 4, yb - 3); ctx.lineTo(x + 4, yb - 3); ctx.lineTo(x, yb + 3); ctx.closePath();
+      }
+    }
+    ctx.fill();
+    // 레이저 (명세 4장): 켜지기 전 0.6초는 틈 안에 빨간 빗금이 자라고, 켜지면 종이색 지그재그를 두른 빨간 막대.
+    // 화면 x 660–700을 지날 때 한 번 시험 점멸 (치명적이지 않음 — 어느 벽에 레이저가 있는지 미리 보여 준다)
+    for (let v = 0; v < nv; v++) {
+      const g = C.list[GV_I[v]];
+      if (!g.las) continue;
+      const x = GV_X[v], c = GV_C[v], h = GV_H[v], fuse = 0.6 * g.v;
+      if (Dc >= g.Don) {
+        ctx.fillStyle = PAL.hot; ctx.fillRect(x - 4, c - h, 8, 2 * h);
+        ctx.strokeStyle = PAL.paper; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x, c - h);
+        for (let y = c - h + 6, s = 1; y < c + h; y += 6, s = -s) ctx.lineTo(x + 2.5 * s, y);
+        ctx.lineTo(x, c + h); ctx.stroke();
+      } else if (Dc >= g.Don - fuse) {
+        const f = (Dc - (g.Don - fuse)) / fuse;
+        ctx.globalAlpha = 0.9; ctx.fillStyle = hatchHot;
+        ctx.fillRect(x - 9, c - h, 18, 2 * h * f);
         ctx.globalAlpha = 1;
-      }
-      // MAX 모드: 기체 주변 무지개 오라
-      if (maxMode && (state === 'play' || state === 'paused')) {
-        for (let k = 0; k < 3; k++) {
-          ctx.globalAlpha = 0.18;
-          ctx.fillStyle = HUE65[hueIdx(t * 400 + k * 120)];
-          ctx.beginPath(); ctx.arc(player.x, player.y, 26 + k * 8 + Math.sin(t * 8 + k) * 4, 0, 7); ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-      }
-      if (state === 'play' || state === 'paused') {
-        const tilt = Math.max(-0.5, Math.min(0.5, player.vy / 700));
-        // 에너지 부족 시 기체가 빨갛게 점멸 (25% 이하)
-        const lowE = state === 'play' && energy < 25;
-        const flash = lowE ? (0.5 + 0.5 * Math.sin(t * 18)) : 0;
-        const haloColor = lowE ? '#ff2d55' : '#00f0ff';
-        const bodyColor = lowE ? LOW_E[Math.max(0, Math.min(16, Math.round(flash * 16)))] : '#eafcff';
-        ctx.save();
-        ctx.translate(player.x, player.y);
-        ctx.rotate(tilt);
-        ctx.fillStyle = haloColor;
-        ctx.globalAlpha = 0.2 + 0.25 * flash;
-        ctx.beginPath(); ctx.arc(0, 0, 22 + 6 * flash, 0, 7); ctx.fill();
-        ctx.globalAlpha = 0.4;
-        ctx.beginPath(); ctx.arc(2, 0, 13, 0, 7); ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = bodyColor;
-        ctx.beginPath();
-        ctx.moveTo(16, 0); ctx.lineTo(-12, -9); ctx.lineTo(-6, 0); ctx.lineTo(-12, 9);
-        ctx.closePath(); ctx.fill();
-        // 부스트 화염
-        if (speedF > 1.15) {
-          const fl = 16 + Math.random() * 12;
-          ctx.fillStyle = '#39ff88';
-          ctx.globalAlpha = 0.85;
-          ctx.beginPath();
-          ctx.moveTo(-11, -5); ctx.lineTo(-11 - fl, 0); ctx.lineTo(-11, 5);
-          ctx.closePath(); ctx.fill();
-          ctx.globalAlpha = 1;
-        }
-        ctx.restore();
+      } else if (x >= 660 && x <= 700) {
+        ctx.globalAlpha = 0.65; ctx.fillStyle = PAL.hot; ctx.fillRect(x - 4, c - h, 8, 2 * h); ctx.globalAlpha = 1;
       }
     }
-    ctx.restore();
+    // 번호 알약 (아래, y = H − 26) · START/FINISH 표지 · BEST 깃발
+    ctx.font = FONT_PILL; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let v = 0; v < nv; v++) {
+      const g = C.list[GV_I[v]], x = GV_X[v];
+      const pw = (12 + 8 * g.numStr.length) * MK, ph = 18 * MK;
+      ctx.fillStyle = PAL.paper; ctx.fillRect(x - pw / 2, H - 26 - ph / 2, pw, ph);
+      ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.strokeRect(x - pw / 2, H - 26 - ph / 2, pw, ph);
+      ctx.fillStyle = PAL.ink; ctx.fillText(g.numStr, x, H - 26);
+      if (bestG > 0 && g.idx === bestG + 1 && g.idx !== C.len) {
+        ctx.fillStyle = PAL.dot; ctx.fillRect(x - 22 * MK, H - 52 * MK - 9 * MK, 44 * MK, 16 * MK);
+        ctx.strokeRect(x - 22 * MK, H - 52 * MK - 9 * MK, 44 * MK, 16 * MK);
+        ctx.fillStyle = PAL.ink; ctx.fillText('BEST', x, H - 52 * MK - 1 * MK);
+      }
+    }
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    for (let v = 0; v < nv; v++) {
+      const g = C.list[GV_I[v]];
+      if (g.idx !== 1 && g.idx !== C.len) continue;
+      // 위 기둥에 세로 표지 — DOM HUD 아래쪽부터 (HUD_HALF 안이면 더 내린다)
+      const x = GV_X[v], top = Math.abs(x - W / 2) < HUD_HALF ? 84 : 20, bot = GV_C[v] - GV_H[v] - 14;
+      if (bot - top < 60) continue;
+      ctx.save();
+      ctx.translate(x + 4.5, bot); ctx.rotate(-1.5707963267948966);
+      ctx.font = FONT_STENCIL; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.fillStyle = g.idx === 1 ? PAL.paper : PAL.hot;
+      if (g.idx !== 1) { ctx.fillStyle = PAL.paper; ctx.fillRect(-2, -8, 62 * MK, 16); ctx.fillStyle = PAL.hot; }
+      ctx.fillText(g.idx === 1 ? 'START' : 'FINISH', 0, 0);
+      ctx.restore();
+    }
+  }
 
-    // 에너지 바 + 비행거리 (우주 스케일)
-    if (state === 'play' || state === 'paused') {
-      const bw = 200, bx = (W - bw) / 2, by = H - 30;
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(bx, by, bw, 8);
-      ctx.fillStyle = energy < 25 ? '#ff2d55' : (speedF > 1.15 ? '#39ff88' : '#00f0ff');
-      ctx.fillRect(bx, by, bw * (energy / 100), 8);
-      ctx.textAlign = 'center';
-      ctx.font = '700 13px "Segoe UI", sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.fillText('⚡', bx - 14, by + 8);
-      ctx.font = '700 15px "Segoe UI", sans-serif';
-      ctx.fillStyle = '#9fd8ff';
-      const km = Math.floor(dist / 10);
-      if (km !== kmVal) { kmVal = km; kmStr = '🛸 ' + kmFmt.format(km) + ' km'; }
-      ctx.fillText(kmStr, W / 2, 66);
-      ctx.textAlign = 'start';
+  // 5) 별: 노란 원 r9 + 잉크 고리. 모은 줄은 잉크 ✓로 찍히고 옅어진다
+  function drawStars(Dc) {
+    const R = L.STAR_GAP;
+    ctx.lineWidth = 2.5; ctx.strokeStyle = PAL.ink; ctx.fillStyle = PAL.dot;
+    ctx.beginPath();
+    let any = false;
+    for (let i = Math.max(0, S.k - 3); i < C.N; i++) {
+      const g = C.list[i];
+      if (g.G - Dc > W + 60) break;
+      const row = g.star;
+      if (!row || rowGot[i]) continue;
+      const x0 = row.x - Dc;
+      if (x0 > W + 20 || x0 + (row.n - 1) * R < -20) continue;
+      for (let j = 0; j < row.n; j++) { const x = x0 + j * R; ctx.moveTo(x + 9, row.y); ctx.arc(x, row.y, 9, 0, 6.283185307179586); }
+      any = true;
     }
-    // 일시정지 오버레이
-    if (state === 'paused') {
-      ctx.fillStyle = 'rgba(5,1,15,0.55)';
-      ctx.fillRect(-4000, -4000, W + 8000, H + 8000);
-      ctx.textAlign = 'center';
-      ctx.font = '800 42px "Segoe UI", sans-serif';
-      ctx.fillStyle = '#bffaff';
-      ctx.fillText('⏸ PAUSED', W / 2, H / 2);
-      ctx.font = '600 18px "Segoe UI", sans-serif';
-      ctx.fillStyle = '#7ff5ff';
-      ctx.fillText('▶ tap to resume', W / 2, H / 2 + 38);
-      ctx.textAlign = 'start';
-    }
-
-    // 속도감 스피드라인 (전체 화면, 디바이스 좌표) — 한 번의 stroke로 배칭해 효율화
-    if (state === 'play') {
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const boost = speedF > 1.12, brake = speedF < 0.9;
-      const nLines = boost ? 16 : (brake ? 3 : 7);
-      ctx.strokeStyle = boost ? '#5bff9d' : (brake ? '#6f9dff' : '#cfe8ff');
-      ctx.globalAlpha = boost ? 0.4 : (brake ? 0.28 : 0.2);
-      ctx.lineWidth = boost ? 3 : 2;
-      ctx.lineCap = 'round';
+    if (any) { ctx.fill(); ctx.stroke(); }
+    // 모은 줄: ✓ 도장
+    for (let i = Math.max(0, S.k - 4); i < C.N && i <= S.k + 1; i++) {
+      if (!rowGot[i]) continue;
+      const age = animT - rowT[i];
+      if (age > 0.9) continue;
+      const row = C.list[i].star, x0 = row.x - Dc;
+      ctx.globalAlpha = age < 0.5 ? 1 : 1 - (age - 0.5) / 0.4;
+      ctx.strokeStyle = PAL.ink; ctx.lineWidth = 3; ctx.lineCap = 'square';
       ctx.beginPath();
-      for (let i = 0; i < nLines; i++) {
-        const y = Math.random() * cssH;
-        const x0 = Math.random() * cssW;
-        const len = boost ? (150 + Math.random() * 200) : (brake ? (14 + Math.random() * 24) : (70 + Math.random() * 100));
-        ctx.moveTo(x0, y); ctx.lineTo(x0 - len, y);
-      }
+      for (let j = 0; j < row.n; j++) { const x = x0 + j * R; ctx.moveTo(x - 6, row.y); ctx.lineTo(x - 2, row.y + 5); ctx.lineTo(x + 7, row.y - 6); }
       ctx.stroke();
-      ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+      ctx.lineCap = 'butt';
     }
-
-    // 터치 존 안내 (터치 기기, 게임 초반 몇 초간 크게 표시 후 페이드) — 디바이스 좌표
-    if (state === 'play' && isTouch && elapsed < 6.5) {
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const fade = elapsed > 4.5 ? Math.max(0, (6.5 - elapsed) / 2) : 1;
-      const R = Math.min(cssW, cssH) * 0.13;             // 버튼 크기
-      const zones = [
-        [cssW * 0.25, cssH * 0.27, '⏩', 'BOOST', '#39ff88'],   // 왼쪽 위 = 가속
-        [cssW * 0.25, cssH * 0.73, '⏪', 'BRAKE', '#00f0ff'],   // 왼쪽 아래 = 감속
-        [cssW * 0.75, cssH * 0.5,  '☝', 'UP',    '#ffe14d'],   // 오른쪽 = 상승
-      ];
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (const [x, y, icon, label, c] of zones) {
-        ctx.globalAlpha = 0.16 * fade; ctx.fillStyle = c;
-        ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
-        ctx.globalAlpha = 0.7 * fade; ctx.strokeStyle = c; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
-        ctx.globalAlpha = 0.95 * fade; ctx.fillStyle = '#fff';
-        ctx.font = `${Math.round(R * 0.9)}px "Segoe UI", sans-serif`;
-        ctx.fillText(icon, x, y - R * 0.12);
-        ctx.fillStyle = c; ctx.font = `700 ${Math.round(R * 0.32)}px "Segoe UI", sans-serif`;
-        ctx.fillText(label, x, y + R * 0.62);
-      }
-      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
-    }
-  }
-
-  function drawGhost(g, color, alpha) {
-    const y = ghostY(g, dist);
-    if (y == null) return;
-    ctx.fillStyle = color;
-    ctx.globalAlpha = alpha;
-    ctx.beginPath(); ctx.arc(player.x, y, 11, 0, 7); ctx.fill();
-    ctx.globalAlpha = alpha * 0.55;
-    ctx.beginPath();
-    const y2 = ghostY(g, dist - 70), y3 = ghostY(g, dist - 140);
-    if (y2 != null) { ctx.moveTo(player.x - 20, y2); ctx.arc(player.x - 28, y2, 7, 0, 7); }
-    if (y3 != null) { ctx.moveTo(player.x - 46, y3); ctx.arc(player.x - 52, y3, 4.5, 0, 7); }
-    ctx.fill();
     ctx.globalAlpha = 1;
   }
 
-  function roundRect(x, y, w, h, r) {
+  // 6) 회로 궤적: 꼭짓점 고리 → 꺾은선 하나 (5px 잉크, 각진 끝, 마이터 이음). 살아 있는 끝은 기체.
+  // ×5–9 노란 2px 심, ×10 8px 잉크 + 3px 노란 심. THREAD 직후 80ms는 종이색 심이 번쩍
+  function trailPath(Dc, sy) {
     ctx.beginPath();
-    ctx.roundRect(x, y, w, Math.max(h, 0), r);
-    ctx.fill();
+    let started = false;
+    for (let j = 0; j < trLen; j++) {
+      const i = (trHead + j) % TR_N, x = TR[2 * i] - Dc, y = TR[2 * i + 1];
+      if (!started) {
+        if (j + 1 < trLen && TR[2 * ((trHead + j + 1) % TR_N)] - Dc < -30) continue;   // 다음 점도 화면 왼쪽 밖이면 건너뛴다
+        ctx.moveTo(x, y); started = true;
+      } else ctx.lineTo(x, y);
+    }
+    if (!started) ctx.moveTo(S.x, sy); else ctx.lineTo(S.x, sy);
   }
+  function drawTrail(Dc, sy) {
+    if (!trLen) return;
+    ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+    trailPath(Dc, sy);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = S.mult >= 10 ? 8 : 5;
+    ctx.stroke();
+    if (S.mult >= 5 || threadT < 0.08) {
+      ctx.strokeStyle = threadT < 0.08 ? PAL.paper : PAL.dot;
+      ctx.lineWidth = S.mult >= 10 ? 3 : 2;
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    // 비아 고리 (잡기·놓기 모서리): 종이색 속 + 잉크 테두리, 한 경로. 막 잡은 고리는 1.6배에서 줄어든다
+    ctx.beginPath();
+    const newest = (trHead + trLen - 1) % TR_N;
+    for (let j = 0; j < trLen; j++) {
+      const i = (trHead + j) % TR_N;
+      if (!TRV[i]) continue;
+      const x = TR[2 * i] - Dc;
+      if (x < -10 || x > W + 10) continue;
+      const r = 5 * MK * (i === newest && latchT < 0.12 ? 1.6 - 0.6 * latchT / 0.12 : 1);
+      ctx.moveTo(x + r, TR[2 * i + 1]); ctx.arc(x, TR[2 * i + 1], r, 0, 6.283185307179586);
+    }
+    ctx.fillStyle = PAL.paper; ctx.fill();
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2; ctx.stroke();
+    // 풀린 통과의 노란 마름모
+    if (pdLen) {
+      ctx.beginPath();
+      for (let j = 0; j < pdLen; j++) {
+        const i = (pdHead + j) % PD_N, x = PD[2 * i] - Dc, y = PD[2 * i + 1], r = 7 * MK;
+        if (x < -10 || x > W + 10) continue;
+        ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
+      }
+      ctx.fillStyle = PAL.dot; ctx.fill();
+      ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+  }
+
+  // 7) 가이드 (명세 8.2) — ll-core 함수로 계산, 할당 없음.
+  // 내 줄(전 런) · 착지 틱(R1·R2) · '지금' 색(R1) · 다다음 게이트 속 빈 틱(R1). R3는 레일·끝막이·갈매기표뿐 (Q3)
+  function drawGuides(Dc, sy) {
+    if (S.mode >= DEAD) return;
+    const lvl = RUNS[runIdx].guide;
+    let outc = -1, tk = -1, tickY = 0, tickH = 0;
+    if (S.mode === LATCH) {
+      if (S.k + 1 < C.N) {
+        const gi = C.list[S.k], gn = C.list[S.k + 1];
+        const Dq = L.q16(gi, Math.max(S.D, S.Dl + L.MIN_RIDE_D));   // 지금 떼면 실제로 놓이는 D (1/16 격자)
+        const Da = L.arriveD(gi, Dq, gn);
+        tk = S.k + 1; tickY = L.slotY(gn, Da); tickH = L.slotH(gn, Da);
+        if (!S.burnIgnore && gi.las && Dq > gi.Don) outc = 0;
+        else { const e = Math.abs(L.slotY(gi, Dq) - tickY); outc = e <= tickH - L.SHIP_R ? 2 : e <= tickH + L.SNAG ? 1 : 0; }
+      }
+    } else if (S.mode === CRUISE || S.mode === DART) {
+      const g = C.list[S.k], cd = L.contactD(S, C);
+      tk = S.k; tickY = L.slotY(g, cd); tickH = L.slotH(g, cd);
+      const e = Math.abs(S.y - tickY);
+      outc = e <= tickH - L.SHIP_R ? 2 : e <= tickH + L.SNAG ? 1 : 0;
+    }
+    // 내 줄: 기체에서 화면 오른쪽 끝까지 기체 높이로. R1은 '지금' 색 (실선 코발트 깨끗 · 노란 파선 스내그 · 옅은 점선 충돌)
+    const x0 = S.x + 16 * MK;
+    if (lvl >= 2 && outc >= 0) {
+      if (outc === 2) { ctx.strokeStyle = PAL.wall; ctx.lineWidth = 2.5; ctx.setLineDash(NO_DASH); }
+      else if (outc === 1) { ctx.strokeStyle = PAL.dot; ctx.lineWidth = 3; ctx.setLineDash(DASH_YEL); }
+      else { ctx.strokeStyle = PAL.inkSoft; ctx.lineWidth = 2; ctx.setLineDash(DOTS); }
+    } else { ctx.strokeStyle = PAL.ink; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; ctx.setLineDash(DOTS); }
+    ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(W, sy); ctx.stroke();
+    ctx.setLineDash(NO_DASH); ctx.globalAlpha = 1;
+    // 착지 틱: 다음 게이트에서 '내가 도착할 때'의 슬롯 중심 — 노란 노치 + 잉크 고리, 깨끗 ±(h−10) 꺾쇠, 스내그 ±(h+36) 점선
+    if (lvl >= 1 && tk >= 0) {
+      const xg = C.list[tk].G - Dc;
+      if (xg > -20 && xg < W + 20) {
+        const xb = xg + 18, a = tickH - L.SHIP_R, b = tickH + L.SNAG;
+        ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xb - 6, tickY - a); ctx.lineTo(xb, tickY - a); ctx.lineTo(xb, tickY + a); ctx.lineTo(xb - 6, tickY + a);
+        ctx.stroke();
+        ctx.setLineDash(DOTS_FINE); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(xb + 4, tickY - b); ctx.lineTo(xb + 4, tickY - a); ctx.moveTo(xb + 4, tickY + a); ctx.lineTo(xb + 4, tickY + b); ctx.stroke();
+        ctx.setLineDash(NO_DASH);
+        ctx.fillStyle = PAL.dot;
+        ctx.beginPath(); ctx.moveTo(xb + 2, tickY); ctx.lineTo(xb + 12, tickY - 6); ctx.lineTo(xb + 12, tickY + 6); ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.arc(xg, tickY, 6 * MK, 0, 6.283185307179586); ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+    // R1: 풀린 채 날 때 다다음 게이트의 빈 틱 (그 게이트 D0에서의 슬롯 중심)
+    if (lvl >= 2 && (S.mode === CRUISE || S.mode === DART) && S.k + 1 < C.N) {
+      const g2 = C.list[S.k + 1], x2 = g2.G - Dc;
+      if (x2 < W + 20) {
+        const y2 = L.slotY(g2, g2.D0);
+        ctx.beginPath(); ctx.arc(x2, y2, 6 * MK, 0, 6.283185307179586);
+        ctx.fillStyle = PAL.paper; ctx.fill();
+        ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+  }
+
+  // 8) 늘이기 게이지: 잡혀 있는 동안 기체에서 홈 레일까지 기체 높이의 치수선 (양끝 화살촉 + 짧은 보조선),
+  // 가운데 라벨 = 지금 놓으면의 1 + q. LAST CALL 구역에선 빨강. 게이트 쪽으로는 아무 선도 긋지 않는다 (밧줄처럼 보이지 않게)
+  function drawGauge(sy) {
+    if (S.mode !== LATCH) return;
+    const xa = S.x + 16 * MK, xb = HX;
+    if (xb - xa < 6) return;
+    const zone = S.x <= L.LAST_X, col = zone ? PAL.hot : PAL.ink;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(xa, sy); ctx.lineTo(xb, sy);
+    ctx.moveTo(xb, sy - 9); ctx.lineTo(xb, sy + 9);       // 보조선 (홈 레일 쪽)
+    ctx.moveTo(xa - 2, sy - 9); ctx.lineTo(xa - 2, sy + 9);
+    ctx.stroke();
+    if (xb - xa > 20) {
+      ctx.beginPath();
+      ctx.moveTo(xa, sy); ctx.lineTo(xa + 8, sy - 4); ctx.lineTo(xa + 8, sy + 4); ctx.closePath();
+      ctx.moveTo(xb, sy); ctx.lineTo(xb - 8, sy - 4); ctx.lineTo(xb - 8, sy + 4); ctx.closePath();
+      ctx.fill();
+    }
+    let qi = Math.round(10 * L.DART_K * (HX - S.x) / HX);
+    if (qi < 0) qi = 0; else if (qi > 25) qi = 25;
+    const lab = DF_STR[qi], mx = (xa + xb) / 2;
+    ctx.font = FONT_GAUGE; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = PAL.paper; ctx.fillRect(mx - 20 * MK, sy - 19 * MK, 40 * MK, 15 * MK);
+    ctx.fillStyle = col; ctx.fillText(lab, mx, sy - 5);
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
+
+  // 9) 기체: 26×18 잉크 몸체(반경 3) + 오른쪽 C자 턱 (닫힘 · 무장하면 ±30° 열림 · 잡히면 꽉 묾). 돌리지 않는다.
+  // 잡는 순간 0.85×1.15로 80ms 찌그러지고, 놓으면 1 + 0.3·q/Q_MAX로 늘었다 120ms에 돌아온다. ×10이면 노란 몸체 + 방패 고리
+  function drawShip(sy) {
+    const x = S.x, dead = S.mode === DEAD;
+    let sx = 1, syk = 1;
+    if (latchT < 0.08 && S.mode === LATCH) { sx = 0.85; syk = 1.15; }
+    else if (relT < 0.12) { sx = 1 + 0.3 * relQ / L.Q_MAX * (1 - relT / 0.12); syk = 1 / sx; }
+    const bw = 26 * sx * MK, bh = 18 * syk * MK, max10 = S.mult >= 10 && !dead;
+    // 방패 고리 (×10)
+    if (max10) {
+      ctx.beginPath(); ctx.arc(x, sy, 22 * MK, 0, 6.283185307179586);
+      ctx.strokeStyle = PAL.dot; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    // C자 턱 (오른쪽)
+    const arm = S.held === 1 && S.mode !== LATCH && !dead;
+    let ca = COS15, sa = -SIN15;                         // 닫힘: 끝이 안쪽으로
+    if (arm) { ca = COS30; sa = SIN30; } else if (S.mode === LATCH) { ca = 1; sa = 0; }
+    const jx = x + bw / 2 - 1, jl = 10 * MK, jy = 6 * syk * MK;
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 4 * MK; ctx.lineCap = 'square';
+    ctx.beginPath();
+    ctx.moveTo(jx, sy - jy); ctx.lineTo(jx + jl * ca, sy - jy - jl * sa);
+    ctx.moveTo(jx, sy + jy); ctx.lineTo(jx + jl * ca, sy + jy + jl * sa);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    // 몸체
+    ctx.beginPath();
+    ctx.roundRect(x - bw / 2, sy - bh / 2, bw, bh, 3 * MK);
+    ctx.fillStyle = dead ? PAL.inkSoft : max10 ? PAL.dot : PAL.ink;
+    ctx.fill();
+    if (max10) { ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2; ctx.stroke(); }
+    // 연속 풀린 접촉 ×N (STRAIGHT 카운터)
+    if (S.unl >= 2 && (S.mode === CRUISE || S.mode === DART)) {
+      const tx = x - 4, ty = sy - 30 * MK, tw = 34 * MK, th = 20 * MK;
+      ctx.fillStyle = PAL.dot; ctx.fillRect(tx - tw / 2, ty - th / 2, tw, th);
+      ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2; ctx.strokeRect(tx - tw / 2, ty - th / 2, tw, th);
+      ctx.font = FONT_XN; ctx.fillStyle = PAL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(XN_STR[S.unl < 64 ? S.unl : 64], tx, ty + 1);
+      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    }
+  }
+
+  // 10) 입자: 잉크·빨강·노랑 사각 조각과 속도 대시. 색별로 묶어 그린다
+  function drawParticles(Dc) {
+    if (!ptN) return;
+    for (let c = 0; c < PCOL.length; c++) {
+      let set = false;
+      for (let i = 0; i < ptN; i++) {
+        if (PTC[i] !== c) continue;
+        if (!set) { ctx.fillStyle = PCOL[c]; set = true; }
+        const a = PTL[i] * 4;
+        ctx.globalAlpha = a < 1 ? a : 1;
+        const x = PTX[i] - Dc, y = PTY[i];
+        if (PTW[i] > 0) ctx.fillRect(x - PTW[i], y - 1, PTW[i], 2);
+        else ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawRings(Dc) {
+    for (let i = 0; i < rgN; i++) {
+      const k = RGT[i] / 0.35;
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = PCOL[RGC[i]]; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(RGX[i] - Dc, RGY[i], RGR[i] * (0.35 + 0.65 * k), 0, 6.283185307179586); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 11) 팝업: 0.6초에 30px 떠오른 뒤 0.3초에 옅어진다
+  function drawPopups() {
+    if (!poN) return;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < poN; i++) {
+      const age = POT[i], k = age < 0.6 ? age / 0.6 : 1, e = 1 - (1 - k) * (1 - k);
+      const x = POX[i], y = POY[i] - 30 * e, bw = POBW[i], bh = (POV[i] > 0 ? 48 : 32) * PS;
+      ctx.globalAlpha = age > 0.6 ? Math.max(0, 1 - (age - 0.6) / 0.3) : 1;
+      ctx.fillStyle = PAL.ink; ctx.fillRect(x - bw / 2 + 3, y - bh / 2 + 3, bw, bh);
+      ctx.fillStyle = PAL.paper; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh);
+      ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2; ctx.strokeRect(x - bw / 2, y - bh / 2, bw, bh);
+      ctx.fillStyle = PCOL[POC[i]];
+      ctx.font = FONT_POP;
+      ctx.fillText(POW[i], x, POV[i] > 0 ? y - 8 * PS : y + 1);
+      if (POV[i] > 0) { ctx.font = FONT_PTS; ctx.fillText(plusStr(POV[i]), x, y + 13 * PS); }
+    }
+    ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
+  // 14) 도장: 빨간 잉크 FINISH, −6° 기울기, 120ms에 1.6→1배
+  function drawStamp() {
+    if (stampT > 1.4) return;
+    const sc = stampT < 0.12 ? 1.6 - 0.6 * stampT / 0.12 : 1;
+    ctx.save();
+    ctx.globalAlpha = stampT > 1.1 ? Math.max(0, (1.4 - stampT) / 0.3) : 1;
+    const tw = wordW(stampWord) * 64 / 22 + 40;          // 팝업 글꼴로 잰 폭을 도장 크기로 늘린다
+    ctx.translate(W / 2, 190); ctx.rotate(-0.10471975511965977); ctx.scale(sc, sc);
+    ctx.font = FONT_STAMP; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.strokeStyle = PAL.hot; ctx.lineWidth = 5; ctx.strokeRect(-tw / 2, -46, tw, 92);
+    ctx.fillStyle = PAL.hot; ctx.fillText(stampWord, 0, 4);
+    ctx.restore();
+  }
+  // 15) 멈춤 막: 종이색 반투명 + PAUSED + 재개 방법 칩 (잡힌 채 멈췄으면 '눌러서 계속')
+  function drawPause() {
+    ctx.globalAlpha = 0.8; ctx.fillStyle = PAL.paper; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = FONT_PAUSE; ctx.fillStyle = PAL.ink; ctx.fillText('PAUSED', W / 2, H / 2 - 24);
+    const txt = pauseLatched ? T('tutResume') : '▶';
+    ctx.font = FONT_CHIP;
+    let cw = CHIP_W.get(txt);
+    if (cw === undefined) { cw = ctx.measureText(txt).width; CHIP_W.set(txt, cw); }
+    const tw = cw + 36, th = 40 * PS, y = H / 2 + 40;
+    ctx.fillStyle = PAL.ink; ctx.fillRect(W / 2 - tw / 2 + 3, y - th / 2 + 3, tw, th);
+    ctx.fillStyle = pauseLatched ? PAL.dot : PAL.paper; ctx.fillRect(W / 2 - tw / 2, y - th / 2, tw, th);
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 3; ctx.strokeRect(W / 2 - tw / 2, y - th / 2, tw, th);
+    ctx.fillStyle = PAL.ink; ctx.fillText(txt, W / 2, y + 1);
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
+  // ?dbg=1: 코스 해시·D·상태, 지금 게이트의 황금 놓기(그 D에서 기체가 있을 화면 점)와 검증된 창(화면 x 구간), 폴백 단계
+  function drawDbg(Dc) {
+    ctx.font = FONT_DBG; ctx.fillStyle = PAL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('hash ' + COURSE_HASH + '  ' + C.key + '  D ' + Dc.toFixed(1) + '  k ' + S.k + '  mode ' + S.mode
+      + '  chain ' + S.chain + '  log ' + S.logN, 8, H - 50);
+    const g = C.list[S.k];
+    if (g && g.gold === g.gold) {
+      const yb = H - 64;
+      ctx.strokeStyle = PAL.wall; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(g.G - g.win1, yb); ctx.lineTo(g.G - g.win0, yb); ctx.stroke();
+      const xg = g.G - g.gold;
+      ctx.fillStyle = PAL.dot; ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(xg, g.yg - 7); ctx.lineTo(xg + 7, g.yg); ctx.lineTo(xg, g.yg + 7); ctx.lineTo(xg - 7, g.yg); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = PAL.ink;
+      ctx.fillText('gold ' + g.gold + ' win ' + g.win0 + '–' + g.win1 + ' fb ' + g.fb + (g.las ? ' Don ' + g.Don.toFixed(0) : '') + (g.isLine ? ' LINE' : ''), Math.max(4, xg - 60), yb - 8);
+    }
+  }
+
+  // ---------- 개발용 훅 (?date= · ?dbg · ?autoplay · ?fps 일 때만) ----------
+  const DEV_FX_N = 8192, DEV_FX = DEV ? new Float64Array(DEV_FX_N * 5) : null;
+  let devFxN = 0;
+  function devFx(t, a, b, x, y) {
+    const i = (devFxN++ % DEV_FX_N) * 5;
+    DEV_FX[i] = t; DEV_FX[i + 1] = a; DEV_FX[i + 2] = b; DEV_FX[i + 3] = x; DEV_FX[i + 4] = y;
+  }
+  const devHook = {
+    L, results: [], perf: { n: 0, sum: 0, max: 0 }, autoDone: '',
+    get S() { return S; }, get C() { return C; }, get state() { return state; }, get runIdx() { return runIdx; },
+    get hash() { return COURSE_HASH; }, get fxN() { return devFxN; }, fx: DEV_FX,
+    startGame: (ri) => startGame(ri),
+  };
+  if (DEV) window.__LL = devHook;
 
   // ---------- UI ----------
   const startScreen = document.getElementById('start-screen');
@@ -3161,40 +3214,42 @@ window.LLCore = (() => {
     } catch (_) {}
   })();
 
-  // 오늘 1위의 궤적을 받아둔다 (없으면 조용히 넘어감)
-  async function loadWorldGhost() {
+  // 오늘 1위 합계를 받아둔다 (고스트 재생은 다음 단계)
+  async function loadWorldTop() {
     if (!LB_URL) return;
     try {
       const rows = await lbAll(dateStr);
       worldTopLoaded = true;
       if (rows.length) { worldTop = rows[0].s || 0; worldTopName = rows[0].n || ''; }
       renderRuns();
-      const top = rows.find(e => e && e.g);
-      if (!top) return;
-      ghostWorldName = top.n;
-      // 세 런의 궤적이 '|'로 이어져 있다 (빈 칸은 그 런 기록이 없다는 뜻)
-      const parts = String(top.g).split('|');
-      worldGhosts = [];
-      for (let i = 0; i < RUN_N; i++) worldGhosts.push(parts[i] ? ghostDecode(parts[i]) : null);
-      ghostWorld = worldGhosts[runIdx] || null;
     } catch (_) {}
   }
-  loadWorldGhost();
+  loadWorldTop();
 
   function startGame(ri) {
     if (typeof ri !== 'number') ri = nextRun();
     if (!runUnlocked(ri)) return;
     ensureAudio();
-    reset(ri);
+    runIdx = ri;
+    C = courses[ri];
+    courseMax = courseMaxes[ri];
+    // 첫 판(튜토리얼 키 없음)의 RUN 1은 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다
+    L.resetState(S, C, !localStorage.getItem('ll-tut') && ri === 0);
+    resetRunFx();
+    trPush(S.D + HX, S.y, 0);                            // 궤적의 출발점 = 순항 중인 기체
+    iqLen = 0; pauseLatched = false;
+    apLen = 0; apHeld = false; apGate = -1;
+    if (AUTOPLAY) apPush(L.START_D + 1, 1);
+    lastPhys = physHeld();
     submitScore = 0;
-    ghostMine = ghostDecode(localStorage.getItem(ghostKey(ri)) || '');
-    ghostWorld = worldGhosts[ri] || null;
     state = 'play';
+    pauseBtn.textContent = '⏸';
     // 직전에 누른 버튼이나 언어 셀렉트에 포커스가 남아 있으면 Space·방향키를 그쪽이 먹는다
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (_) {}
     startScreen.classList.add('hidden');
     overScreen.classList.add('hidden');
-    updateHud();
+    hudReset();
+    syncHud();
     try { if (window.CrazyGames) CrazyGames.SDK.game.gameplayStart(); } catch (_) {}
   }
   document.getElementById('btn-start').addEventListener('click', e => { e.stopPropagation(); startGame(); });
@@ -3208,22 +3263,15 @@ window.LLCore = (() => {
     renderRuns();
   });
   document.getElementById('btn-runs').addEventListener('pointerdown', e => e.stopPropagation());
-  document.getElementById('btn-revive').addEventListener('click', e => { e.stopPropagation(); doRevive(); });
-  document.getElementById('btn-revive').addEventListener('pointerdown', e => e.stopPropagation());
-  document.getElementById('btn-skip-revive').addEventListener('click', e => {
-    e.stopPropagation();
-    clearInterval(reviveTimer);
-    document.getElementById('revive-screen').classList.add('hidden');
-    finishOver();
-  });
-  document.getElementById('btn-skip-revive').addEventListener('pointerdown', e => e.stopPropagation());
 
   // ---------- 점수 공유 ----------
   document.getElementById('btn-share').addEventListener('click', async e => {
     e.stopPropagation();
     // 어디서 플레이하든(포털 임베드 포함) 공유는 항상 대표 주소로 보낸다.
     // 실행 주소를 쓰면 포털 도메인이나 옛 주소가 퍼진다.
-    const text = T('shareText').replace('{date}', dateStr).replace('{score}', submitScore).replace('{url}', 'https://neon.habitschool.kr/');
+    let text = T('shareText').replace('{date}', dateStr).replace('{score}', submitScore);
+    // 대표 주소가 비어 있으면(포털 빌드) 꼬리 '👉 {url}'을 통째로 뗀다
+    text = SITE_URL ? text.replace('{url}', SITE_URL) : text.replace(/\s*👉\s*\{url\}/, '');
     try {
       if (navigator.share) {
         await navigator.share({ text });
@@ -3243,7 +3291,9 @@ window.LLCore = (() => {
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
-  requestAnimationFrame(t => { lastT = t; requestAnimationFrame(loop); });
+  // ?autoplay=ref: 부팅하자마자 다음 런부터 스스로 달린다 (세 런을 다 깨면 멈춘다)
+  if (AUTOPLAY) setTimeout(() => { if (state === 'idle') startGame(nextRun()); }, 300);
+  requestAnimationFrame(t => { lastT = t; wNow = t; requestAnimationFrame(loop); });
 })();
 </script>
 </body>
