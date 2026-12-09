@@ -6,7 +6,7 @@
 #  - Firebase 리더보드를 끈다 (LB_URL=''). 순위는 플랫폼이 맡는다.
 #  - 저장 키 앞에 'latchline/'를 붙인다 (KEY_NS). /g/{id}/ 경로 모드에선 NEON GLIDE·WIREBELL 빌드와 오리진이 같다.
 #  - 공유 문구의 주소(SITE_URL)를 -ShareUrl로 바꾼다. 기본 '' = 주소 없이 공유 (게임이 '👉 {url}' 꼬리를 지운다).
-#  - 개인정보 문구(privacyText, 영어·한국어)를 플랫폼 빌드에 맞게 바꾼다. 다른 언어는 T()가 영어로 폴백한다.
+#  - 개인정보 문구(privacyText, 아홉 언어 모두)를 플랫폼 빌드에 맞게 바꾼다. 웹 문구는 리더보드 저장을 말하므로 남기면 틀린다.
 #  - 게임 시작/종료를 Arcade.gameplay에 연결한다. 게임오버 때 공식 점수(세 런 합계)가 오늘 저장된
 #    기록보다 높을 때만 Arcade.score.submit으로 알아서 제출하고(하루 리플레이 로그 llDayLog()를 replay로 함께),
 #    결과("신기록 제출 완료")를 게임오버 화면에 직접 띄운다 (플랫폼은 게임 위에 결과 창을 띄우지 않는다).
@@ -64,7 +64,7 @@ $html = Replace-Once $html "  const KEY_NS = '';" "  const KEY_NS = 'latchline/'
 $html = Replace-Once $html "  const SITE_URL = 'https://neon.habitschool.kr/';" ("  const SITE_URL = '" + $ShareUrl + "';   // Daily Arcade 빌드: 플랫폼의 게임 페이지 (비면 주소 없이 공유)") 'SITE_URL'
 
 # --- 5. 게임플레이 구간과 점수 제출 ---
-# 제출 결과 문구와 개인정보 문구(영어·한국어; 다른 언어는 T()가 영어로 폴백)와 오늘 저장된 기록.
+# 제출 결과 문구(영어·한국어; 다른 언어는 T()가 영어로 폴백)와 개인정보 문구(아홉 언어)와 오늘 저장된 기록.
 $tLine = "  const T = key => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || '';"
 $tNew = $tLine + @"
 
@@ -73,6 +73,14 @@ $tNew = $tLine + @"
     privacyText: 'Scores and sign-in are handled by Daily Arcade. This game keeps only your settings and best runs on this device, and the platform may show ads between rounds.' });
   Object.assign(I18N.ko, { arcadeNew: '✅ 신기록 제출 완료 · 오늘 {s}점', arcadeSaved: '✅ 기록 저장됨 · 오늘 {s}점', arcadeGuest: '로그인하면 기록이 저장돼요',
     privacyText: '점수와 로그인은 Daily Arcade가 맡습니다. 이 게임은 설정과 최고 기록만 이 기기에 저장하며, 플랫폼이 판 사이에 광고를 보여 줄 수 있습니다.' });
+  // 다른 일곱 언어도 플랫폼 빌드용 개인정보 문구로 — 웹 문구는 리더보드에 이름·점수가 저장된다고 말하므로 이 빌드에선 틀린다
+  Object.assign(I18N.ja, { privacyText: 'スコアとログインは Daily Arcade が管理します。このゲームがこの端末に保存するのは設定とベスト記録だけで、ラウンドの合間にプラットフォームが広告を表示することがあります。' });
+  Object.assign(I18N.zh, { privacyText: '分数和登录由 Daily Arcade 处理。本游戏只在此设备上保存你的设置和最佳成绩，平台可能会在两局之间显示广告。' });
+  Object.assign(I18N.es, { privacyText: 'Las puntuaciones y el inicio de sesión los gestiona Daily Arcade. Este juego solo guarda tus ajustes y tus mejores runs en este dispositivo, y la plataforma puede mostrar anuncios entre partidas.' });
+  Object.assign(I18N.pt, { privacyText: 'Pontuações e login ficam a cargo do Daily Arcade. Este jogo guarda apenas suas configurações e seus melhores percursos neste dispositivo, e a plataforma pode exibir anúncios entre as partidas.' });
+  Object.assign(I18N.fr, { privacyText: "Les scores et la connexion sont gérés par Daily Arcade. Ce jeu ne conserve que vos réglages et vos meilleures runs sur cet appareil, et la plateforme peut afficher des pubs entre les parties." });
+  Object.assign(I18N.de, { privacyText: 'Scores und Anmeldung übernimmt Daily Arcade. Dieses Spiel speichert nur deine Einstellungen und besten Runs auf diesem Gerät, und die Plattform kann zwischen den Runden Werbung zeigen.' });
+  Object.assign(I18N.ru, { privacyText: 'Счёт и вход обеспечивает Daily Arcade. Игра хранит на этом устройстве только ваши настройки и лучшие заезды, а платформа может показывать рекламу между раундами.' });
   let arcadeBest = 0, arcadeDay = '';   // 오늘 플랫폼에 저장된 공식 점수 (같은 날 더 낮은 점수는 다시 보내지 않는다)
 "@ -replace "`r`n", "`n"
 $html = Replace-Once $html $tLine $tNew 'T 함수'

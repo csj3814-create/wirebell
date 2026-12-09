@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // LATCHLINE 봇 플레이테스트 (명세 17.3 · 17.4) — REF · HOLD · TAP · SAFE(σ) · GREEDY(σ) · LINER(σ) 봇,
-// A3 프레임 불변성, SHIELD(방패 뒤 G1 · ×5 · GATE 배율), 조작 로그 거르기(15.1), A4 합격 표, 메달 컷 보정.
+// A3 프레임 불변성, SHIELD(방패 뒤 G1 · ×5 · GATE 배율), BURN(연소 방패 뒤 유예로 다음 게이트 생존), 조작 로그 거르기(15.1),
+// A4 합격 표, 메달 컷 보정.
 // index.html 안의 <script id="ll-core"> 바이트를 vm에서 그대로 돌린다 (ll-check.mjs의 loadCore).
 //
 //   node scripts/ll-bots.mjs                       # 2026-12-01부터 60일 × 3런, 모든 dt 프로필 + A4 + 메달 보정
@@ -357,8 +358,8 @@ for (let di = 0; di < FUZZ_DATES; di++) {
           const e = r.events;
           for (let i = 0; i < e.length; i += 5) {
             const t = e[i];
-            if (t === L.FX_PEND) { const nx = e[i + 5]; bump(nx === L.FX_SNAG ? '코요테 잡기' : nx === L.FX_SHIELD ? '코요테 만료→방패' : nx === L.FX_CRASH ? '코요테 만료→충돌' : '코요테 ?'); }
-            else if (t === L.FX_SHIELD) bump(e[i + 1] === 15 ? '방패(연소)' : '방패(벽)');
+            if (t === L.FX_PEND) { const nx = e[i + 5]; bump(nx === L.FX_SNAG ? '코요테 잡기' : nx === L.FX_SHIELD ? (e[i + 6] ? '코요테 만료→방패' : '코요테 만료→유예') : nx === L.FX_CRASH ? '코요테 만료→충돌' : '코요테 ?'); }
+            else if (t === L.FX_SHIELD) bump(e[i + 1] === 15 ? '방패(연소)' : e[i + 1] === 0 ? '연소 유예' : '방패(벽)');
             else if (t === L.FX_SNAG) bump('스내그');
             else if (t === L.FX_BURN) bump('연소 충돌');
             else if (t === L.FX_CRASH) bump('벽 충돌');
@@ -499,6 +500,121 @@ for (const v of SHIELD_VARIANTS) {
 }
 if (!shHigh && DATES >= 20) fail('SHIELD: 체인 ≥ 57에서 쓴 방패가 하나도 없다 (7.2 한 번만 규칙을 시험하지 못한다)');
 
+// ---------- BURN (명세 7.2 · G1): ×10에서 레이저 게이트의 연소선을 넘겨 쥔다 → 연소 방패 → 연소선 뒤 아무 데서나 뗀다 ----------
+// 연소선 뒤의 놓기는 언제나 보장 창 밖이라, 유예(S.grace)가 없으면 다음 게이트에서 25–39%가 죽는다 (방패가 한 번뿐이라 진짜 죽음).
+// GREEDY0처럼 달리다가 실효 ×10으로 잡힌 첫 레이저 게이트 K(K+3 ≤ N−1)에서 놓기를 예약하지 않고 쥔 채 Don을 넘긴다 → 연소 방패.
+// 그 뒤 놓기 D = Don + δ·v (δ초; 'eject'면 사출선까지 탄다 — 사출 D가 더 이르면 사출이 먼저다). 계획은 잡힌 순간의 정확한 D 값만으로:
+//  free — 뗀 뒤 다시 쥐지 않는다 (K+1에 안 쥔 채 닿는다): 깨끗 = 풀린 통과 · 스내그 띠 = 코요테 만료 → 유예 · 벽 = 유예.
+//         유예로 잡히면 손대지 않는다(코어가 K+1의 황금 놓기에서 저절로 놓는다) → gold+1에 다음 게이트 무장 → GREEDY0로 끝까지
+//  arm  — 뗀 직후(+1D) 다시 쥔다 (K+1에 쥔 채 닿는다): 깨끗 잡기 · 스내그 잡기 · 유예 잡기(쥔 채) → GREEDY0로 끝까지
+// 확인: 연소 방패 한 번(비용 15) · K+1 접촉에서 죽지 않는다 (모든 날짜·런·δ) · 유예는 방패 횟수에 안 센다 · 유예 잡기 GATE = 6 × 배율 ·
+// free의 유예 뒤 놓기 D = q16(gold) · 그다음 접촉 = 깨끗한 잡기 (G1) · K+1에서 잡혔으면 완주 · 10개 프로필에서 같음(A3) · 리플레이 동일·유효
+const BURN_DELAYS = [0, 0.03, 0.08, 0.15, 0.25, 0.4, 'eject'];
+function makeBurnBot(delay, arm) {
+  return {
+    name: `BURN-${delay}-${arm ? 'arm' : 'free'}`, delay, arm,
+    reset(S, C, q) { this.kLat = -1; this.K = -1; this.late = 0; q.push(L.START_D + 1, 1); },
+    observe(S, C, q) {
+      if (S.mode !== L.LATCH || this.kLat === S.k) return;
+      const k = this.kLat = S.k, g = C.list[k], gn = C.list[k + 1], Dl = S.Dl;
+      if (!gn || k === this.K) return;                    // 연소 방패 게이트는 이미 계획해 두었다
+      if (this.K >= 0 && k === this.K + 1 && !arm) return;   // free: K+1의 잡기는 유예 잡기 — 저절로 놓이게 두고, gold+1 무장은 예약돼 있다
+      if (this.K < 0 && k >= 1 && g.las && S.mult === 10 && k + 3 <= C.N - 1) {
+        this.K = k;
+        const ej = g.G - L.EX;
+        // 놓기(뗌): δ초 뒤. 사출보다 늦으면 사출 뒤 날면서 뗀다(무장 풀기) — free는 K+1에 안 쥔 채 닿아야 하므로
+        const Drel = this.delay === 'eject' ? ej + 1 : Math.min(g.Don + this.delay * g.v, ej + 1);
+        q.push(Drel, 0);
+        if (arm) q.push(Drel + 1, 1);                     // 다시 쥐고 K+1로
+        else q.push(gn.gold + 1, 1);                      // 유예로 잡혔다면 저절로 놓인 직후 K+2 무장 (풀린 통과였다면 그냥 무장)
+        return;
+      }
+      let D = greedyTarget(g, gn, Dl, 0);
+      if (D < Dl + RXN_D) D = Dl + RXN_D;
+      if (D <= S.D) { this.late++; D = S.D; }
+      q.push(D, 0); q.push(D + 1, 1);
+    },
+  };
+}
+function burnProblem(C, bot, r, st) {
+  const e = r.events, gK = C.list[bot.K], gK1 = C.list[bot.K + 1];
+  let i = 0;
+  while (i < e.length && !(e[i] === L.FX_SHIELD && e[i + 1] === 15)) i += 5;
+  if (i >= e.length) return `연소 방패가 나오지 않았다 (k=${r.k}, mode=${r.mode}, crash=${r.crashKind})`;
+  if (e[i + 2] !== gK.Don) return `연소 방패 D ${e[i + 2]} ≠ Don ${gK.Don}`;
+  if (r.nShield !== 1) return `방패 ${r.nShield}번 (유예는 세지 않는다)`;
+  let j = i + 5;
+  while (j < e.length && e[j] !== L.FX_RELEASE) j += 5;   // 게이트 K를 떠나는 놓기·사출
+  if (j >= e.length) return '연소 방패 뒤 놓기가 없다';
+  if (e[j + 2] < gK.Don) return `연소 방패 뒤 놓기 D ${e[j + 2]} < Don`;
+  let c = j + 5;
+  while (c < e.length && !CONTACT_FX.has(e[c])) c += 5;
+  if (c >= e.length) return `K+1 접촉이 없다 (k=${r.k}, mode=${r.mode})`;
+  let t = e[c];
+  if (t === L.FX_PEND) { c += 5; while (c < e.length && !CONTACT_FX.has(e[c])) c += 5; t = e[c]; }
+  if (t === L.FX_CRASH || t === L.FX_BURN || c >= e.length) return `K+1 접촉에서 죽었다 (fx ${t}, 놓기 D ${e[j + 2]} = Don + ${((e[j + 2] - gK.Don) / gK.v).toFixed(3)} s)`;
+  if (t === L.FX_FREE) { st.pass++; return ''; }       // 풀린 통과 — 그 뒤는 자발적 이탈이라 보지 않는다
+  if (t === L.FX_SHIELD) {
+    if (e[c + 1] !== 0) return `K+1 방패 비용 ${e[c + 1]} (유예는 0이어야)`;
+    st.grace++;
+    if (e[c + 5] !== L.FX_LATCH || e[c + 7] !== e[c + 2]) return `유예 뒤가 같은 D의 잡기가 아니다 (fx ${e[c + 5]})`;
+    if (!bot.arm) {
+      let k2 = c + 10;
+      while (k2 < e.length && e[k2] !== L.FX_RELEASE) k2 += 5;
+      if (k2 >= e.length || e[k2 + 2] !== L.q16(gK1, gK1.gold)) return `유예 게이트 놓기 D ${e[k2 + 2]} ≠ q16(gold) ${L.q16(gK1, gK1.gold)}`;
+      let c2 = k2 + 5;
+      while (c2 < e.length && !CONTACT_FX.has(e[c2])) c2 += 5;
+      if (e[c2] !== L.FX_LATCH) return `유예 다음 게이트 접촉이 깨끗한 잡기가 아니다 (fx ${e[c2]})`;
+    }
+  } else if (t === L.FX_LATCH || t === L.FX_SNAG) st.latch++;
+  else return `K+1 접촉 fx ${t}`;
+  if (!r.finished) return `K+1에서 잡혔는데 완주 실패 (k=${r.k}, mode=${r.mode}, crash=${r.crashKind})`;
+  return '';
+}
+const burnStat = {};
+for (const d of BURN_DELAYS) for (const arm of [false, true]) burnStat[`${d}-${arm ? 'arm' : 'free'}`] = { runs: 0, planned: 0, ok: 0, grace: 0, pass: 0, latch: 0 };
+for (let di = 0; di < DATES; di++) {
+  const date = dateAdd(FROM, di);
+  for (let ri = 0; ri < 3; ri++) {
+    if (L.RUNS[ri].laser > L.RUNS[ri].len) continue;      // 레이저가 없는 런 (R1)
+    const C = L.buildCourse(date, ri);
+    for (const d of BURN_DELAYS) for (const arm of [false, true]) {
+      const bot = makeBurnBot(d, arm), st = burnStat[`${d}-${arm ? 'arm' : 'free'}`];
+      let ref = null;
+      PROFILES.forEach((prof, pi) => {
+        const r = runLive(C, bot, prof);
+        if (r.overflow) fail(`BURN ${bot.name} ${date} ${C.key} ${prof.name}: FX 링 넘침`);
+        if (r.late) fail(`BURN ${bot.name} ${date} ${C.key} ${prof.name}: 늦은 입력 ${r.late}개`);
+        if (r.official > C.absMax) fail(`BURN ${bot.name} ${date} ${C.key} ${prof.name}: 공식 ${r.official} > absMax ${C.absMax}`);
+        if (pi === 0) {
+          ref = r; st.runs++;
+          if (bot.K >= 0) {
+            st.planned++;
+            const p = burnProblem(C, bot, r, st);
+            if (p) fail(`BURN ${bot.name} ${date} ${C.key} K=${bot.K}: ${p}`); else st.ok++;
+          }
+        } else {
+          identN++;
+          const d1 = diff(ref, r, FIELDS) || (ref.log !== r.log ? 'log 문자열' : '') || diffEvents(ref.events, r.events);
+          if (d1) fail(`A3 BURN ${bot.name} ${date} ${C.key} ${prof.name} vs 60Hz: ${d1}`);
+        }
+        const n = L.decodeRun(r.log, rbuf);
+        const ret = L.simulateRun(C, rbuf, n, R);
+        replayN++;
+        const d2 = diff(r, snap(R), FIELDS) || (ret !== r.official ? `simulateRun ${ret} ≠ 공식 ${r.official}` : '');
+        if (d2) fail(`리플레이 BURN ${bot.name} ${date} ${C.key} ${prof.name}: ${d2}`);
+      });
+    }
+  }
+}
+// 연소 방패 시나리오가 실제로 일어났는가: 변형마다 날짜·런의 90% 이상에서 계획되고, (날짜가 20일 이상이면) free 쪽에서 유예가 실제로 목숨을 구한 적이 있어야 한다
+let burnGrace = 0;
+for (const [v, st] of Object.entries(burnStat)) {
+  if (v.endsWith('free')) burnGrace += st.grace;
+  if (st.planned < 0.9 * st.runs) fail(`BURN ${v}: 연소 방패 계획 ${st.planned}/${st.runs} < 90%`);
+}
+if (!burnGrace && DATES >= 20) fail('BURN: 유예가 쓰인 적이 없다 (연소 방패 뒤 K+1 벽·코요테 만료 경로를 시험하지 못한다)');
+
 // ---------- 조작된 로그 (명세 15.1): 라이브 플레이로 못 만드는 로그는 simulateRun이 −1을 돌려준다 ----------
 // REF 60Hz 로그(유효, 모든 접촉이 잡기 3바이트)를 바꿔 본다. 같은 바이트 수의 무작위 로그는 −1이 아니면 absMax를 넘지 않아야 한다
 const CRAFT = [
@@ -631,15 +747,19 @@ for (const b of BOTS) for (let ri = 0; ri < 3; ri++) {
     (A.snag / A.n).toFixed(2).padStart(8), (A.rows / A.n).toFixed(2).padStart(7), avg(A.maxM).toFixed(1).padStart(8)].join(' '));
 }
 console.log('REF 완주 (프로필별): ' + PROFILES.map((p, i) => `${p.name} ${perProf[i].clear}/${perProf[i].n}`).join(' · '));
-console.log(`A3 (REF·HOLD·TAP·GREEDY0·FUZZ·SHIELD): 프로필 비교 ${identN}건 · 리플레이 비교 ${replayN + replayA4}건 (A4 ${replayA4}) · 늦은 예약 ${lateTotal}`);
+console.log(`A3 (REF·HOLD·TAP·GREEDY0·FUZZ·SHIELD·BURN): 프로필 비교 ${identN}건 · 리플레이 비교 ${replayN + replayA4}건 (A4 ${replayA4}) · 늦은 예약 ${lateTotal}`);
 console.log(`FUZZ 경로 (60Hz 기준 ${fuzzN}런): ` + Object.entries(cov).map(([k, v]) => `${k} ${v}`).join(' · '));
 for (const k of ['튜토리얼 끈끈한 잡기', '코요테 잡기', '코요테 만료→충돌', '연소 충돌', '벽 충돌', '사출', 'HOT SLOT', '풀린 통과'])
   if (!cov[k]) console.log(`  경고: FUZZ가 '${k}' 경로를 한 번도 지나지 않았다`);
 // 방패 경로는 A3(프레임 불변)·리플레이로 꼭 덮어야 한다 — 방패가 한 번만 나오게 된 뒤로 드물어졌으니 빠지면 실패로 친다
 for (const k of ['방패(벽)', '방패(연소)', '코요테 만료→방패'])
   if (!cov[k]) fail(`FUZZ가 '${k}' 경로를 한 번도 지나지 않았다`);
+// 연소 방패의 유예(다음 접촉의 벽 → 강제 잡기)도 — 연소 방패보다 드물어 날짜가 적으면 빠질 수 있으니 FUZZ 10일 이상에서만 요구한다
+if (FUZZ_DATES >= 10 && !cov['연소 유예']) fail("FUZZ가 '연소 유예' 경로를 한 번도 지나지 않았다");
 console.log('SHIELD (×10에서 일부러 벽·코요테 → 방패 → 다음 게이트, 깨끗/계획/날짜·런): ' +
   SHIELD_VARIANTS.map((v) => `${v} ${shStat[v].ok}/${shStat[v].planned}/${shStat[v].runs}`).join(' · ') + ` · 체인 ≥ 57에서 쓴 방패 ${shHigh}`);
+console.log('BURN (×10 연소 방패 → Don + δ초에 뗌 → K+1, 통과/잡기/유예 · 문제없음/계획/날짜·런): ' +
+  Object.entries(burnStat).map(([v, st]) => `${v} ${st.pass}/${st.latch}/${st.grace} · ${st.ok}/${st.planned}/${st.runs}`).join(' | '));
 console.log('조작 로그 (기대대로 / ' + FUZZ_DATES * 3 + '): ' + CRAFT.map(([name], ci) => `${name} ${craftN[ci]}`).join(' · ') +
   ` · 무작위 ${craftRand}개 중 −1 아님 ${craftRandOk} (전부 ≤ absMax)`);
 
@@ -652,7 +772,7 @@ for (const c of CFG) for (let ri = 0; ri < 3; ri++) {
     f(X.last), f(X.hot), f(X.row), f(X.thread), f(X.free), pc(X.str2 / X.n).padStart(6), f(X.snag), f(X.eject),
     (X.rides.length ? quant(X.rides, 0.5).toFixed(3) : '-').padStart(10)].join(' '));
 }
-console.log(`A4 공식 점수 최대: refMax의 ${pc(maxOffRef)} · absMax의 ${pc(maxOffAbs)} (absMax는 엄격한 상한 — 모든 봇·FUZZ·SHIELD 런에서 검사)`);
+console.log(`A4 공식 점수 최대: refMax의 ${pc(maxOffRef)} · absMax의 ${pc(maxOffAbs)} (absMax는 엄격한 상한 — 모든 봇·FUZZ·SHIELD·BURN 런에서 검사)`);
 
 // ---------- A4 합격 표 ----------
 const rows = [];
@@ -721,4 +841,4 @@ for (const [n, v, t, ok] of rows) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${n.pa
 }
 
 if (fails.length) { console.log('\nFAIL'); for (const f of fails) console.log('  ' + f); process.exit(1); }
-console.log('\nPASS — REF 100% 완주 (모든 날짜·프로필), A3 프레임 불변·리플레이 동일·유효, 방패 뒤 G1, 조작 로그 −1, A4 기준 전부 충족, MEDAL_CUT = 보정값');
+console.log('\nPASS — REF 100% 완주 (모든 날짜·프로필), A3 프레임 불변·리플레이 동일·유효, 방패 뒤 G1, 연소 방패 뒤 다음 게이트 생존(유예), 조작 로그 −1, A4 기준 전부 충족, MEDAL_CUT = 보정값');

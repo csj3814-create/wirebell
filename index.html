@@ -282,6 +282,8 @@
   #cal .d.today { outline: 2px solid var(--hot); outline-offset: 1px; }
   /* 런 선택: 오늘의 세 코스를 한눈에 — 이름 / 성격 / 메달 / 내 최고점 */
   #run-list { display: flex; flex-direction: column; gap: 7px; width: min(380px, calc(var(--vw) * 86)); }
+  /* 시작 단추 묶음: 보통은 상자가 없는 것처럼(contents) 세로로 쌓이고, 낮은 가로 화면(mq-xs)에서만 한 줄이 된다 */
+  #start-actions { display: contents; }
   button.run-row {
     display: grid; grid-template-columns: 54px 1fr auto auto; align-items: center;
     gap: 8px; width: 100%; padding: 8px 12px; margin: 0;
@@ -398,6 +400,9 @@
   :where(.mq-xs) #start-screen #btn-start { padding: 6px 18px; font-size: 14px; }
   :where(.mq-xs) #start-screen #btn-install { padding: 4px 14px; font-size: 12px; }
   :where(.mq-xs) #start-screen .linky { font-size: 10px; }
+  /* 낮은 가로 화면: START · 설치 · 개인정보를 한 줄에 — 줄이 둘 줄어 개인정보 링크가 접히는 선 아래로 밀리지 않는다 */
+  :where(.mq-xs) #start-actions { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 4px 12px; }
+  :where(.mq-xs) #start-actions .linky { margin-top: 0; }
   :where(.mq-xs) .paper-chip { font-size: 10.5px; padding: 3px 8px; box-shadow: 3px 3px 0 var(--ink); }
   /* 그래도 넘치면 잘라내지 말고 스크롤 — 시작 버튼이 사라지는 것이 최악이다 */
   #start-screen { overflow-y: auto; overscroll-behavior: contain; }
@@ -455,9 +460,11 @@
   <div id="run-list"></div>
   <div id="day-total"></div>
   <div id="day-top"></div>
-  <button id="btn-start"></button>
-  <button class="ghost hidden" id="btn-install"></button>
-  <button class="linky" id="btn-privacy"></button>
+  <div id="start-actions">
+    <button id="btn-start"></button>
+    <button class="ghost hidden" id="btn-install"></button>
+    <button class="linky" id="btn-privacy"></button>
+  </div>
   <div class="legal hidden" id="privacy-box"><span id="privacy-text"></span></div>
 </div>
 
@@ -857,7 +864,7 @@ window.LLCore = (() => {
   function newState(fxOn) {
     const S = {
       mode: CRUISE, k: 0, D: START_D, x: HX, y: H / 2, x0: HX, q: 0, Dr: 0, Dl: 0, Dc: 0,
-      relAt: INF, relX16: 0xFFFF, burnIgnore: 0, pendEnd: INF,
+      relAt: INF, relX16: 0xFFFF, burnIgnore: 0, grace: 0, pendEnd: INF,
       held: 0, pressD: -INF, pressUsed: 1, sticky: 0, tut: 0, starAt: INF,
       chain: 0, maxHold: 0, mult: 1, score: 0, official: 0, finished: 0, unl: 0, crashKind: 0, ejected: 0,
       nLatch: 0, nFree: 0, nThread: 0, bestStraight: 0, nLast: 0, nHot: 0, nSnag: 0, nEject: 0, nRow: 0, nShield: 0, maxMult: 1,
@@ -872,7 +879,7 @@ window.LLCore = (() => {
   // 런 시작: D = START_D, y = 360 순항. tut이면 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다 (튜토리얼)
   function resetState(S, C, tut) {
     S.mode = CRUISE; S.k = 0; S.D = START_D; S.x = HX; S.y = H / 2; S.x0 = HX; S.q = 0; S.Dr = 0; S.Dl = 0; S.Dc = 0;
-    S.relAt = INF; S.relX16 = 0xFFFF; S.burnIgnore = 0; S.pendEnd = INF;
+    S.relAt = INF; S.relX16 = 0xFFFF; S.burnIgnore = 0; S.grace = 0; S.pendEnd = INF;
     S.held = 0; S.pressD = -INF; S.pressUsed = 1; S.sticky = 0; S.tut = tut ? 1 : 0; S.starAt = INF;
     S.chain = 0; S.maxHold = 0; S.mult = 1; S.score = 0; S.official = 0; S.finished = 0; S.unl = 0; S.crashKind = 0; S.ejected = 0;
     S.nLatch = 0; S.nFree = 0; S.nThread = 0; S.bestStraight = 0; S.nLast = 0; S.nHot = 0; S.nSnag = 0; S.nEject = 0;
@@ -913,6 +920,9 @@ window.LLCore = (() => {
   function q16(g, X) { return g.G - floor((g.G - X) * 16) / 16; }
   function setRelease(S, g, X) {
     let x16 = floor((g.G - X) * 16);
+    // 연소 방패 뒤의 놓기는 Don보다 엄격히 뒤다. Don이 격자 위이고 정확히 D = Don에 떼면 relAt = Don이 되는데,
+    // 리플레이의 advance는 같은 D면 놓기를 연소보다 먼저 처리해(Don < relAt가 아니므로) 방패 없이 지나간다 — 한 칸(1/16) 뒤로 민다
+    if (S.burnIgnore) { const xb = ceil((g.G - g.Don) * 16) - 1; if (x16 > xb) x16 = xb; }
     if (x16 < 960) x16 = 960;                          // 사출선보다 왼쪽에서 놓는 일은 없다 (= 사출)
     S.relX16 = x16; S.relAt = g.G - x16 / 16;
   }
@@ -921,14 +931,14 @@ window.LLCore = (() => {
     S.score += SC.FIN; S.finished = 1; S.official = S.score;
     fx(S, FX_FINISH, SC.FIN);
   }
-  // 잡기 공통 (깨끗 0 · 스내그/코요테 1 · 방패 강제 2): 슬롯 중심으로 스냅, 로그 0x01 뒤 x16 두 바이트 자리
+  // 잡기 공통 (깨끗 0 · 스내그/코요테 1 · 방패·유예 강제 2): 슬롯 중심으로 스냅, 로그 0x01 뒤 x16 두 바이트 자리
   // m: GATE 점수의 배율 — 체인이 바뀌기 전 값 (방패는 체인을 먼저 깎으므로 부르는 쪽이 넘긴다, 7.1)
   function latchAt(S, C, g, Dl, kind, m) {
     award(S, SC.GATE, m);
     contactHold(S);
     if (kind === 1) { addChain(S, -1); S.nSnag++; }
     if (kind === 0) S.nLatch++;
-    S.mode = LATCH; S.Dl = Dl; S.burnIgnore = 0; S.unl = 0; S.pressUsed = 1; S.sticky = 0; S.ejected = 0;
+    S.mode = LATCH; S.Dl = Dl; S.burnIgnore = 0; S.grace = 0; S.unl = 0; S.pressUsed = 1; S.sticky = 0; S.ejected = 0;
     S.starAt = INF;
     S.x = g.G - S.D; S.y = slotY(g, S.D);
     S.logLat = S.logN; logByte(S, 0xFF); logByte(S, 0xFF);
@@ -961,7 +971,7 @@ window.LLCore = (() => {
     award(S, pts, m);
     contactHold(S);
     addChain(S, dch);
-    S.nFree++; S.ejected = 0;
+    S.nFree++; S.ejected = 0; S.grace = 0;
     cfPush(S, CF_PASS);
     fx(S, FX_FREE, SC.GATE * m);
     if (thread) fx(S, FX_THREAD, SC.THREAD * m);
@@ -972,7 +982,7 @@ window.LLCore = (() => {
     scheduleStar(S, C);
   }
   function die(S, kind) {
-    S.mode = DEAD; S.crashKind = kind; S.starAt = INF;
+    S.mode = DEAD; S.crashKind = kind; S.starAt = INF; S.grace = 0;
     fx(S, kind === CR_BURN ? FX_BURN : FX_CRASH, kind);
   }
   // MAX 방패: 실효 ×10일 때 한 번 — 체인 max(12, c − cost)를 12..14로 묶고 유지 0.
@@ -982,9 +992,12 @@ window.LLCore = (() => {
     fx(S, FX_SHIELD, cost);
     syncMult(S);
   }
-  // 벽 충돌 (접촉 또는 코요테 만료): 방패가 있으면 접촉 D에서 슬롯 중심에 강제로 잡힌다. GATE는 방패 전 배율(×10)로
+  // 벽 충돌 (접촉 또는 코요테 만료): 방패가 있으면 접촉 D에서 슬롯 중심에 강제로 잡힌다. GATE는 방패 전 배율(×10)로.
+  // 연소 방패의 유예(S.grace)가 남아 있으면 먼저 그것으로 잡힌다 — 체인 비용·×10 조건 없이, 방패 횟수에도 안 센다 (7.2).
+  // 어느 쪽이든 쥐지 않았으면 황금 놓기에서 저절로 놓이므로(latchAt) G1이 다시 선다
   function wallCrash(S, C, g, Dc) {
-    if (S.mult === 10) { const m = S.mult; shield(S, 30); latchAt(S, C, g, Dc, 2, m); }
+    if (S.grace) { fx(S, FX_SHIELD, 0); latchAt(S, C, g, Dc, 2, S.mult); }
+    else if (S.mult === 10) { const m = S.mult; shield(S, 30); latchAt(S, C, g, Dc, 2, m); }
     else { cfPush(S, CF_CRASH); die(S, CR_WALL); }
   }
   // 접촉 판정 (3.3). armed: 라이브는 누름·탭 버퍼·끈끈한 무장, 리플레이는 로그 바이트
@@ -1033,8 +1046,11 @@ window.LLCore = (() => {
     syncMult(S);
     scheduleStar(S, C);
   }
+  // 연소 방패: 이번 타기 동안 레이저를 무시하고, 다음 게이트 접촉 한 번에 유예(S.grace)를 싣는다.
+  // 연소선 뒤의 놓기는 모두 보장 창 밖이라 다음 접촉이 벽일 수 있다 — 유예가 그 충돌을 강제 잡기로 바꿔 방패가 진짜 '한 번 살기'가 된다.
+  // 유예는 그 접촉에서 무슨 일이 나든 사라진다 (잡기·통과·충돌; 코요테면 결판날 때). 로그 바이트는 그대로 — 로그된 입력의 순수함수다
   function onBurn(S, C) {
-    if (S.mult === 10) { shield(S, 15); S.burnIgnore = 1; return; }    // 방패: 이번 타기 동안 레이저 무시
+    if (S.mult === 10) { shield(S, 15); S.burnIgnore = 1; S.grace = 1; return; }
     if (S.cfLat >= 0) S.cf[S.cfLat] = CF_CRASH;
     die(S, CR_BURN);
   }
@@ -1376,7 +1392,22 @@ window.LLCore = (() => {
       nextCourse: '🌍 次のコースまで {t}', yRank: '🏅 昨日: 世界{n}位!',
       tutHold: '押し続けて', tutGo: '今 離す', tutResume: '押して再開',
       tipMiss: '線が次のスロットを指した時に離そう。', tipBurn: '赤い線はレーザーの締切。届く前に離そう。', tipEject: '赤い線の前で離そう!',
-      ngMoved: 'NEON GLIDEはLATCHLINEになりました。連続記録は引き継がれます。' },
+      ngMoved: 'NEON GLIDEはLATCHLINEになりました。連続記録は引き継がれます。',
+      install: '📲 アプリとしてインストール',
+      cleared: '🏁 RUN {n} クリア!',
+      runTag1: 'ウォームアップ · 掴みを覚える', runTag2: '本編 · 動くスロット', runTag3: 'クライマックス · デッドライン',
+      dayTotal: '今日の合計', startRun: '▶ RUN {n} をプレイ', startImprove: '▶ 記録を伸ばす',
+      backToRuns: '今日のコース', retryRun: 'RUN {n} をリトライ',
+      lockedRow: 'RUN {n} クリアで解放', unlockedMsg: '🔓 RUN {n} 解放!',
+      dayDoneMsg: '🏆 今日の3コースをすべてクリア!', dayTotalLine: '1日の合計 {s}点',
+      dayTopLine: '👑 今日の1位 {s}点', dayTopNone: '👑 今日はまだ記録なし — 一番乗りしよう',
+      reachedOf: 'ゲート {n} / {m}',
+      overdriveLine: '⚡ OVERDRIVE +{n}（ランキング対象外）',
+      medalLine: '{icon} {name}', nextMedal: '{name}まであと{n}点',
+      m1: 'ブロンズ', m2: 'シルバー', m3: 'ゴールド', m4: 'プラチナ',
+      clearStreak: '🏁 {n}日連続クリア!', calLabel: '直近14日',
+      privacy: 'プライバシー', privacyClose: '閉じる',
+      privacyText: 'アカウント不要、トラッキングなし、広告なし。スコアを登録すると、名前・スコア・日付と短いリリース記録（各ゲートで指を離した位置）が保存され、他の人があなたのゴーストと競走できます。これはランキングで公開されます。端末のローカルストレージには匿名ID・設定・ベスト記録が残ります。ブラウザのデータを消すとすべて消えます。' },
     zh: { name: '中文',
       howtoLead: '你无法上下操控。',
       howto: '按住即可扣住滑槽随之移动。松开就从当前高度笔直射出——被拖得越久，射得越猛。<br>滑槽按固定节奏上下移动：在下一个滑槽将对准你的路线时松开。越过红线会被强制弹出。<br>不按住直接穿过可得 THREAD·STRAIGHT · ★ 列和 HOT SLOT 叠加连锁 · ×10 时可免死一次。<br>🏁 <b>每天三条赛道，今天全世界跑同一条。</b>',
@@ -1389,7 +1420,22 @@ window.LLCore = (() => {
       nextCourse: '🌍 距新赛道 {t}', yRank: '🏅 昨天: 世界第{n}名!',
       tutHold: '按住', tutGo: '现在松开', tutResume: '按住继续',
       tipMiss: '当你的线对准下一个滑槽时松开。', tipBurn: '红线是激光截止线，碰到前松开。', tipEject: '在红线前松开!',
-      ngMoved: 'NEON GLIDE 已更名为 LATCHLINE，连续记录保留。' },
+      ngMoved: 'NEON GLIDE 已更名为 LATCHLINE，连续记录保留。',
+      install: '📲 安装为应用',
+      cleared: '🏁 RUN {n} 完成!',
+      runTag1: '热身 · 学会扣住', runTag2: '正篇 · 移动的滑槽', runTag3: '高潮 · 截止线',
+      dayTotal: '今日总分', startRun: '▶ 开始 RUN {n}', startImprove: '▶ 刷新纪录',
+      backToRuns: '今日赛道', retryRun: '重玩 RUN {n}',
+      lockedRow: '先完成 RUN {n}', unlockedMsg: '🔓 RUN {n} 已解锁!',
+      dayDoneMsg: '🏆 今日三条赛道全部完成!', dayTotalLine: '今日总分 {s}',
+      dayTopLine: '👑 今日第一 {s}', dayTopNone: '👑 今天还没有成绩 — 来抢第一',
+      reachedOf: '闸门 {n} / {m}',
+      overdriveLine: '⚡ OVERDRIVE +{n}（不计入排名）',
+      medalLine: '{icon} {name}', nextMedal: '距{name}还差{n}分',
+      m1: '铜牌', m2: '银牌', m3: '金牌', m4: '白金',
+      clearStreak: '🏁 连续{n}天完成!', calLabel: '最近14天',
+      privacy: '隐私', privacyClose: '关闭',
+      privacyText: '无需账号，无追踪，无广告。提交成绩时，我们会保存你的名字、分数、日期和一段简短的松手记录（你在每道闸门松手的位置），让其他人可以和你的幽灵赛跑；这些内容会在排行榜上公开。你的设备会在本地存储中保留一个匿名 ID、你的设置和最佳成绩。清除浏览器数据后，这些都会消失。' },
     es: { name: 'Español',
       howtoLead: 'No puedes moverte arriba ni abajo.',
       howto: 'Mantén pulsado para engancharte a una ranura y viajar con ella. Suelta para salir disparado en línea recta: cuanto más te arrastre, más fuerte sales.<br>Las ranuras suben y bajan con un ritmo fijo: suelta cuando la siguiente vaya a cruzar tu línea. No pases la línea roja.<br>Cruza sin pulsar para THREAD y STRAIGHT · las filas de ★ y los HOT SLOT suben tu cadena · ×10 = te salvas una vez.<br>🏁 <b>Tres recorridos al día, los mismos para todo el mundo.</b>',
@@ -1402,7 +1448,22 @@ window.LLCore = (() => {
       nextCourse: '🌍 Nuevo recorrido en {t}', yRank: '🏅 Ayer: ¡#{n} del mundo!',
       tutHold: 'MANTÉN', tutGo: 'SUELTA', tutResume: 'MANTÉN para seguir',
       tipMiss: 'Suelta cuando tu línea apunte a la siguiente ranura.', tipBurn: 'Línea roja = límite del láser. Suelta antes.', tipEject: '¡Suelta antes de la línea roja!',
-      ngMoved: 'NEON GLIDE ahora es LATCHLINE. Tu racha se mantiene.' },
+      ngMoved: 'NEON GLIDE ahora es LATCHLINE. Tu racha se mantiene.',
+      install: '📲 Instalar como app',
+      cleared: '🏁 ¡RUN {n} SUPERADA!',
+      runTag1: 'Calentamiento · engánchate', runTag2: 'Principal · ranuras móviles', runTag3: 'Clímax · líneas límite',
+      dayTotal: 'Total de hoy', startRun: '▶ JUGAR RUN {n}', startImprove: '▶ MEJORAR UNA RUN',
+      backToRuns: 'Recorridos de hoy', retryRun: 'Reintentar RUN {n}',
+      lockedRow: 'Supera la RUN {n} primero', unlockedMsg: '🔓 ¡RUN {n} desbloqueada!',
+      dayDoneMsg: '🏆 ¡Las tres runs superadas hoy!', dayTotalLine: 'Total del día {s}',
+      dayTopLine: '👑 N.º 1 de hoy {s}', dayTopNone: '👑 Aún no hay puntuación hoy — sé el primero',
+      reachedOf: 'Puerta {n} / {m}',
+      overdriveLine: '⚡ OVERDRIVE +{n} (fuera del ranking)',
+      medalLine: '{icon} {name}', nextMedal: '{n} pts para {name}',
+      m1: 'Bronce', m2: 'Plata', m3: 'Oro', m4: 'Platino',
+      clearStreak: '🏁 ¡{n} días seguidos superados!', calLabel: 'ÚLTIMOS 14 DÍAS',
+      privacy: 'Privacidad', privacyClose: 'Cerrar',
+      privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Al enviar una puntuación guardamos tu nombre, tu puntuación, la fecha y un breve registro de sueltas (dónde soltaste en cada puerta) para que otros puedan competir contra tu fantasma; es público en el ranking. Tu dispositivo guarda en el almacenamiento local un ID anónimo, tus ajustes y tus mejores runs. Si borras los datos del navegador, todo desaparece.' },
     pt: { name: 'Português',
       howtoLead: 'Você não pode subir nem descer.',
       howto: 'Segure para se prender a uma fenda e viajar com ela. Solte para disparar em linha reta — quanto mais for arrastado, mais forte o disparo.<br>As fendas sobem e descem num ritmo fixo: solte quando a próxima for cruzar sua linha. Não passe da linha vermelha.<br>Passe sem segurar para THREAD e STRAIGHT · filas de ★ e HOT SLOTs aumentam a corrente · ×10 = uma salvação.<br>🏁 <b>Três percursos por dia, os mesmos para o mundo inteiro.</b>',
@@ -1415,7 +1476,22 @@ window.LLCore = (() => {
       nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!',
       tutHold: 'SEGURE', tutGo: 'SOLTE', tutResume: 'SEGURE para continuar',
       tipMiss: 'Solte quando sua linha apontar para o próximo vão.', tipBurn: 'Linha vermelha = prazo do laser. Solte antes.', tipEject: 'Solte antes da linha vermelha!',
-      ngMoved: 'NEON GLIDE agora é LATCHLINE. Sua sequência continua.' },
+      ngMoved: 'NEON GLIDE agora é LATCHLINE. Sua sequência continua.',
+      install: '📲 Instalar como app',
+      cleared: '🏁 RUN {n} CONCLUÍDA!',
+      runTag1: 'Aquecimento · prender-se', runTag2: 'Principal · fendas móveis', runTag3: 'Clímax · linhas-limite',
+      dayTotal: 'Total de hoje', startRun: '▶ JOGAR RUN {n}', startImprove: '▶ MELHORAR UMA RUN',
+      backToRuns: 'Percursos de hoje', retryRun: 'Repetir RUN {n}',
+      lockedRow: 'Conclua a RUN {n} primeiro', unlockedMsg: '🔓 RUN {n} desbloqueada!',
+      dayDoneMsg: '🏆 As três runs concluídas hoje!', dayTotalLine: 'Total do dia {s}',
+      dayTopLine: '👑 N.º 1 de hoje {s}', dayTopNone: '👑 Nenhuma pontuação hoje ainda — seja o primeiro',
+      reachedOf: 'Portão {n} / {m}',
+      overdriveLine: '⚡ OVERDRIVE +{n} (fora do ranking)',
+      medalLine: '{icon} {name}', nextMedal: '{n} pts para {name}',
+      m1: 'Bronze', m2: 'Prata', m3: 'Ouro', m4: 'Platina',
+      clearStreak: '🏁 {n} dias seguidos concluídos!', calLabel: 'ÚLTIMOS 14 DIAS',
+      privacy: 'Privacidade', privacyClose: 'Fechar',
+      privacyText: 'Sem conta, sem rastreamento, sem anúncios. Ao enviar, guardamos seu nome, pontuação, data e um breve registro de soltura (onde você soltou em cada portão) para que outros possam correr contra o seu fantasma; ele fica público no ranking. Seu dispositivo guarda no armazenamento local um ID anônimo, suas configurações e seus melhores percursos. Apague os dados do navegador e tudo some.' },
     fr: { name: 'Français',
       howtoLead: 'Impossible de monter ou de descendre.',
       howto: 'Maintenez pour vous accrocher à une fente et la suivre. Relâchez pour filer tout droit — plus vous êtes tiré loin, plus vous partez vite.<br>Les fentes montent et descendent sur un rythme fixe : relâchez quand la suivante croisera votre ligne. Ne dépassez pas la ligne rouge.<br>Passez sans maintenir pour THREAD et STRAIGHT · les rangées de ★ et les HOT SLOT font monter la chaîne · ×10 = une seconde chance.<br>🏁 <b>Trois parcours par jour, les mêmes pour le monde entier.</b>',
@@ -1428,7 +1504,22 @@ window.LLCore = (() => {
       nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !',
       tutHold: 'MAINTIENS', tutGo: 'LÂCHE', tutResume: 'MAINTIENS pour reprendre',
       tipMiss: 'Lâche quand ta ligne vise la fente suivante.', tipBurn: 'Ligne rouge = limite du laser. Lâche avant.', tipEject: 'Relâchez avant la ligne rouge !',
-      ngMoved: 'NEON GLIDE devient LATCHLINE. Ta série est conservée.' },
+      ngMoved: 'NEON GLIDE devient LATCHLINE. Ta série est conservée.',
+      install: "📲 Installer l'app",
+      cleared: '🏁 RUN {n} TERMINÉE !',
+      runTag1: "Échauffement · s'accrocher", runTag2: 'Principal · fentes mobiles', runTag3: 'Apogée · lignes limites',
+      dayTotal: 'Total du jour', startRun: '▶ JOUER LA RUN {n}', startImprove: '▶ AMÉLIORER UNE RUN',
+      backToRuns: 'Parcours du jour', retryRun: 'Rejouer la RUN {n}',
+      lockedRow: "Terminez d'abord la RUN {n}", unlockedMsg: '🔓 RUN {n} débloquée !',
+      dayDoneMsg: "🏆 Les trois runs terminées aujourd'hui !", dayTotalLine: 'Total du jour {s}',
+      dayTopLine: '👑 N° 1 du jour {s}', dayTopNone: "👑 Aucun score aujourd'hui — soyez le premier",
+      reachedOf: 'Porte {n} / {m}',
+      overdriveLine: '⚡ OVERDRIVE +{n} (hors classement)',
+      medalLine: '{icon} {name}', nextMedal: '{name} : encore {n} pts',
+      m1: 'Bronze', m2: 'Argent', m3: 'Or', m4: 'Platine',
+      clearStreak: '🏁 {n} jours de suite terminés !', calLabel: '14 DERNIERS JOURS',
+      privacy: 'Confidentialité', privacyClose: 'Fermer',
+      privacyText: "Pas de compte, pas de pistage, pas de pub. Quand vous envoyez un score, nous enregistrons votre nom, votre score, la date et un court journal de lâchers (où vous avez lâché à chaque porte) pour que d'autres puissent affronter votre fantôme ; ces données sont publiques dans le classement. Votre appareil garde en stockage local un identifiant anonyme, vos réglages et vos meilleures runs. Effacez les données du navigateur et tout disparaît." },
     de: { name: 'Deutsch',
       howtoLead: 'Du kannst nicht hoch- oder runtersteuern.',
       howto: 'Halten, um dich in einen Schlitz einzuklinken und mitzufahren. Loslassen schießt dich geradeaus — je weiter du mitgezogen wirst, desto schneller.<br>Die Schlitze gleiten in festem Takt auf und ab: Lass los, wenn der nächste deine Linie treffen wird. Nicht über die rote Linie fahren.<br>Ohne Halten durch = THREAD und STRAIGHT · ★-Reihen und HOT SLOTs erhöhen die Kette · ×10 = einmal gerettet.<br>🏁 <b>Drei Kurse pro Tag, für die ganze Welt gleich.</b>',
@@ -1441,7 +1532,22 @@ window.LLCore = (() => {
       nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!',
       tutHold: 'HALTEN', tutGo: 'LOS', tutResume: 'HALTEN zum Weiterspielen',
       tipMiss: 'Loslassen, wenn deine Linie in den nächsten Schlitz zeigt.', tipBurn: 'Rote Linie = Laser-Frist. Vorher loslassen.', tipEject: 'Vor der roten Linie loslassen!',
-      ngMoved: 'NEON GLIDE heißt jetzt LATCHLINE. Deine Serie bleibt.' },
+      ngMoved: 'NEON GLIDE heißt jetzt LATCHLINE. Deine Serie bleibt.',
+      install: '📲 Als App installieren',
+      cleared: '🏁 RUN {n} GESCHAFFT!',
+      runTag1: 'Aufwärmen · Einklinken', runTag2: 'Hauptteil · bewegte Schlitze', runTag3: 'Finale · Deadlines',
+      dayTotal: 'Heute gesamt', startRun: '▶ RUN {n} SPIELEN', startImprove: '▶ EINEN RUN VERBESSERN',
+      backToRuns: 'Heutige Runs', retryRun: 'RUN {n} nochmal',
+      lockedRow: 'Erst RUN {n} schaffen', unlockedMsg: '🔓 RUN {n} freigeschaltet!',
+      dayDoneMsg: '🏆 Heute alle drei Runs geschafft!', dayTotalLine: 'Tagessumme {s}',
+      dayTopLine: '👑 Heute Platz 1: {s}', dayTopNone: '👑 Heute noch kein Score — sei der Erste',
+      reachedOf: 'Tor {n} / {m}',
+      overdriveLine: '⚡ OVERDRIVE +{n} (nicht gewertet)',
+      medalLine: '{icon} {name}', nextMedal: 'Noch {n} Pkt. bis {name}',
+      m1: 'Bronze', m2: 'Silber', m3: 'Gold', m4: 'Platin',
+      clearStreak: '🏁 {n} Tage in Folge geschafft!', calLabel: 'LETZTE 14 TAGE',
+      privacy: 'Datenschutz', privacyClose: 'Schließen',
+      privacyText: 'Kein Konto, kein Tracking, keine Werbung. Wenn du einreichst, speichern wir deinen Namen, Score, das Datum und ein kurzes Loslass-Protokoll (wo du an jedem Tor losgelassen hast), damit andere gegen deinen Ghost fahren können; es ist in der Rangliste öffentlich. Dein Gerät speichert eine anonyme ID, deine Einstellungen und besten Runs im lokalen Speicher. Lösche deine Browserdaten, und alles ist weg.' },
     ru: { name: 'Русский',
       howtoLead: 'Вверх-вниз управлять нельзя.',
       howto: 'Удерживайте, чтобы зацепиться за щель и ехать с ней. Отпустите — и вылетите строго вперёд: чем дольше тянуло назад, тем сильнее выстрел.<br>Щели ходят вверх-вниз в постоянном ритме: отпускайте, когда следующая окажется на вашей линии. Не заезжайте за красную черту.<br>Пролёт без удержания — THREAD и STRAIGHT · ряды ★ и HOT SLOT растят цепочку · ×10 — одно спасение.<br>🏁 <b>Три трассы в день, одинаковые для всего мира.</b>',
@@ -1454,7 +1560,22 @@ window.LLCore = (() => {
       nextCourse: '🌍 Новая трасса через {t}', yRank: '🏅 Вчера: #{n} в мире!',
       tutHold: 'ДЕРЖИ', tutGo: 'ОТПУСКАЙ', tutResume: 'ДЕРЖИ, чтобы продолжить',
       tipMiss: 'Отпускай, когда линия смотрит в следующую прорезь.', tipBurn: 'Красная линия — срок лазера. Отпусти раньше.', tipEject: 'Отпустите до красной черты!',
-      ngMoved: 'NEON GLIDE теперь LATCHLINE. Серия сохранена.' }
+      ngMoved: 'NEON GLIDE теперь LATCHLINE. Серия сохранена.',
+      install: '📲 Установить как приложение',
+      cleared: '🏁 RUN {n} ПРОЙДЕН!',
+      runTag1: 'Разминка · цепляемся', runTag2: 'Основная · подвижные щели', runTag3: 'Кульминация · дедлайны',
+      dayTotal: 'Итого за день', startRun: '▶ ИГРАТЬ RUN {n}', startImprove: '▶ УЛУЧШИТЬ ЗАЕЗД',
+      backToRuns: 'Заезды дня', retryRun: 'Повторить RUN {n}',
+      lockedRow: 'Сначала пройдите RUN {n}', unlockedMsg: '🔓 RUN {n} открыт!',
+      dayDoneMsg: '🏆 Сегодня пройдены все три заезда!', dayTotalLine: 'Итог дня {s}',
+      dayTopLine: '👑 Лучший сегодня {s}', dayTopNone: '👑 Сегодня ещё нет результатов — будьте первым',
+      reachedOf: 'Ворота {n} / {m}',
+      overdriveLine: '⚡ OVERDRIVE +{n} (вне рейтинга)',
+      medalLine: '{icon} {name}', nextMedal: '{name}: ещё {n} очк.',
+      m1: 'Бронза', m2: 'Серебро', m3: 'Золото', m4: 'Платина',
+      clearStreak: '🏁 Пройдено {n} дн. подряд!', calLabel: 'ПОСЛЕДНИЕ 14 ДНЕЙ',
+      privacy: 'Приватность', privacyClose: 'Закрыть',
+      privacyText: 'Без аккаунта, без слежки, без рекламы. Когда вы отправляете результат, мы сохраняем ваше имя, счёт, дату и короткий журнал отпусканий (где вы отпустили на каждых воротах), чтобы другие могли соревноваться с вашим призраком; он публичен в рейтинге. На устройстве в локальном хранилище остаются анонимный ID, ваши настройки и лучшие заезды. Очистите данные браузера — и всё исчезнет.' }
   };
   let lang = LS.get('ng-lang');
   if (!lang || !I18N[lang]) {
@@ -2297,7 +2418,9 @@ window.LLCore = (() => {
     renderRuns();
     const hint = document.getElementById('rank-hint');
     if (submitScore > 0 && lbDate === dateStr) {
-      if (rows.length < 10 || submitScore > rows[9].s) hint.textContent = T('rankIn');
+      // 그날 보드가 닫혔으면(dayOpen) 등록할 수 없다 — '등록하세요'·'TOP 10까지 n점'을 띄우지 않고 비운다
+      if (!dayOpen()) hint.textContent = '';
+      else if (rows.length < 10 || submitScore > rows[9].s) hint.textContent = T('rankIn');
       else hint.textContent = T('rankNeed').replace('{n}', rows[9].s - submitScore + 1);
     }
   }
@@ -3489,7 +3612,8 @@ window.LLCore = (() => {
   // 7) 가이드 (명세 8.2) — ll-core 함수로 계산, 할당 없음.
   // 내 줄(전 런) · 착지 틱(R1·R2) · '지금' 색(R1) · 다다음 게이트 속 빈 틱(R1). R3는 레일·끝막이·갈매기표뿐 (Q3)
   // 잡혀 있을 때 '지금 떼면?' — 실제로 놓이는 D(1/16 격자)에서 다음 게이트 도착 때의 슬롯 중심·반열림을 RT_Y·RT_H에 두고
-  // 결과(2 깨끗 · 1 스내그 · 0 충돌, burnIgnore 반영)를 돌려준다. 가이드와 튜토리얼 슬로모션이 같이 쓴다 (S.k + 1 < C.N일 때만)
+  // 결과(2 깨끗 · 1 스내그 · 0 충돌, burnIgnore 반영)를 돌려준다. 가이드와 튜토리얼 슬로모션이 같이 쓴다 (S.k + 1 < C.N일 때만).
+  // 연소 방패의 유예가 실려 있으면 다음 게이트의 벽은 강제 잡기라 죽지 않는다 — 충돌 대신 스내그 색으로 보인다
   let RT_Y = 0, RT_H = 0;
   function releaseNow() {
     const gi = C.list[S.k], gn = C.list[S.k + 1];
@@ -3498,7 +3622,7 @@ window.LLCore = (() => {
     RT_Y = L.slotY(gn, Da); RT_H = L.slotH(gn, Da);
     if (!S.burnIgnore && gi.las && Dq > gi.Don) return 0;
     const e = Math.abs(L.slotY(gi, Dq) - RT_Y);
-    return e <= RT_H - L.SHIP_R ? 2 : e <= RT_H + L.SNAG ? 1 : 0;
+    return e <= RT_H - L.SHIP_R ? 2 : (e <= RT_H + L.SNAG || S.grace) ? 1 : 0;
   }
   function drawGuides(Dc, sy) {
     if (S.mode >= DEAD) return;
@@ -3510,7 +3634,7 @@ window.LLCore = (() => {
       const g = C.list[S.k], cd = L.contactD(S, C);
       tk = S.k; tickY = L.slotY(g, cd); tickH = L.slotH(g, cd);
       const e = Math.abs(S.y - tickY);
-      outc = e <= tickH - L.SHIP_R ? 2 : e <= tickH + L.SNAG ? 1 : 0;
+      outc = e <= tickH - L.SHIP_R ? 2 : (e <= tickH + L.SNAG || S.grace) ? 1 : 0;
     }
     // 내 줄: 기체에서 화면 오른쪽 끝까지 기체 높이로. R1은 '지금' 색 (실선 코발트 깨끗 · 노란 파선 스내그 · 옅은 점선 충돌)
     const x0 = S.x + 16 * MK;
@@ -3902,6 +4026,8 @@ window.LLCore = (() => {
     e.stopPropagation();
     privacyBox.classList.toggle('hidden');
     privacyBtn.textContent = privacyBox.classList.contains('hidden') ? T('privacy') : T('privacyClose');
+    // 낮은 화면에선 펼친 안내가 접히는 선 아래에 생긴다 — 시작 화면(스크롤 상자)을 그만큼 내려 보여 준다
+    if (!privacyBox.classList.contains('hidden')) privacyBox.scrollIntoView({ block: 'nearest' });
   });
   privacyBox.addEventListener('pointerdown', e => e.stopPropagation());
   privacyBox.addEventListener('click', e => e.stopPropagation());
