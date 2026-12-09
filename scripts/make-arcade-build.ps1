@@ -77,10 +77,10 @@ $tNew = $tLine + @"
   Object.assign(I18N.ja, { privacyText: 'スコアとログインは Daily Arcade が管理します。このゲームがこの端末に保存するのは設定とベスト記録だけで、ラウンドの合間にプラットフォームが広告を表示することがあります。' });
   Object.assign(I18N.zh, { privacyText: '分数和登录由 Daily Arcade 处理。本游戏只在此设备上保存你的设置和最佳成绩，平台可能会在两局之间显示广告。' });
   Object.assign(I18N.es, { privacyText: 'Las puntuaciones y el inicio de sesión los gestiona Daily Arcade. Este juego solo guarda tus ajustes y tus mejores runs en este dispositivo, y la plataforma puede mostrar anuncios entre partidas.' });
-  Object.assign(I18N.pt, { privacyText: 'Pontuações e login ficam a cargo do Daily Arcade. Este jogo guarda apenas suas configurações e seus melhores percursos neste dispositivo, e a plataforma pode exibir anúncios entre as partidas.' });
-  Object.assign(I18N.fr, { privacyText: "Les scores et la connexion sont gérés par Daily Arcade. Ce jeu ne conserve que vos réglages et vos meilleures runs sur cet appareil, et la plateforme peut afficher des pubs entre les parties." });
+  Object.assign(I18N.pt, { privacyText: 'Pontuações e login ficam a cargo do Daily Arcade. Este jogo guarda apenas suas configurações e suas melhores runs neste dispositivo, e a plataforma pode exibir anúncios entre as partidas.' });
+  Object.assign(I18N.fr, { privacyText: "Les scores et la connexion sont gérés par Daily Arcade. Ce jeu ne conserve que tes réglages et tes meilleures runs sur cet appareil, et la plateforme peut afficher des pubs entre les parties." });
   Object.assign(I18N.de, { privacyText: 'Scores und Anmeldung übernimmt Daily Arcade. Dieses Spiel speichert nur deine Einstellungen und besten Runs auf diesem Gerät, und die Plattform kann zwischen den Runden Werbung zeigen.' });
-  Object.assign(I18N.ru, { privacyText: 'Счёт и вход обеспечивает Daily Arcade. Игра хранит на этом устройстве только ваши настройки и лучшие заезды, а платформа может показывать рекламу между раундами.' });
+  Object.assign(I18N.ru, { privacyText: 'Очками и входом в аккаунт занимается Daily Arcade. Игра хранит на этом устройстве только ваши настройки и лучшие заезды, а платформа может показывать рекламу между раундами.' });
   let arcadeBest = 0, arcadeDay = '';   // 오늘 플랫폼에 저장된 공식 점수 (같은 날 더 낮은 점수는 다시 보내지 않는다)
 "@ -replace "`r`n", "`n"
 $html = Replace-Once $html $tLine $tNew 'T 함수'

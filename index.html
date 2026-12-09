@@ -282,8 +282,14 @@
   #cal .d.today { outline: 2px solid var(--hot); outline-offset: 1px; }
   /* 런 선택: 오늘의 세 코스를 한눈에 — 이름 / 성격 / 메달 / 내 최고점 */
   #run-list { display: flex; flex-direction: column; gap: 7px; width: min(380px, calc(var(--vw) * 86)); }
-  /* 시작 단추 묶음: 보통은 상자가 없는 것처럼(contents) 세로로 쌓이고, 낮은 가로 화면(mq-xs)에서만 한 줄이 된다 */
-  #start-actions { display: contents; }
+  /* 시작 화면의 두 칸 묶음(정보 · 플레이): 보통은 상자가 없는 것처럼(contents) 세로로 쌓이고, 낮은 가로 화면(mq-cl)에서만 좌우 두 칸이 된다 */
+  #start-info, #start-play { display: contents; }
+  /* 시작 단추 묶음: START · 설치 · 개인정보를 한 줄에 (자리가 없으면 줄바꿈). 셋을 세로로 쌓으면 노트북 높이(625~730px)에서
+     개인정보·설치가 접히는 선 아래로 밀렸다 */
+  #start-actions { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 10px 14px; }
+  #start-actions .linky { margin-top: 0; }
+  /* 설치 단추 = 아이콘(.ic) + 글자(.tx). 아주 낮은 가로 화면(mq-xxs)에선 글자를 접고 아이콘만 (이름은 aria-label·title) */
+  #btn-install .ic { font-style: normal; }
   button.run-row {
     display: grid; grid-template-columns: 54px 1fr auto auto; align-items: center;
     gap: 8px; width: 100%; padding: 8px 12px; margin: 0;
@@ -331,18 +337,20 @@
   }
 
   /* 화면 크기 단계는 미디어 쿼리가 아니라 <html>의 mq-* 클래스로 건다. resize()가 게임 화면의 폭·높이로 켠다:
-     mq-mid = 높이 ≤ 820 · mq-sm = 폭 ≤ 680 또는 높이 ≤ 560 · mq-xs = 높이 ≤ 430.
+     mq-mid = 높이 ≤ 820 · mq-sm = 폭 ≤ 680 또는 높이 ≤ 560 · mq-xs = 높이 ≤ 430
+     · mq-cl = 높이 ≤ 430이고 가로(폭 > 높이 × 1.15: 가로 폰·돌려 든 세로 폰) · mq-xxs = mq-cl이면서 높이 ≤ 340.
      세로로 든 폰은 #rotator가 화면을 90° 돌려 가로로 그리는데, 미디어 쿼리는 돌리기 전의 세로 화면을 재서
      압축이 걸리지 않았다 (시작 화면의 START·RUN 1, 게임오버의 다시 하기가 화면 밖으로 밀렸다).
      :where()는 명시도가 0이라 선택자들의 우선순위는 예전 @media 블록과 똑같다 */
   /* 중간 높이(노트북 600~820px): 간격·워드마크·설명 글씨를 화면 높이에 맞춰 줄여 설치·개인정보 단추까지 한 화면에.
      아래의 작은 화면 규칙이 뒤에 오므로 같은 선택자는 그쪽이 이긴다 */
-  :where(.mq-mid) .overlay { gap: clamp(5px, calc(var(--vh) * 1.1), 13px); padding-top: 12px; padding-bottom: 12px; }
+  :where(.mq-mid) .overlay { gap: clamp(4px, calc(var(--vh) * 0.95), 13px); padding-top: 12px; padding-bottom: 12px; }
   :where(.mq-mid) #wordmark h1 { font-size: clamp(30px, calc(var(--vh) * 6), 60px); }
   :where(.mq-mid) .trace { margin-top: 4px; }
   :where(.mq-mid) #tagline { font-size: 12px; margin-top: 5px; }
   :where(.mq-mid) #howto-lead { font-size: 15px; }
   :where(.mq-mid) .sub { font-size: clamp(12px, calc(var(--vh) * 1.9), 15px); line-height: 1.42; }
+  :where(.mq-mid) #howto { max-width: min(780px, calc(var(--vw) * 92)); }   /* 넓은 노트북 화면: 설명문 줄 수를 줄인다 */
   :where(.mq-mid) .seed-tag { padding: 3px 10px; }
   :where(.mq-mid) #cal-wrap { gap: 3px; }
   :where(.mq-mid) #run-list { gap: 5px; }
@@ -400,10 +408,70 @@
   :where(.mq-xs) #start-screen #btn-start { padding: 6px 18px; font-size: 14px; }
   :where(.mq-xs) #start-screen #btn-install { padding: 4px 14px; font-size: 12px; }
   :where(.mq-xs) #start-screen .linky { font-size: 10px; }
-  /* 낮은 가로 화면: START · 설치 · 개인정보를 한 줄에 — 줄이 둘 줄어 개인정보 링크가 접히는 선 아래로 밀리지 않는다 */
-  :where(.mq-xs) #start-actions { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 4px 12px; }
-  :where(.mq-xs) #start-actions .linky { margin-top: 0; }
+  :where(.mq-xs) #start-actions { gap: 4px 12px; }
   :where(.mq-xs) .paper-chip { font-size: 10.5px; padding: 3px 8px; box-shadow: 3px 3px 0 var(--ink); }
+
+  /* ===== 낮은 가로 화면(mq-cl): 가로 폰과 돌려 든 세로 폰의 주 화면 =====
+     한 줄로 쌓으면 320~375px 높이에서 START가 접히는 선 아래로 밀렸다(모바일 브라우저는 가로에서 320~340px만 남기기도 한다).
+     시작 화면 = 위 워드마크(구석의 언어·전체화면·일시정지·소리 사이) + 두 칸:
+       왼쪽 = 오늘 코스·카운트다운·설명·연속 기록·달력 · 오른쪽 = 런 목록·합계·START·설치·개인정보.
+     글자는 11px 아래로 줄이지 않고 START·런 줄은 높이 40px 이상(손가락 목표). 설명문이 왼쪽 칸보다 길면(320px 높이의 긴 언어)
+     그 문단만 안에서 스크롤되고 아래 끝이 흐려진다(.more) — START·런·설치·개인정보·달력은 늘 화면 안에 있다.
+     위 mq-xs 규칙과 명시도를 맞추려고 #start-screen을 앞에 붙인 규칙이 많다 (뒤에 오므로 같은 명시도면 이긴다) */
+  :where(.mq-cl) #start-screen:not(.hidden) {      /* :not(.hidden) — 아니면 ID 명시도가 .overlay.hidden(display: none)을 이긴다 */
+    display: grid; align-items: stretch; grid-template-columns: minmax(0, 440px) minmax(0, 400px); grid-template-rows: auto minmax(0, 1fr);
+    justify-content: center; column-gap: 18px; row-gap: 6px; padding: 8px 12px;
+  }
+  :where(.mq-cl) #start-screen::before, :where(.mq-cl) #start-screen::after { display: none; }
+  :where(.mq-cl) #start-screen #wordmark { grid-column: 1 / -1; justify-self: center; }
+  :where(.mq-cl) #start-screen #wordmark h1 { font-size: clamp(22px, calc(var(--vh) * 6.6), 30px); }
+  :where(.mq-cl) #start-info, :where(.mq-cl) #start-play {
+    display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 0; min-width: 0;
+  }
+  /* 칸 안 세로 가운데: 위아래 빈 막대 — 넘치면 0이 되어 위쪽이 잘리지 않는다 */
+  :where(.mq-cl) #start-info::before, :where(.mq-cl) #start-info::after,
+  :where(.mq-cl) #start-play::before, :where(.mq-cl) #start-play::after { content: ''; flex: 1 0 0; }
+  :where(.mq-cl) #start-info { grid-area: 2 / 1; }
+  :where(.mq-cl) #start-play { grid-area: 2 / 2; }
+  :where(.mq-cl) #start-screen .seed-tag { font-size: 11px; padding: 2px 7px; }
+  :where(.mq-cl) #start-screen #next-course { font-size: 11px; }
+  :where(.mq-cl) #start-screen #howto-lead { font-size: 12px; }
+  :where(.mq-cl) #start-screen #howto {
+    font-size: clamp(11px, calc(var(--vh) * 3), 12.5px); line-height: 1.32; max-width: none;
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  }
+  :where(.mq-cl) #start-screen #howto::-webkit-scrollbar { display: none; }
+  :where(.mq-cl) #start-screen #howto.more {
+    padding-bottom: 12px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  }
+  :where(.mq-cl) #start-screen #streak { font-size: 11.5px; }
+  :where(.mq-cl) #start-screen #ybadge { font-size: 12px; }
+  :where(.mq-cl) #start-screen .paper-chip { font-size: 11px; }
+  :where(.mq-cl) #start-screen #run-list { gap: 4px; width: 100%; }
+  :where(.mq-cl) #start-screen button.run-row { min-height: 40px; padding: 3px 9px; gap: 6px; grid-template-columns: 42px 1fr auto auto; }
+  :where(.mq-cl) #start-screen .run-row .rn, :where(.mq-cl) #start-screen .run-row .rs { font-size: 11px; }
+  :where(.mq-cl) #start-screen .run-row .rl { font-size: 11px; line-height: 1.15; }
+  :where(.mq-cl) #start-screen .run-row .rm { font-size: 13px; }
+  :where(.mq-cl) #start-screen .run-row .rs { min-width: 44px; }
+  :where(.mq-cl) #start-screen #day-total { font-size: 12.5px; }
+  :where(.mq-cl) #start-screen #day-top { font-size: 11px; margin-top: -2px; min-height: 0; }
+  :where(.mq-cl) #start-screen #start-actions { gap: 4px 8px; margin-top: 2px; }
+  :where(.mq-cl) #start-screen #btn-start { min-height: 40px; padding: 6px 16px; font-size: 14.5px; }
+  :where(.mq-cl) #start-screen #btn-install { min-height: 34px; padding: 4px 12px; font-size: 12px; }
+  :where(.mq-cl) #start-screen .linky { font-size: 11px; padding: 4px 6px; }
+  /* 아주 낮은 가로 화면(mq-xxs, 높이 ≤ 340): 설치는 START 옆의 40px 아이콘 단추로 */
+  :where(.mq-xxs) #start-screen #btn-install { min-height: 40px; min-width: 40px; padding: 4px 6px; font-size: 18px; line-height: 1; }
+  :where(.mq-xxs) #btn-install .tx { display: none; }
+  /* 개인정보 안내: 왼쪽 정보 칸 자리에 종이 카드로 덮어 띄운다 — 오른쪽 칸(START·닫기)은 그대로, 페이지는 스크롤되지 않는다 */
+  :where(.mq-cl) #start-screen #privacy-box {
+    grid-area: 2 / 1; align-self: center; justify-self: stretch; z-index: 1; max-height: 100%; max-width: none;
+    margin: 0; overflow-y: auto; overscroll-behavior: contain; font-size: 11.5px; line-height: 1.5; padding: 9px 12px;
+  }
+  :where(.mq-cl) #start-screen.priv-open #start-info { visibility: hidden; }
+  /* 전체화면 단추: 오른쪽 아래 구석은 오른쪽 칸(START 줄)과 겹친다 — 위쪽 구석 줄(일시정지·소리 왼쪽)로 올린다 */
+  :where(.mq-cl) button#fs-btn { top: 6px; bottom: auto; right: 80px; width: 32px; height: 32px; font-size: 17px; line-height: 26px; box-shadow: 2px 2px 0 var(--ink); }
   /* 그래도 넘치면 잘라내지 말고 스크롤 — 시작 버튼이 사라지는 것이 최악이다 */
   #start-screen { overflow-y: auto; overscroll-behavior: contain; }
   #lb-submit-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -420,22 +488,39 @@
   #lb-name::placeholder { color: var(--ink-soft); }
   #lb-send { padding: 8px 16px; font-size: 14px; }
 
-  /* 게임오버: 기본은 세로 스택 */
+  /* 게임오버: 기본은 세로 스택 (정보 → 단추 → 리더보드; 오른쪽 칸 상자는 없는 셈) */
   #over-left { display: flex; flex-direction: column; align-items: center; gap: 13px; }
-  /* 가로 화면(모바일은 항상 가로): 좌=정보 · 우=리더보드 2단 분할 */
+  #over-right { display: contents; }
+  #over-actions { display: flex; flex-direction: column; align-items: center; gap: 13px; }
+  /* 가로 화면(모바일은 항상 가로): 좌=정보 · 우=단추 + 리더보드 2단 분할. 단추가 보드 위라 보드가 길어도 밀려나지 않는다 */
   body.landscape #over-screen {
     flex-direction: row; align-items: flex-start; justify-content: flex-start;
     gap: calc(var(--vw) * 5); flex-wrap: nowrap;
   }
+  body.landscape #over-right { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 0; }
   /* 세로 가운데는 위아래 auto 여백으로 — align-items: center는 왼쪽 칸이 화면보다 길면 위를 잘라 버린다 */
-  body.landscape #over-screen > #over-left, body.landscape #over-screen > #lb-box { margin-top: auto; margin-bottom: auto; }
-  body.landscape #over-left { gap: 9px; }
+  body.landscape #over-screen > #over-left, body.landscape #over-screen > #over-right { margin-top: auto; margin-bottom: auto; }
+  body.landscape #over-left, body.landscape #over-actions { gap: 9px; }
   body.landscape #lb-list { max-height: 260px; }   /* Top 10 전체가 스크롤 없이 */
   /* 아주 낮은 가로 화면의 게임오버: 왼쪽 칸 간격·단추를 줄여 한 화면에 */
   :where(.mq-xs) body.landscape #over-left { gap: 3px; }
-  :where(.mq-xs) #over-left button { padding: 5px 16px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
+  :where(.mq-xs) #over-actions button { padding: 5px 16px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
   :where(.mq-xs) #over-left .seed-tag { font-size: 9.5px; padding: 1px 6px; }
   :where(.mq-xs) #stats-line { font-size: 10px; }
+  /* 낮은 가로 화면(mq-cl)의 게임오버: 위 40px는 구석 단추 줄(언어 · 전체화면·일시정지·소리)이라 비운다.
+     오른쪽 칸은 화면 높이에 묶고, 넘치는 만큼은 리더보드 목록만 줄어 안에서 스크롤된다 — 다시 하기·공유·오늘의 런은 늘 화면 안.
+     글자는 11px 아래로 줄이지 않는다 */
+  :where(.mq-cl) body.landscape #over-screen { gap: 14px; padding: 40px 10px 8px; }
+  :where(.mq-cl) body.landscape #over-right { gap: 6px; max-height: calc(var(--vh) * 100 - 48px); }
+  :where(.mq-cl) body.landscape #over-actions { gap: 5px; }
+  :where(.mq-cl) #over-left .seed-tag { font-size: 11px; padding: 2px 7px; }
+  :where(.mq-cl) #stats-line { font-size: 11px; }
+  :where(.mq-cl) #lb-box { width: min(280px, calc(var(--vw) * 44)); padding: 7px 10px; display: flex; flex-direction: column; min-height: 0; }
+  :where(.mq-cl) .lb-title { font-size: 13px; margin-bottom: 4px; }
+  :where(.mq-cl) #lb-nav { margin-bottom: 4px; font-size: 12px; }
+  :where(.mq-cl) body.landscape #lb-list { flex: 0 1 auto; min-height: 22px; max-height: none; }
+  :where(.mq-cl) #lb-submit-row { margin-top: 6px; }
+  :where(.mq-cl) #lb-name, :where(.mq-cl) #lb-send { font-size: 12px; padding: 5px 8px; }
 </style>
 </head>
 <body>
@@ -449,21 +534,26 @@
 
 <div class="overlay" id="start-screen">
   <div id="wordmark"><h1>LATCHLINE</h1><div class="trace" aria-hidden="true"><i></i></div><div id="tagline">one-finger circuit run</div></div>
-  <div class="paper-chip hidden" id="ng-moved"></div>
-  <div class="seed-tag" id="seed-tag-start"></div>
-  <div id="next-course"></div>
-  <p id="howto-lead"></p>
-  <p class="sub" id="howto"></p>
-  <div class="best" id="streak"></div>
-  <div id="cal-wrap"><div id="cal-label"></div><div id="cal"></div></div>
-  <div id="ybadge"></div>
-  <div id="run-list"></div>
-  <div id="day-total"></div>
-  <div id="day-top"></div>
-  <div id="start-actions">
-    <button id="btn-start"></button>
-    <button class="ghost hidden" id="btn-install"></button>
-    <button class="linky" id="btn-privacy"></button>
+  <!-- start-info · start-play: 보통은 상자가 없는 것처럼(contents) 세로로 쌓이고, 낮은 가로 화면(mq-cl)에서만 왼쪽·오른쪽 칸이 된다 -->
+  <div id="start-info">
+    <div class="paper-chip hidden" id="ng-moved"></div>
+    <div class="seed-tag" id="seed-tag-start"></div>
+    <div id="next-course"></div>
+    <p id="howto-lead"></p>
+    <p class="sub" id="howto"></p>
+    <div class="best" id="streak"></div>
+    <div id="cal-wrap"><div id="cal-label"></div><div id="cal"></div></div>
+    <div id="ybadge"></div>
+  </div>
+  <div id="start-play">
+    <div id="run-list"></div>
+    <div id="day-total"></div>
+    <div id="day-top"></div>
+    <div id="start-actions">
+      <button id="btn-start"></button>
+      <button class="ghost hidden" id="btn-install"></button>
+      <button class="linky" id="btn-privacy"></button>
+    </div>
   </div>
   <div class="legal hidden" id="privacy-box"><span id="privacy-text"></span></div>
 </div>
@@ -482,21 +572,26 @@
     <div class="sub" id="rank-line"></div>
     <div class="sub" id="rank-hint"></div>
     <div class="seed-tag" id="seed-tag-over"></div>
-    <button id="btn-share"></button>
-    <button class="ghost" id="btn-retry"></button>
-    <button class="ghost" id="btn-runs"></button>
   </div>
-  <div id="lb-box" class="hidden">
-    <div class="lb-title" id="lb-title"></div>
-    <div id="lb-nav">
-      <button id="lb-prev">◀</button>
-      <span id="lb-date"></span>
-      <button id="lb-next">▶</button>
+  <!-- 단추 묶음과 리더보드: 세로 화면에선 정보 아래로 차례로 쌓이고(contents), 가로 화면에선 오른쪽 칸 — 단추가 위라 보드가 길어도 밀려나지 않는다 -->
+  <div id="over-right">
+    <div id="over-actions">
+      <button id="btn-share"></button>
+      <button class="ghost" id="btn-retry"></button>
+      <button class="ghost" id="btn-runs"></button>
     </div>
-    <div id="lb-list"></div>
-    <div id="lb-submit-row">
-      <input id="lb-name" maxlength="12" autocomplete="off">
-      <button id="lb-send"></button>
+    <div id="lb-box" class="hidden">
+      <div class="lb-title" id="lb-title"></div>
+      <div id="lb-nav">
+        <button id="lb-prev">◀</button>
+        <span id="lb-date"></span>
+        <button id="lb-next">▶</button>
+      </div>
+      <div id="lb-list"></div>
+      <div id="lb-submit-row">
+        <input id="lb-name" maxlength="12" autocomplete="off">
+        <button id="lb-send"></button>
+      </div>
     </div>
   </div>
 </div>
@@ -1395,7 +1490,7 @@ window.LLCore = (() => {
       ngMoved: 'NEON GLIDEはLATCHLINEになりました。連続記録は引き継がれます。',
       install: '📲 アプリとしてインストール',
       cleared: '🏁 RUN {n} クリア!',
-      runTag1: 'ウォームアップ · 掴みを覚える', runTag2: '本編 · 動くスロット', runTag3: 'クライマックス · デッドライン',
+      runTag1: 'ウォームアップ · つかみ方を覚える', runTag2: '本編 · 動くスロット', runTag3: 'クライマックス · デッドライン',
       dayTotal: '今日の合計', startRun: '▶ RUN {n} をプレイ', startImprove: '▶ 記録を伸ばす',
       backToRuns: '今日のコース', retryRun: 'RUN {n} をリトライ',
       lockedRow: 'RUN {n} クリアで解放', unlockedMsg: '🔓 RUN {n} 解放!',
@@ -1423,7 +1518,7 @@ window.LLCore = (() => {
       ngMoved: 'NEON GLIDE 已更名为 LATCHLINE，连续记录保留。',
       install: '📲 安装为应用',
       cleared: '🏁 RUN {n} 完成!',
-      runTag1: '热身 · 学会扣住', runTag2: '正篇 · 移动的滑槽', runTag3: '高潮 · 截止线',
+      runTag1: '热身 · 学会扣住', runTag2: '正赛 · 移动的滑槽', runTag3: '高潮 · 截止线',
       dayTotal: '今日总分', startRun: '▶ 开始 RUN {n}', startImprove: '▶ 刷新纪录',
       backToRuns: '今日赛道', retryRun: '重玩 RUN {n}',
       lockedRow: '先完成 RUN {n}', unlockedMsg: '🔓 RUN {n} 已解锁!',
@@ -1438,7 +1533,7 @@ window.LLCore = (() => {
       privacyText: '无需账号，无追踪，无广告。提交成绩时，我们会保存你的名字、分数、日期和一段简短的松手记录（你在每道闸门松手的位置），让其他人可以和你的幽灵赛跑；这些内容会在排行榜上公开。你的设备会在本地存储中保留一个匿名 ID、你的设置和最佳成绩。清除浏览器数据后，这些都会消失。' },
     es: { name: 'Español',
       howtoLead: 'No puedes moverte arriba ni abajo.',
-      howto: 'Mantén pulsado para engancharte a una ranura y viajar con ella. Suelta para salir disparado en línea recta: cuanto más te arrastre, más fuerte sales.<br>Las ranuras suben y bajan con un ritmo fijo: suelta cuando la siguiente vaya a cruzar tu línea. No pases la línea roja.<br>Cruza sin pulsar para THREAD y STRAIGHT · las filas de ★ y los HOT SLOT suben tu cadena · ×10 = te salvas una vez.<br>🏁 <b>Tres recorridos al día, los mismos para todo el mundo.</b>',
+      howto: 'Mantén pulsado para engancharte a una ranura y viajar con ella. Suelta para salir disparado en línea recta: cuanto más te arrastre, más fuerte sales.<br>Las ranuras suben y bajan con un ritmo fijo: suelta cuando la siguiente vaya a cruzar tu línea. No pases la línea roja.<br>Cruza sin pulsar para THREAD y STRAIGHT · las filas de ★ y los HOT SLOT suben tu cadena · ×10 = te salvas una vez.<br>🏁 <b>Tres runs al día, los mismos recorridos para todo el mundo.</b>',
       todayCourse: 'Recorrido de hoy', dailyCourse: 'recorrido diario', best: 'Mejor de hoy',
       start: 'JUGAR EL RECORRIDO DE HOY', over: 'GAME OVER', share: '📤 Compartir puntuación', retry: 'Reintentar',
       copied: '¡Puntuación copiada — reta a un amigo! 📋',
@@ -1453,7 +1548,7 @@ window.LLCore = (() => {
       cleared: '🏁 ¡RUN {n} SUPERADA!',
       runTag1: 'Calentamiento · engánchate', runTag2: 'Principal · ranuras móviles', runTag3: 'Clímax · líneas límite',
       dayTotal: 'Total de hoy', startRun: '▶ JUGAR RUN {n}', startImprove: '▶ MEJORAR UNA RUN',
-      backToRuns: 'Recorridos de hoy', retryRun: 'Reintentar RUN {n}',
+      backToRuns: 'Runs de hoy', retryRun: 'Reintentar RUN {n}',
       lockedRow: 'Supera la RUN {n} primero', unlockedMsg: '🔓 ¡RUN {n} desbloqueada!',
       dayDoneMsg: '🏆 ¡Las tres runs superadas hoy!', dayTotalLine: 'Total del día {s}',
       dayTopLine: '👑 N.º 1 de hoy {s}', dayTopNone: '👑 Aún no hay puntuación hoy — sé el primero',
@@ -1463,10 +1558,10 @@ window.LLCore = (() => {
       m1: 'Bronce', m2: 'Plata', m3: 'Oro', m4: 'Platino',
       clearStreak: '🏁 ¡{n} días seguidos superados!', calLabel: 'ÚLTIMOS 14 DÍAS',
       privacy: 'Privacidad', privacyClose: 'Cerrar',
-      privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Al enviar una puntuación guardamos tu nombre, tu puntuación, la fecha y un breve registro de sueltas (dónde soltaste en cada puerta) para que otros puedan competir contra tu fantasma; es público en el ranking. Tu dispositivo guarda en el almacenamiento local un ID anónimo, tus ajustes y tus mejores runs. Si borras los datos del navegador, todo desaparece.' },
+      privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Al enviar una puntuación guardamos tu nombre, tu puntuación, la fecha y un breve registro de lanzamientos (dónde soltaste en cada puerta) para que otros puedan competir contra tu fantasma; es público en el ranking. Tu dispositivo guarda en el almacenamiento local un ID anónimo, tus ajustes y tus mejores runs. Si borras los datos del navegador, todo desaparece.' },
     pt: { name: 'Português',
       howtoLead: 'Você não pode subir nem descer.',
-      howto: 'Segure para se prender a uma fenda e viajar com ela. Solte para disparar em linha reta — quanto mais for arrastado, mais forte o disparo.<br>As fendas sobem e descem num ritmo fixo: solte quando a próxima for cruzar sua linha. Não passe da linha vermelha.<br>Passe sem segurar para THREAD e STRAIGHT · filas de ★ e HOT SLOTs aumentam a corrente · ×10 = uma salvação.<br>🏁 <b>Três percursos por dia, os mesmos para o mundo inteiro.</b>',
+      howto: 'Segure para se prender a uma fenda e viajar com ela. Solte para disparar em linha reta — quanto mais for arrastado, mais forte o disparo.<br>As fendas sobem e descem num ritmo fixo: solte quando a próxima for cruzar sua linha. Não passe da linha vermelha.<br>Passe sem segurar para THREAD e STRAIGHT · filas de ★ e HOT SLOTs aumentam a corrente · ×10 = uma salvação.<br>🏁 <b>Três runs por dia, os mesmos percursos para o mundo inteiro.</b>',
       todayCourse: 'Percurso de hoje', dailyCourse: 'percurso diário', best: 'Melhor de hoje',
       start: 'JOGAR O PERCURSO DE HOJE', over: 'GAME OVER', share: '📤 Compartilhar pontuação', retry: 'Tentar de novo',
       copied: 'Pontuação copiada — desafie um amigo! 📋',
@@ -1475,13 +1570,13 @@ window.LLCore = (() => {
       newBest: '🏆 NOVO RECORDE!', rankIn: '🔥 Pontuação de TOP 10 global — envie!', rankNeed: '{n} pts para o TOP 10 global', streak: '🔥 Sequência de {n} dias!',
       nextCourse: '🌍 Novo percurso em {t}', yRank: '🏅 Ontem: #{n} do mundo!',
       tutHold: 'SEGURE', tutGo: 'SOLTE', tutResume: 'SEGURE para continuar',
-      tipMiss: 'Solte quando sua linha apontar para o próximo vão.', tipBurn: 'Linha vermelha = prazo do laser. Solte antes.', tipEject: 'Solte antes da linha vermelha!',
+      tipMiss: 'Solte quando sua linha apontar para a próxima fenda.', tipBurn: 'Linha vermelha = prazo do laser. Solte antes.', tipEject: 'Solte antes da linha vermelha!',
       ngMoved: 'NEON GLIDE agora é LATCHLINE. Sua sequência continua.',
       install: '📲 Instalar como app',
       cleared: '🏁 RUN {n} CONCLUÍDA!',
-      runTag1: 'Aquecimento · prender-se', runTag2: 'Principal · fendas móveis', runTag3: 'Clímax · linhas-limite',
+      runTag1: 'Aquecimento · aprenda a engatar', runTag2: 'Principal · fendas móveis', runTag3: 'Clímax · linhas-limite',
       dayTotal: 'Total de hoje', startRun: '▶ JOGAR RUN {n}', startImprove: '▶ MELHORAR UMA RUN',
-      backToRuns: 'Percursos de hoje', retryRun: 'Repetir RUN {n}',
+      backToRuns: 'Runs de hoje', retryRun: 'Repetir RUN {n}',
       lockedRow: 'Conclua a RUN {n} primeiro', unlockedMsg: '🔓 RUN {n} desbloqueada!',
       dayDoneMsg: '🏆 As três runs concluídas hoje!', dayTotalLine: 'Total do dia {s}',
       dayTopLine: '👑 N.º 1 de hoje {s}', dayTopNone: '👑 Nenhuma pontuação hoje ainda — seja o primeiro',
@@ -1491,42 +1586,42 @@ window.LLCore = (() => {
       m1: 'Bronze', m2: 'Prata', m3: 'Ouro', m4: 'Platina',
       clearStreak: '🏁 {n} dias seguidos concluídos!', calLabel: 'ÚLTIMOS 14 DIAS',
       privacy: 'Privacidade', privacyClose: 'Fechar',
-      privacyText: 'Sem conta, sem rastreamento, sem anúncios. Ao enviar, guardamos seu nome, pontuação, data e um breve registro de soltura (onde você soltou em cada portão) para que outros possam correr contra o seu fantasma; ele fica público no ranking. Seu dispositivo guarda no armazenamento local um ID anônimo, suas configurações e seus melhores percursos. Apague os dados do navegador e tudo some.' },
+      privacyText: 'Sem conta, sem rastreamento, sem anúncios. Ao enviar, guardamos seu nome, pontuação, data e um breve registro de liberações (onde você soltou em cada portão) para que outros possam correr contra o seu fantasma; ele fica público no ranking. Seu dispositivo guarda no armazenamento local um ID anônimo, suas configurações e suas melhores runs. Apague os dados do navegador e tudo some.' },
     fr: { name: 'Français',
       howtoLead: 'Impossible de monter ou de descendre.',
-      howto: 'Maintenez pour vous accrocher à une fente et la suivre. Relâchez pour filer tout droit — plus vous êtes tiré loin, plus vous partez vite.<br>Les fentes montent et descendent sur un rythme fixe : relâchez quand la suivante croisera votre ligne. Ne dépassez pas la ligne rouge.<br>Passez sans maintenir pour THREAD et STRAIGHT · les rangées de ★ et les HOT SLOT font monter la chaîne · ×10 = une seconde chance.<br>🏁 <b>Trois parcours par jour, les mêmes pour le monde entier.</b>',
+      howto: 'Maintiens pour t\'accrocher à une fente et la suivre. Relâche pour filer tout droit — plus tu es tiré loin, plus tu pars vite.<br>Les fentes montent et descendent sur un rythme fixe : relâche quand la suivante croisera ta ligne. Ne dépasse pas la ligne rouge.<br>Passe sans maintenir pour THREAD et STRAIGHT · les rangées de ★ et les HOT SLOT font monter la chaîne · ×10 = une seconde chance.<br>🏁 <b>Trois runs par jour, les mêmes parcours pour le monde entier.</b>',
       todayCourse: "Parcours du jour", dailyCourse: 'parcours quotidien', best: "Record du jour",
       start: 'JOUER LE PARCOURS DU JOUR', over: 'GAME OVER', share: '📤 Partager le score', retry: 'Réessayer',
-      copied: 'Score copié — défiez un ami ! 📋',
+      copied: 'Score copié — défie un ami ! 📋',
       shareText: 'LATCHLINE {date}\n{glyphs}\n{score} pts sur le parcours du jour — le même pour tous 👉 {url}',
-      lbTitle: '🏆 Top 10 Mondial', yourName: 'Votre nom', submit: 'Envoyer', saved: 'Enregistré !', loading: 'Chargement…', lbError: 'Classement hors ligne',
-      newBest: '🏆 NOUVEAU RECORD !', rankIn: '🔥 Score digne du TOP 10 mondial — envoyez-le !', rankNeed: '{n} pts avant le TOP 10 mondial', streak: '🔥 Série de {n} jours !',
+      lbTitle: '🏆 Top 10 Mondial', yourName: 'Ton nom', submit: 'Envoyer', saved: 'Enregistré !', loading: 'Chargement…', lbError: 'Classement hors ligne',
+      newBest: '🏆 NOUVEAU RECORD !', rankIn: '🔥 Score digne du TOP 10 mondial — envoie-le !', rankNeed: '{n} pts avant le TOP 10 mondial', streak: '🔥 Série de {n} jours !',
       nextCourse: '🌍 Nouveau parcours dans {t}', yRank: '🏅 Hier : n°{n} mondial !',
       tutHold: 'MAINTIENS', tutGo: 'LÂCHE', tutResume: 'MAINTIENS pour reprendre',
-      tipMiss: 'Lâche quand ta ligne vise la fente suivante.', tipBurn: 'Ligne rouge = limite du laser. Lâche avant.', tipEject: 'Relâchez avant la ligne rouge !',
+      tipMiss: 'Lâche quand ta ligne vise la fente suivante.', tipBurn: 'Ligne rouge = limite du laser. Lâche avant.', tipEject: 'Lâche avant la ligne rouge !',
       ngMoved: 'NEON GLIDE devient LATCHLINE. Ta série est conservée.',
       install: "📲 Installer l'app",
       cleared: '🏁 RUN {n} TERMINÉE !',
       runTag1: "Échauffement · s'accrocher", runTag2: 'Principal · fentes mobiles', runTag3: 'Apogée · lignes limites',
       dayTotal: 'Total du jour', startRun: '▶ JOUER LA RUN {n}', startImprove: '▶ AMÉLIORER UNE RUN',
-      backToRuns: 'Parcours du jour', retryRun: 'Rejouer la RUN {n}',
-      lockedRow: "Terminez d'abord la RUN {n}", unlockedMsg: '🔓 RUN {n} débloquée !',
+      backToRuns: 'Runs du jour', retryRun: 'Rejouer la RUN {n}',
+      lockedRow: "Termine d'abord la RUN {n}", unlockedMsg: '🔓 RUN {n} débloquée !',
       dayDoneMsg: "🏆 Les trois runs terminées aujourd'hui !", dayTotalLine: 'Total du jour {s}',
-      dayTopLine: '👑 N° 1 du jour {s}', dayTopNone: "👑 Aucun score aujourd'hui — soyez le premier",
+      dayTopLine: '👑 N° 1 du jour {s}', dayTopNone: "👑 Aucun score aujourd'hui — sois le premier",
       reachedOf: 'Porte {n} / {m}',
       overdriveLine: '⚡ OVERDRIVE +{n} (hors classement)',
       medalLine: '{icon} {name}', nextMedal: '{name} : encore {n} pts',
       m1: 'Bronze', m2: 'Argent', m3: 'Or', m4: 'Platine',
-      clearStreak: '🏁 {n} jours de suite terminés !', calLabel: '14 DERNIERS JOURS',
+      clearStreak: '🏁 {n} jours d\'affilée réussis !', calLabel: '14 DERNIERS JOURS',
       privacy: 'Confidentialité', privacyClose: 'Fermer',
-      privacyText: "Pas de compte, pas de pistage, pas de pub. Quand vous envoyez un score, nous enregistrons votre nom, votre score, la date et un court journal de lâchers (où vous avez lâché à chaque porte) pour que d'autres puissent affronter votre fantôme ; ces données sont publiques dans le classement. Votre appareil garde en stockage local un identifiant anonyme, vos réglages et vos meilleures runs. Effacez les données du navigateur et tout disparaît." },
+      privacyText: "Pas de compte, pas de pistage, pas de pub. Quand tu envoies un score, nous enregistrons ton nom, ton score, la date et un court relevé de tes lâchers (l'endroit où tu as lâché à chaque porte) pour que d'autres puissent affronter ton fantôme ; ces données sont publiques dans le classement. Ton appareil garde en stockage local un identifiant anonyme, tes réglages et tes meilleures runs. Efface les données du navigateur et tout disparaît." },
     de: { name: 'Deutsch',
       howtoLead: 'Du kannst nicht hoch- oder runtersteuern.',
-      howto: 'Halten, um dich in einen Schlitz einzuklinken und mitzufahren. Loslassen schießt dich geradeaus — je weiter du mitgezogen wirst, desto schneller.<br>Die Schlitze gleiten in festem Takt auf und ab: Lass los, wenn der nächste deine Linie treffen wird. Nicht über die rote Linie fahren.<br>Ohne Halten durch = THREAD und STRAIGHT · ★-Reihen und HOT SLOTs erhöhen die Kette · ×10 = einmal gerettet.<br>🏁 <b>Drei Kurse pro Tag, für die ganze Welt gleich.</b>',
+      howto: 'Halten, um dich in einen Schlitz einzuklinken und mitzufahren. Loslassen schießt dich geradeaus — je weiter du mitgezogen wirst, desto schneller.<br>Die Schlitze gleiten in festem Takt auf und ab: Lass los, wenn der nächste deine Linie treffen wird. Nicht über die rote Linie fahren.<br>Ohne Halten durch = THREAD und STRAIGHT · ★-Reihen und HOT SLOTs erhöhen die Kette · ×10 = einmal gerettet.<br>🏁 <b>Drei Runs pro Tag, für die ganze Welt gleich.</b>',
       todayCourse: 'Heutiger Kurs', dailyCourse: 'Tageskurs', best: 'Tagesbestwert',
       start: 'HEUTIGEN KURS SPIELEN', over: 'GAME OVER', share: '📤 Score teilen', retry: 'Nochmal',
       copied: 'Score kopiert — fordere einen Freund heraus! 📋',
-      shareText: 'LATCHLINE {date}\n{glyphs}\n{score} Pkt. auf der heutigen Strecke — gleich für alle 👉 {url}',
+      shareText: 'LATCHLINE {date}\n{glyphs}\n{score} Pkt. auf dem heutigen Kurs — gleich für alle 👉 {url}',
       lbTitle: '🏆 Globale Top 10', yourName: 'Dein Name', submit: 'Senden', saved: 'Gespeichert!', loading: 'Laden…', lbError: 'Rangliste offline',
       newBest: '🏆 NEUER REKORD!', rankIn: '🔥 Das ist ein globaler TOP-10-Score — einreichen!', rankNeed: 'Noch {n} Punkte bis zu den globalen TOP 10', streak: '🔥 {n}-Tage-Serie!',
       nextCourse: '🌍 Neuer Kurs in {t}', yRank: '🏅 Gestern: Weltrang {n}!',
@@ -1550,7 +1645,7 @@ window.LLCore = (() => {
       privacyText: 'Kein Konto, kein Tracking, keine Werbung. Wenn du einreichst, speichern wir deinen Namen, Score, das Datum und ein kurzes Loslass-Protokoll (wo du an jedem Tor losgelassen hast), damit andere gegen deinen Ghost fahren können; es ist in der Rangliste öffentlich. Dein Gerät speichert eine anonyme ID, deine Einstellungen und besten Runs im lokalen Speicher. Lösche deine Browserdaten, und alles ist weg.' },
     ru: { name: 'Русский',
       howtoLead: 'Вверх-вниз управлять нельзя.',
-      howto: 'Удерживайте, чтобы зацепиться за щель и ехать с ней. Отпустите — и вылетите строго вперёд: чем дольше тянуло назад, тем сильнее выстрел.<br>Щели ходят вверх-вниз в постоянном ритме: отпускайте, когда следующая окажется на вашей линии. Не заезжайте за красную черту.<br>Пролёт без удержания — THREAD и STRAIGHT · ряды ★ и HOT SLOT растят цепочку · ×10 — одно спасение.<br>🏁 <b>Три трассы в день, одинаковые для всего мира.</b>',
+      howto: 'Удерживайте, чтобы зацепиться за щель и ехать с ней. Отпустите — и вылетите строго вперёд: чем дольше тянуло назад, тем сильнее выстрел.<br>Щели ходят вверх-вниз в постоянном ритме: отпускайте, когда следующая окажется на вашей линии. Не заезжайте за красную черту.<br>Пролёт без удержания — THREAD и STRAIGHT · ряды ★ и HOT SLOT растят цепочку · ×10 — одно спасение.<br>🏁 <b>Три заезда в день — одни и те же трассы для всего мира.</b>',
       todayCourse: 'Трасса дня', dailyCourse: 'ежедневная трасса', best: 'Лучший за день',
       start: 'ИГРАТЬ ТРАССУ ДНЯ', over: 'GAME OVER', share: '📤 Поделиться счётом', retry: 'Ещё раз',
       copied: 'Счёт скопирован — вызовите друга! 📋',
@@ -1559,7 +1654,7 @@ window.LLCore = (() => {
       newBest: '🏆 НОВЫЙ РЕКОРД!', rankIn: '🔥 Это результат мирового ТОП-10 — отправьте его!', rankNeed: '{n} очков до мирового ТОП-10', streak: '🔥 Серия: {n} дн.!',
       nextCourse: '🌍 Новая трасса через {t}', yRank: '🏅 Вчера: #{n} в мире!',
       tutHold: 'ДЕРЖИ', tutGo: 'ОТПУСКАЙ', tutResume: 'ДЕРЖИ, чтобы продолжить',
-      tipMiss: 'Отпускай, когда линия смотрит в следующую прорезь.', tipBurn: 'Красная линия — срок лазера. Отпусти раньше.', tipEject: 'Отпустите до красной черты!',
+      tipMiss: 'Отпускай, когда линия смотрит в следующую щель.', tipBurn: 'Красная линия — срок лазера. Отпусти раньше.', tipEject: 'Отпусти до красной черты!',
       ngMoved: 'NEON GLIDE теперь LATCHLINE. Серия сохранена.',
       install: '📲 Установить как приложение',
       cleared: '🏁 RUN {n} ПРОЙДЕН!',
@@ -1575,7 +1670,7 @@ window.LLCore = (() => {
       m1: 'Бронза', m2: 'Серебро', m3: 'Золото', m4: 'Платина',
       clearStreak: '🏁 Пройдено {n} дн. подряд!', calLabel: 'ПОСЛЕДНИЕ 14 ДНЕЙ',
       privacy: 'Приватность', privacyClose: 'Закрыть',
-      privacyText: 'Без аккаунта, без слежки, без рекламы. Когда вы отправляете результат, мы сохраняем ваше имя, счёт, дату и короткий журнал отпусканий (где вы отпустили на каждых воротах), чтобы другие могли соревноваться с вашим призраком; он публичен в рейтинге. На устройстве в локальном хранилище остаются анонимный ID, ваши настройки и лучшие заезды. Очистите данные браузера — и всё исчезнет.' }
+      privacyText: 'Без аккаунта, без слежки, без рекламы. Когда вы отправляете результат, мы сохраняем ваше имя, счёт, дату и короткую запись того, где вы отпускали у каждых ворот, чтобы другие могли соревноваться с вашим призраком; всё это видно в рейтинге. На устройстве в локальном хранилище остаются анонимный ID, ваши настройки и лучшие заезды. Очистите данные браузера — и всё исчезнет.' }
   };
   let lang = LS.get('ng-lang');
   if (!lang || !I18N[lang]) {
@@ -1615,7 +1710,7 @@ window.LLCore = (() => {
     document.getElementById('lb-send').textContent = T('submit');
     // 설치 버튼은 beforeinstallprompt 때 한 번만 채워지므로 언어를 바꾸면 옛 문구가 남는다
     const ibtn = document.getElementById('btn-install');
-    if (!ibtn.classList.contains('hidden')) ibtn.textContent = T('install');
+    if (!ibtn.classList.contains('hidden')) setInstallLabel(ibtn);
     const pbox = document.getElementById('privacy-box');
     document.getElementById('privacy-text').textContent = T('privacyText');
     document.getElementById('btn-privacy').textContent = pbox.classList.contains('hidden') ? T('privacy') : T('privacyClose');
@@ -1630,6 +1725,21 @@ window.LLCore = (() => {
     if (yRankIdx >= 0) document.getElementById('ybadge').textContent = T('yRank').replace('{n}', yRankIdx + 1);
     // 리더보드가 떠 있으면 제목·날짜·힌트도 갱신
     if (LB_URL && !document.getElementById('over-screen').classList.contains('hidden')) refreshLb();
+    markHowtoMore();         // 설명문 길이가 언어마다 다르다
+  }
+  // 설치 단추 = 아이콘(.ic) + 나머지 글자(.tx, 앞 공백 포함). 아주 낮은 가로 화면(mq-xxs)에선 CSS가 글자를 접어 아이콘만 남으므로
+  // 이름은 aria-label·title로도 둔다. 문구는 모든 언어에서 '📲 '로 시작한다 (없으면 통째로 글자)
+  function setInstallLabel(btn) {
+    const s = T('install'), sp = s.indexOf(' ');
+    const ic = document.createElement('span'), tx = document.createElement('span');
+    ic.className = 'ic'; tx.className = 'tx';
+    ic.textContent = sp > 0 ? s.slice(0, sp) : '';
+    tx.textContent = sp > 0 ? s.slice(sp) : s;
+    btn.textContent = '';
+    btn.append(ic, tx);
+    const name = (sp > 0 ? s.slice(sp + 1) : s).trim();
+    btn.setAttribute('aria-label', name);
+    btn.title = name;
   }
 
   // ---------- 출석 스트릭 ----------
@@ -1728,6 +1838,14 @@ window.LLCore = (() => {
     }
     x.globalAlpha = 1;
   }
+  // 낮은 가로 화면의 설명문은 왼쪽 칸보다 길면 안에서 스크롤된다 — 그때만 아래 끝을 흐리게(.more) 해 '더 있음'을 보인다.
+  // 크기·언어가 바뀔 때만 부른다 (DOM 크기를 읽으므로 프레임마다 부르지 않는다)
+  function markHowtoMore() {
+    const el = document.getElementById('howto');
+    if (!el) return;
+    el.classList.remove('more');
+    if (el.scrollHeight > el.clientHeight + 1) el.classList.add('more');
+  }
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 1.25);   // 픽셀 수를 줄여 렌더 부담 완화
     // 터치 기기 + 세로 화면이면 회전 (전체화면 가로 잠금이 걸리면 화면이 가로가 되어 자동 해제)
@@ -1748,8 +1866,13 @@ window.LLCore = (() => {
     root.classList.toggle('mq-mid', cssH <= 820);
     root.classList.toggle('mq-sm', cssW <= 680 || cssH <= 560);
     root.classList.toggle('mq-xs', cssH <= 430);
+    // 낮은 가로 화면(가로 폰·돌려 든 세로 폰): 시작 화면 두 칸 · 게임오버 위 구석 줄 비우기 · 전체화면 단추를 위 구석으로
+    const cl = cssH <= 430 && cssW > cssH * 1.15;
+    root.classList.toggle('mq-cl', cl);
+    root.classList.toggle('mq-xxs', cl && cssH <= 340);
     root.style.setProperty('--vw', cssW / 100 + 'px');
     root.style.setProperty('--vh', cssH / 100 + 'px');
+    markHowtoMore();
     const vs = Math.max(vscale, 0.05);                 // 크기 0인 순간(숨은 iframe 등)에도 나눗셈이 터지지 않게
     MK = Math.min(1.5, Math.max(1, 0.75 / vs));
     STR_LW = Math.max(1.5, 1.3 / vs);
@@ -4005,7 +4128,7 @@ window.LLCore = (() => {
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     installPrompt = e;
-    installBtn.textContent = T('install');
+    setInstallLabel(installBtn);
     installBtn.classList.remove('hidden');
   });
   installBtn.addEventListener('pointerdown', e => e.stopPropagation());
@@ -4025,9 +4148,12 @@ window.LLCore = (() => {
   privacyBtn.addEventListener('click', e => {
     e.stopPropagation();
     privacyBox.classList.toggle('hidden');
-    privacyBtn.textContent = privacyBox.classList.contains('hidden') ? T('privacy') : T('privacyClose');
-    // 낮은 화면에선 펼친 안내가 접히는 선 아래에 생긴다 — 시작 화면(스크롤 상자)을 그만큼 내려 보여 준다
-    if (!privacyBox.classList.contains('hidden')) privacyBox.scrollIntoView({ block: 'nearest' });
+    const open = !privacyBox.classList.contains('hidden');
+    privacyBtn.textContent = open ? T('privacyClose') : T('privacy');
+    // 낮은 가로 화면(mq-cl)에선 안내 카드가 왼쪽 정보 칸 자리를 덮는다 — 그 칸 글자가 카드 가장자리로 비치지 않게 숨긴다
+    startScreen.classList.toggle('priv-open', open);
+    // 다른 화면에선 펼친 안내가 접히는 선 아래에 생길 수 있다 — 시작 화면(스크롤 상자)을 그만큼 내려 보여 준다
+    if (open) privacyBox.scrollIntoView({ block: 'nearest' });
   });
   privacyBox.addEventListener('pointerdown', e => e.stopPropagation());
   privacyBox.addEventListener('click', e => e.stopPropagation());
@@ -4121,6 +4247,7 @@ window.LLCore = (() => {
     startScreen.classList.remove('hidden');
     state = 'idle';
     renderRuns();
+    markHowtoMore();                                     // 숨어 있던 동안 화면 크기가 바뀌었을 수 있다
     rolloverIfIdle();
   });
   document.getElementById('btn-runs').addEventListener('pointerdown', e => e.stopPropagation());
