@@ -3367,7 +3367,8 @@ window.LLCore = (() => {
       const med = medalOfRun(i);
       const rn = document.createElement('span'); rn.className = 'rn'; rn.textContent = 'RUN ' + (i + 1);
       const rl = document.createElement('span'); rl.className = 'rl';
-      rl.textContent = open ? T('runTag' + (i + 1)) : T('lockedRow').replace('{n}', i);
+      // 잠긴 줄도 'RUN'과 번호를 붙여 둔다 (다시 하기 단추와 같은 이유)
+      rl.textContent = open ? T('runTag' + (i + 1)) : T('lockedRow').replace('RUN {n}', 'RUN\u00a0{n}').replace('{n}', i);
       const rm = document.createElement('span'); rm.className = 'rm';
       rm.textContent = open ? (MEDAL_ICON[med] || (runClear[i] ? '✓' : '')) : '🔒';
       const rs = document.createElement('span'); rs.className = 'rs';
@@ -3448,7 +3449,7 @@ window.LLCore = (() => {
       (r.dayDone ? T('dayDoneMsg') + '  ' : (r.justUnlocked ? T('unlockedMsg').replace('{n}', r.run + 2) + '  ' : ''))
       + T('dayTotalLine').replace('{s}', fmtN(r.total || 0));
     // 'RUN'과 번호 사이는 줄 안 바뀌는 공백 — 반 칸 단추에서 번호만 다음 줄로 떨어지지 않게
-    document.getElementById('btn-retry').textContent = T('retryRun').replace('RUN {n}', 'RUN {n}').replace('{n}', r.run + 1);
+    document.getElementById('btn-retry').textContent = T('retryRun').replace('RUN {n}', 'RUN\u00a0{n}').replace('{n}', r.run + 1);
     document.getElementById('btn-runs').textContent = T('backToRuns');
     document.getElementById('new-best').textContent = T('newBest');
   }
