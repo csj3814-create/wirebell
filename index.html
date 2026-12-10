@@ -670,7 +670,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // ---------- 다국어 ----------
   const I18N = {
     en: { name: 'English',
-      howto: 'Hold to rise, release to fall. 🔴 A lowered red damper is a crash — brake and slip past while it\'s lifted.<br>A = brake · D = boost · P = pause (mobile: 2nd finger left = brake, right = boost).<br>♪ Every gap is a string — fly through a marker to ring it: ● centre = octave (safe, holds your chain) · ◆ fifth · ■ double octave · ★ gold (RUN 3). Markers nearer the wall score more and build your chain; missing them all costs chain.<br>◯ A circled marker is a note of today\'s tune — ring them all to play the whole melody.<br>×5 RINGING: strings ring longer · ×10 SYMPATHY: rung strings ring again on the beat, and you survive one crash, paid for in chain.<br><b>Three runs a day; your daily score is the sum of your best on each. Everyone in the world gets the same three courses and the same tune.</b>',
+      howto: 'Hold to rise, release to fall. 🔴 A lowered red damper is a crash — brake and slip past while it\'s lifted.<br>A = brake · D = boost · P = pause (mobile: right half = rise, top left = boost, bottom left = brake).<br>♪ Every gap is a string — fly through a marker to ring it: ● centre = octave (safe, holds your chain) · ◆ fifth · ■ double octave · ★ gold (RUN 3). Markers nearer the wall score more and build your chain; missing them all costs chain.<br>◯ A circled marker is a note of today\'s tune — ring them all to play the whole melody.<br>×5 RINGING: strings ring longer · ×10 SYMPATHY: rung strings ring again on the beat, and you survive one crash, paid for in chain.<br><b>Three runs a day; your daily score is the sum of your best on each. Everyone in the world gets the same three courses and the same tune.</b>',
       howToBtn: 'How to play ▾',
       todayCourse: "Today's course", dailyCourse: 'daily course', best: "Today's best",
       start: "START TODAY'S RUN", over: 'GAME OVER', share: '↗ Share score', retry: 'Retry',
@@ -698,7 +698,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
-      howto: '누르고 있으면 상승, 떼면 하강. 🔴 내려온 붉은 댐퍼에 닿으면 충돌 — 감속해서 댐퍼가 들린 틈에 지나가세요.<br>A=감속 · D=가속 · P=일시정지 (모바일: 두 번째 손가락 왼쪽=감속·오른쪽=가속).<br>♪ 통로마다 줄이 걸려 있고, 표식을 지나면 줄이 울립니다. ● 가운데=옥타브 (안전, 체인 유지) · ◆ 5도 · ■ 두 옥타브 · ★ 골드 (RUN 3). 벽에 가까운 표식일수록 점수가 크고 체인이 쌓이며, 아무 표식도 못 울리면 체인이 깎입니다.<br>◯ 고리를 두른 표식은 오늘의 곡의 음입니다 — 전부 울리면 멜로디 전체가 연주됩니다.<br>×5 RINGING: 줄이 더 오래 울립니다 · ×10 SYMPATHY: 울린 줄이 박자마다 다시 울리고, 체인을 치르고 한 번은 부딪혀도 살아납니다.<br><b>하루 세 코스, 오늘 점수는 코스별 최고점의 합입니다. 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
+      howto: '누르고 있으면 상승, 떼면 하강. 🔴 내려온 붉은 댐퍼에 닿으면 충돌 — 감속해서 댐퍼가 들린 틈에 지나가세요.<br>A=감속 · D=가속 · P=일시정지 (모바일: 화면 오른쪽=상승 · 왼쪽 위=가속 · 왼쪽 아래=감속).<br>♪ 통로마다 줄이 걸려 있고, 표식을 지나면 줄이 울립니다. ● 가운데=옥타브 (안전, 체인 유지) · ◆ 5도 · ■ 두 옥타브 · ★ 골드 (RUN 3). 벽에 가까운 표식일수록 점수가 크고 체인이 쌓이며, 아무 표식도 못 울리면 체인이 깎입니다.<br>◯ 고리를 두른 표식은 오늘의 곡의 음입니다 — 전부 울리면 멜로디 전체가 연주됩니다.<br>×5 RINGING: 줄이 더 오래 울립니다 · ×10 SYMPATHY: 울린 줄이 박자마다 다시 울리고, 체인을 치르고 한 번은 부딪혀도 살아납니다.<br><b>하루 세 코스, 오늘 점수는 코스별 최고점의 합입니다. 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
       howToBtn: '플레이 방법 ▾',
       todayCourse: '오늘의 코스', dailyCourse: '데일리 코스', best: '오늘의 최고 기록',
       start: '오늘의 코스 시작', over: 'GAME OVER', share: '↗ 점수 공유하기', retry: '다시 도전',
@@ -726,7 +726,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
-      howto: '押すと上昇、離すと下降。🔴 下りた赤いダンパーに触れると衝突 — ブレーキで待って、上がった隙に抜けよう。<br>A=減速 · D=加速 · P=一時停止（モバイル: 2本目の指 左=減速・右=加速）。<br>♪ 通路はどれも弦。目印を通ると弦が鳴る: ● 中央=オクターブ（安全・チェーン維持） · ◆ 5度 · ■ 2オクターブ · ★ ゴールド（RUN 3）。壁に近い目印ほど高得点でチェーンが伸び、どれも鳴らせないとチェーンが減る。<br>◯ 輪の付いた目印は今日の曲の音 — 全部鳴らせばメロディーが完成。<br>×5 RINGING: 弦が長く響く · ×10 SYMPATHY: 鳴らした弦が拍ごとにまた響き、チェーンと引き換えに1回だけ衝突に耐えられる。<br><b>1日3ラン、各ランのベストの合計が今日のスコア。世界中が同じ3コース・同じ曲に挑む。</b>',
+      howto: '押すと上昇、離すと下降。🔴 下りた赤いダンパーに触れると衝突 — ブレーキで待って、上がった隙に抜けよう。<br>A=減速 · D=加速 · P=一時停止（モバイル: 右半分=上昇・左上=加速・左下=減速）。<br>♪ 通路はどれも弦。目印を通ると弦が鳴る: ● 中央=オクターブ（安全・チェーン維持） · ◆ 5度 · ■ 2オクターブ · ★ ゴールド（RUN 3）。壁に近い目印ほど高得点でチェーンが伸び、どれも鳴らせないとチェーンが減る。<br>◯ 輪の付いた目印は今日の曲の音 — 全部鳴らせばメロディーが完成。<br>×5 RINGING: 弦が長く響く · ×10 SYMPATHY: 鳴らした弦が拍ごとにまた響き、チェーンと引き換えに1回だけ衝突に耐えられる。<br><b>1日3ラン、各ランのベストの合計が今日のスコア。世界中が同じ3コース・同じ曲に挑む。</b>',
       howToBtn: '遊び方 ▾',
       todayCourse: '今日のコース', dailyCourse: 'デイリーコース', best: '今日のベスト',
       start: '今日のコースをプレイ', over: 'GAME OVER', share: '↗ スコアをシェア', retry: 'リトライ',
@@ -754,7 +754,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'プライバシー', privacyClose: '閉じる',
       privacyText: 'アカウント不要、トラッキングなし、広告なし。サーバーに届くのは、スコアを登録するときに入力した名前と、そのスコア・日付だけで、ランキングで公開されます。自分の記録を自分だけが更新できるよう、端末には匿名IDが保存され、設定とベストスコアもあわせてすべてローカルストレージに残ります。ブラウザのデータを消せば、すべて消えます。' },
     zh: { name: '中文',
-      howto: '按住上升，松开下降。🔴 碰到落下的红色制音器就会撞毁 — 用刹车等它抬起再穿过。<br>A=刹车 · D=加速 · P=暂停（手机: 第二根手指 左=刹车·右=加速）。<br>♪ 每个通道都是一根弦，穿过标记就能拨响它: ● 中央=八度（安全，保住连击） · ◆ 五度 · ■ 双八度 · ★ 金色（RUN 3）。越靠近墙壁的标记分数越高，还能累积连击；一个都没拨响会扣连击。<br>◯ 带圆圈的标记是今日之曲的音符 — 全部拨响就能奏出整段旋律。<br>×5 RINGING: 琴弦余音更长 · ×10 SYMPATHY: 拨响的弦会随节拍再次鸣响，还能用连击抵挡一次撞击。<br><b>每天三局，每局最高分之和就是今日总分。全世界玩的是同样的三条赛道、同一首曲子。</b>',
+      howto: '按住上升，松开下降。🔴 碰到落下的红色制音器就会撞毁 — 用刹车等它抬起再穿过。<br>A=刹车 · D=加速 · P=暂停（手机: 右半边=上升·左上=加速·左下=刹车）。<br>♪ 每个通道都是一根弦，穿过标记就能拨响它: ● 中央=八度（安全，保住连击） · ◆ 五度 · ■ 双八度 · ★ 金色（RUN 3）。越靠近墙壁的标记分数越高，还能累积连击；一个都没拨响会扣连击。<br>◯ 带圆圈的标记是今日之曲的音符 — 全部拨响就能奏出整段旋律。<br>×5 RINGING: 琴弦余音更长 · ×10 SYMPATHY: 拨响的弦会随节拍再次鸣响，还能用连击抵挡一次撞击。<br><b>每天三局，每局最高分之和就是今日总分。全世界玩的是同样的三条赛道、同一首曲子。</b>',
       howToBtn: '玩法说明 ▾',
       todayCourse: '今日赛道', dailyCourse: '每日赛道', best: '今日最佳',
       start: '开始今日挑战', over: 'GAME OVER', share: '↗ 分享成绩', retry: '再试一次',
@@ -782,7 +782,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '隐私', privacyClose: '关闭',
       privacyText: '无需账号，没有追踪，没有广告。唯一会发送到我们服务器的，是你提交成绩时输入的名字，以及该分数和日期——它们会公开显示在排行榜上。你的设备会保存一个匿名ID，确保只有你能更新自己的记录；你的设置和最佳成绩也一样，全部保存在本地存储中。清除浏览器数据后，这些都会消失。' },
     es: { name: 'Español',
-      howto: 'Mantén pulsado para subir, suelta para bajar. 🔴 Un apagador rojo bajado es un choque: frena y pasa cuando esté levantado.<br>A = frenar · D = acelerar · P = pausa (móvil: 2º dedo izq = freno, der = turbo).<br>♪ Cada hueco es una cuerda: pasa por una marca para hacerla sonar. ● centro = octava (segura, mantiene tu cadena) · ◆ quinta · ■ doble octava · ★ oro (RUN 3). Cuanto más cerca del muro, más puntos y más cadena; si no tocas ninguna, pierdes cadena.<br>◯ Una marca con anillo es una nota de la melodía de hoy: tócalas todas para oírla entera.<br>×5 RINGING: las cuerdas suenan más tiempo · ×10 SYMPATHY: las cuerdas tocadas vuelven a sonar al ritmo y aguantas un choque a cambio de cadena.<br><b>Tres partidas al día; tu puntuación diaria es la suma de tu mejor marca en cada una. Todo el mundo tiene los mismos tres recorridos y la misma melodía.</b>',
+      howto: 'Mantén pulsado para subir, suelta para bajar. 🔴 Un apagador rojo bajado es un choque: frena y pasa cuando esté levantado.<br>A = frenar · D = acelerar · P = pausa (móvil: derecha = subir, izq arriba = turbo, izq abajo = freno).<br>♪ Cada hueco es una cuerda: pasa por una marca para hacerla sonar. ● centro = octava (segura, mantiene tu cadena) · ◆ quinta · ■ doble octava · ★ oro (RUN 3). Cuanto más cerca del muro, más puntos y más cadena; si no tocas ninguna, pierdes cadena.<br>◯ Una marca con anillo es una nota de la melodía de hoy: tócalas todas para oírla entera.<br>×5 RINGING: las cuerdas suenan más tiempo · ×10 SYMPATHY: las cuerdas tocadas vuelven a sonar al ritmo y aguantas un choque a cambio de cadena.<br><b>Tres partidas al día; tu puntuación diaria es la suma de tu mejor marca en cada una. Todo el mundo tiene los mismos tres recorridos y la misma melodía.</b>',
       howToBtn: 'Cómo jugar ▾',
       todayCourse: 'Recorrido de hoy', dailyCourse: 'recorrido diario', best: 'Mejor de hoy',
       start: 'JUGAR EL RECORRIDO DE HOY', over: 'GAME OVER', share: '↗ Compartir puntuación', retry: 'Reintentar',
@@ -810,7 +810,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacidad', privacyClose: 'Cerrar',
       privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Lo único que llega a nuestro servidor es el nombre que escribes al enviar una puntuación, junto con esa puntuación y la fecha; es público en el ranking. Tu dispositivo guarda un ID anónimo para que solo tú puedas mejorar tu propia entrada, además de tus ajustes y mejores puntuaciones, todo en el almacenamiento local. Borra los datos del navegador y todo desaparece.' },
     pt: { name: 'Português',
-      howto: 'Segure para subir, solte para descer. 🔴 Um abafador vermelho abaixado é uma colisão: freie e passe quando ele estiver levantado.<br>A = frear · D = acelerar · P = pausa (celular: 2º dedo esq = freio, dir = turbo).<br>♪ Cada abertura é uma corda: passe por uma marca para fazê-la soar. ● centro = oitava (segura, mantém sua sequência) · ◆ quinta · ■ oitava dupla · ★ ouro (RUN 3). Quanto mais perto do muro, mais pontos e mais sequência; se não tocar nenhuma, perde sequência.<br>◯ Uma marca com anel é uma nota da melodia de hoje: toque todas para ouvi-la inteira.<br>×5 RINGING: as cordas soam por mais tempo · ×10 SYMPATHY: as cordas tocadas voltam a soar no ritmo e você aguenta uma colisão, pagando com sequência.<br><b>Três partidas por dia; sua pontuação diária é a soma do seu melhor em cada uma. O mundo inteiro tem os mesmos três percursos e a mesma melodia.</b>',
+      howto: 'Segure para subir, solte para descer. 🔴 Um abafador vermelho abaixado é uma colisão: freie e passe quando ele estiver levantado.<br>A = frear · D = acelerar · P = pausa (celular: direita = subir, esq cima = turbo, esq baixo = freio).<br>♪ Cada abertura é uma corda: passe por uma marca para fazê-la soar. ● centro = oitava (segura, mantém sua sequência) · ◆ quinta · ■ oitava dupla · ★ ouro (RUN 3). Quanto mais perto do muro, mais pontos e mais sequência; se não tocar nenhuma, perde sequência.<br>◯ Uma marca com anel é uma nota da melodia de hoje: toque todas para ouvi-la inteira.<br>×5 RINGING: as cordas soam por mais tempo · ×10 SYMPATHY: as cordas tocadas voltam a soar no ritmo e você aguenta uma colisão, pagando com sequência.<br><b>Três partidas por dia; sua pontuação diária é a soma do seu melhor em cada uma. O mundo inteiro tem os mesmos três percursos e a mesma melodia.</b>',
       howToBtn: 'Como jogar ▾',
       todayCourse: 'Percurso de hoje', dailyCourse: 'percurso diário', best: 'Melhor de hoje',
       start: 'JOGAR O PERCURSO DE HOJE', over: 'GAME OVER', share: '↗ Compartilhar pontuação', retry: 'Tentar de novo',
@@ -838,7 +838,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacidade', privacyClose: 'Fechar',
       privacyText: 'Sem conta, sem rastreamento, sem anúncios. A única coisa que chega ao nosso servidor é o nome que você digita ao enviar uma pontuação, junto com essa pontuação e a data — ele fica público no ranking. Seu dispositivo guarda um ID anônimo para que só você possa melhorar o seu próprio registro, além das suas configurações e melhores pontuações, tudo no armazenamento local. Apague os dados do navegador e tudo isso some.' },
     fr: { name: 'Français',
-      howto: 'Maintenez pour monter, relâchez pour descendre. 🔴 Un étouffoir rouge abaissé, c\'est le crash : freinez et passez quand il est levé.<br>A = frein · D = boost · P = pause (mobile : 2e doigt gauche = frein, droite = boost).<br>♪ Chaque passage est une corde : traversez un repère pour la faire sonner. ● centre = octave (sûr, garde votre chaîne) · ◆ quinte · ■ double octave · ★ or (RUN 3). Plus le repère est près du mur, plus il rapporte et allonge la chaîne ; n\'en toucher aucun coûte de la chaîne.<br>◯ Un repère cerclé est une note de la mélodie du jour : faites-les tous sonner pour la jouer en entier.<br>×5 RINGING : les cordes résonnent plus longtemps · ×10 SYMPATHY : les cordes jouées résonnent à nouveau sur le temps, et vous survivez à un choc, payé en chaîne.<br><b>Trois manches par jour ; votre score du jour est la somme de votre meilleur score sur chaque manche. Le monde entier a les trois mêmes parcours et la même mélodie.</b>',
+      howto: 'Maintenez pour monter, relâchez pour descendre. 🔴 Un étouffoir rouge abaissé, c\'est le crash : freinez et passez quand il est levé.<br>A = frein · D = boost · P = pause (mobile : droite = monter, gauche haut = boost, bas = frein).<br>♪ Chaque passage est une corde : traversez un repère pour la faire sonner. ● centre = octave (sûr, garde votre chaîne) · ◆ quinte · ■ double octave · ★ or (RUN 3). Plus le repère est près du mur, plus il rapporte et allonge la chaîne ; n\'en toucher aucun coûte de la chaîne.<br>◯ Un repère cerclé est une note de la mélodie du jour : faites-les tous sonner pour la jouer en entier.<br>×5 RINGING : les cordes résonnent plus longtemps · ×10 SYMPATHY : les cordes jouées résonnent à nouveau sur le temps, et vous survivez à un choc, payé en chaîne.<br><b>Trois manches par jour ; votre score du jour est la somme de votre meilleur score sur chaque manche. Le monde entier a les trois mêmes parcours et la même mélodie.</b>',
       howToBtn: 'Comment jouer ▾',
       todayCourse: "Parcours du jour", dailyCourse: 'parcours quotidien', best: "Record du jour",
       start: 'JOUER LE PARCOURS DU JOUR', over: 'GAME OVER', share: '↗ Partager le score', retry: 'Réessayer',
@@ -866,7 +866,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Confidentialité', privacyClose: 'Fermer',
       privacyText: 'Pas de compte, pas de pistage, pas de publicité. La seule chose qui atteint notre serveur est le nom que vous saisissez en envoyant un score, avec ce score et la date — il est public dans le classement. Votre appareil conserve un identifiant anonyme pour que vous seul puissiez améliorer votre propre entrée, ainsi que vos réglages et meilleurs scores, le tout en stockage local. Effacez les données du navigateur et tout disparaît.' },
     de: { name: 'Deutsch',
-      howto: 'Halten zum Steigen, loslassen zum Sinken. 🔴 Ein gesenkter roter Dämpfer ist ein Crash — bremsen und vorbei, solange er oben ist.<br>A = Bremse · D = Boost · P = Pause (mobil: 2. Finger links = Bremse, rechts = Boost).<br>♪ Jede Öffnung ist eine Saite: Flieg durch eine Markierung, um sie klingen zu lassen. ● Mitte = Oktave (sicher, hält deine Kette) · ◆ Quinte · ■ Doppeloktave · ★ Gold (RUN 3). Je näher an der Wand, desto mehr Punkte und Kette; triffst du keine, kostet das Kette.<br>◯ Eine umkreiste Markierung ist ein Ton der heutigen Melodie — lass alle klingen, um sie ganz zu spielen.<br>×5 RINGING: Saiten klingen länger · ×10 SYMPATHY: angeschlagene Saiten klingen im Takt erneut, und du überstehst einen Crash, bezahlt mit Kette.<br><b>Drei Läufe pro Tag; deine Tageswertung ist die Summe deiner Bestwerte aus jedem Lauf. Die ganze Welt hat dieselben drei Kurse und dieselbe Melodie.</b>',
+      howto: 'Halten zum Steigen, loslassen zum Sinken. 🔴 Ein gesenkter roter Dämpfer ist ein Crash — bremsen und vorbei, solange er oben ist.<br>A = Bremse · D = Boost · P = Pause (mobil: rechts = steigen, links oben = Boost, unten = Bremse).<br>♪ Jede Öffnung ist eine Saite: Flieg durch eine Markierung, um sie klingen zu lassen. ● Mitte = Oktave (sicher, hält deine Kette) · ◆ Quinte · ■ Doppeloktave · ★ Gold (RUN 3). Je näher an der Wand, desto mehr Punkte und Kette; triffst du keine, kostet das Kette.<br>◯ Eine umkreiste Markierung ist ein Ton der heutigen Melodie — lass alle klingen, um sie ganz zu spielen.<br>×5 RINGING: Saiten klingen länger · ×10 SYMPATHY: angeschlagene Saiten klingen im Takt erneut, und du überstehst einen Crash, bezahlt mit Kette.<br><b>Drei Läufe pro Tag; deine Tageswertung ist die Summe deiner Bestwerte aus jedem Lauf. Die ganze Welt hat dieselben drei Kurse und dieselbe Melodie.</b>',
       howToBtn: 'Spielanleitung ▾',
       todayCourse: 'Heutiger Kurs', dailyCourse: 'Tageskurs', best: 'Tagesbestwert',
       start: 'HEUTIGEN KURS SPIELEN', over: 'GAME OVER', share: '↗ Score teilen', retry: 'Nochmal',
@@ -894,7 +894,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Datenschutz', privacyClose: 'Schließen',
       privacyText: 'Kein Konto, kein Tracking, keine Werbung. Unseren Server erreicht nur der Name, den du beim Einreichen eines Scores eingibst, zusammen mit diesem Score und dem Datum — er ist in der Rangliste öffentlich. Dein Gerät speichert eine anonyme ID, damit nur du deinen eigenen Eintrag verbessern kannst, dazu deine Einstellungen und Bestwerte, alles im lokalen Speicher. Lösche deine Browserdaten, und alles ist weg.' },
     ru: { name: 'Русский',
-      howto: 'Держите — подъём, отпустите — спуск. 🔴 Опущенный красный демпфер — это крушение: тормозите и пролетайте, пока он поднят.<br>A — тормоз · D — ускорение · P — пауза (моб.: 2-й палец слева = тормоз, справа = разгон).<br>♪ Каждый проход — это струна: пролетите через метку, и она зазвучит. ● центр = октава (безопасно, цепочка сохраняется) · ◆ квинта · ■ две октавы · ★ золото (RUN 3). Чем ближе метка к стене, тем больше очков и длиннее цепочка; не задели ни одной — цепочка уменьшается.<br>◯ Метка в кольце — нота мелодии дня: заденьте их все, и прозвучит вся мелодия.<br>×5 RINGING: струны звучат дольше · ×10 SYMPATHY: задетые струны снова звучат в такт, и одно столкновение можно пережить ценой цепочки.<br><b>Три забега в день; очки дня — сумма лучших результатов в каждом. У всего мира одни и те же три трассы и одна мелодия.</b>',
+      howto: 'Держите — подъём, отпустите — спуск. 🔴 Опущенный красный демпфер — это крушение: тормозите и пролетайте, пока он поднят.<br>A — тормоз · D — ускорение · P — пауза (моб.: справа = подъём, слева верх = разгон, низ = тормоз).<br>♪ Каждый проход — это струна: пролетите через метку, и она зазвучит. ● центр = октава (безопасно, цепочка сохраняется) · ◆ квинта · ■ две октавы · ★ золото (RUN 3). Чем ближе метка к стене, тем больше очков и длиннее цепочка; не задели ни одной — цепочка уменьшается.<br>◯ Метка в кольце — нота мелодии дня: заденьте их все, и прозвучит вся мелодия.<br>×5 RINGING: струны звучат дольше · ×10 SYMPATHY: задетые струны снова звучат в такт, и одно столкновение можно пережить ценой цепочки.<br><b>Три забега в день; очки дня — сумма лучших результатов в каждом. У всего мира одни и те же три трассы и одна мелодия.</b>',
       howToBtn: 'Как играть ▾',
       todayCourse: 'Трасса дня', dailyCourse: 'ежедневная трасса', best: 'Лучший за день',
       start: 'ИГРАТЬ ТРАССУ ДНЯ', over: 'GAME OVER', share: '↗ Поделиться счётом', retry: 'Ещё раз',
@@ -1146,6 +1146,21 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 프레임과 프레임 사이에 눌렀다 뗀 탭은 update()가 영영 못 본다 — 최소 상승 시간을 보장한다
   const HOLD_MIN = 0.09;
   let holdMin = 0;
+  // 누르는 순간의 낙하 속도 상한. 전속 낙하(370) 중의 보통 클릭(60~90ms)은 하강을 멈추는 데 다 쓰여
+  // 0~2px밖에 못 떴다 — 신호는 들어갔는데 눈에는 '클릭이 안 먹은 순간'이었고, 그대로 떨어져 죽었다.
+  // 누르면 먼저 이 속도까지 바로 줄여서, 얼마나 빨리 떨어지던 중이든 클릭 한 번이 눈에 보이게 한다.
+  const PRESS_VY = 120;
+  // 상승 입력은 마우스·키·터치를 따로 기억해 합친다. 예전엔 holding 하나를 함께 써서,
+  // 하나를 떼면 아직 누르고 있는 다른 하나까지 꺼졌다 (Space를 누른 채 클릭했다 떼면 추락).
+  let mouseRise = false, keyRise = 0, touchRise = false;   // keyRise: Space 1 | W 2
+  function syncLift() {
+    const on = mouseRise || touchRise || keyRise !== 0;
+    if (on && !holding) {
+      holdMin = HOLD_MIN;
+      if (player.vy > PRESS_VY) player.vy = PRESS_VY;
+    }
+    holding = on;
+  }
   let gatesPassed = 0, mult = 1;
   let shakeT = 0;
   // 이번 런의 하프 기록 — 게이트 하나에 한 칸. 코드 0 빈 통과 · 1 버즈 · 2..5 깨끗한 차수, 오늘의 곡이면 +8.
@@ -1734,6 +1749,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     mult = 1;
     dist = 0; elapsed = 0;
     holding = false; holdMin = 0;
+    mouseRise = false; keyRise = 0; touchRise = false;
     ghostRec = [];
     for (let i = 0; i < 6; i++) pushNextGate();
   }
@@ -2375,7 +2391,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
   // ---------- 입력 ----------
   // 터치 존: 오른쪽 절반 = 상승(UP) · 왼쪽 위 = 가속 · 왼쪽 아래 = 감속
-  // 마우스: 좌클릭 어디서나 = 상승 · 우클릭 = 감속 (데스크톱)
+  // 마우스: 좌클릭 어디서나 = 상승 · 우클릭 = 감속 (데스크톱). 둘을 함께 눌러도 된다
   const ptrZone = new Map();
   function zoneOf(e) {
     const gx = rotated ? e.clientY : e.clientX;            // 게임 가로축 좌표
@@ -2388,7 +2404,18 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     for (const z of ptrZone.values()) {
       if (z === 'rise') rise = true; else if (z === 'boost') boost = true; else if (z === 'brake') brake = true;
     }
-    holding = rise; touchBoost = boost; touchBrake = brake;
+    touchRise = rise; touchBoost = boost; touchBrake = brake;
+    syncLift();
+  }
+  // 마우스는 '지금 눌린 버튼 묶음'(buttons)을 그대로 믿는다. 버튼 하나가 이미 눌려 있으면 브라우저는 다음 버튼의
+  // pointerdown·pointerup을 보내지 않고 pointermove로만 알린다 — 예전엔 우클릭한 채 누른 좌클릭이 통째로 사라졌고,
+  // 좌클릭을 먼저 떼면 눌린 채로 굳었다. 우클릭 감속은 mousedown을 기다렸는데, pointerdown을 막으면 그것도 오지 않는다.
+  let mouseChrome = false;                                 // 구석 버튼에서 시작한 누름 — 다 뗄 때까지 무시
+  let brakeMenu = false;                                   // 감속하다 죽은 뒤 손을 떼면 우클릭 메뉴가 뜨는 걸 막는다
+  function mouseSync(b) {
+    mouseRise = (b & 1) !== 0; mouseBrake = (b & 2) !== 0;
+    if (mouseBrake) brakeMenu = true;
+    syncLift();
   }
   // 플레이 중 입력을 가져가도 되는 건 화면 구석 컨트롤뿐이다. 그 밖의 모든 요소는
   // 캡처 단계에서 먼저 받으므로, 어디를 눌러도 상승이 걸린다 —
@@ -2399,26 +2426,24 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     return !!(t && t.closest && t.closest(CHROME_SEL));
   }
   function press(e) {
-    if (chromeHit(e)) return;                              // 구석 버튼은 자기 일만 한다
-    if (state === 'paused') { togglePause(); return; }     // 일시정지 중 아무 곳이나 탭 = 재개
+    if (chromeHit(e)) { if (e.pointerType === 'mouse') mouseChrome = true; return; }   // 구석 버튼은 자기 일만 한다
+    // 일시정지 중 아무 곳이나 탭 = 재개. 그 누름도 상승으로 친다 — 예전엔 재개에만 쓰여서, 누르고 있는데도 떨어졌다
+    if (state === 'paused') togglePause();
     if (state !== 'play') return;
-    if (e.pointerType === 'mouse') {
-      if (e.button === 0) { holding = true; holdMin = HOLD_MIN; }   // 좌클릭 = 상승
-      e.preventDefault(); return;
-    }
+    e.preventDefault();
+    if (e.pointerType === 'mouse') { mouseChrome = false; mouseSync(e.buttons); return; }
     ptrZone.set(e.pointerId, zoneOf(e));
     recomputeTouch();
-    if (holding) holdMin = HOLD_MIN;
-    e.preventDefault();
   }
   function move(e) {
-    if (e.pointerType === 'mouse') return;
-    if (ptrZone.has(e.pointerId)) { ptrZone.set(e.pointerId, zoneOf(e)); recomputeTouch(); }
+    if (e.pointerType === 'mouse') { if (state === 'play' && !mouseChrome) mouseSync(e.buttons); return; }
+    const z = ptrZone.get(e.pointerId);
+    // 상승으로 시작한 손가락은 뗄 때까지 상승이다 — 엄지가 가운데를 넘어 미끄러지면 상승이 꺼지고 감속이 걸렸다
+    if (z && z !== 'rise') { ptrZone.set(e.pointerId, zoneOf(e)); recomputeTouch(); }
   }
   function release(e) {
-    if (e && e.pointerType === 'mouse') { holding = false; return; }
-    if (e) ptrZone.delete(e.pointerId);
-    recomputeTouch();
+    if (e.pointerType === 'mouse') { mouseChrome = false; mouseSync(0); return; }
+    if (ptrZone.delete(e.pointerId)) recomputeTouch();
   }
   // 캡처 단계 — 중간의 어떤 요소도 입력을 가로채지 못하게
   window.addEventListener('pointerdown', press, true);
@@ -2428,6 +2453,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 창 밖에서 손을 떼면 pointerup이 안 온다 — 눌린 채로 굳어 천장에 박히는 걸 막는다
   function releaseAll() {
     ptrZone.clear();
+    mouseRise = false; keyRise = 0; touchRise = false;
     holding = false; holdMin = 0; touchBrake = false; touchBoost = false;
     mouseBrake = false; keyThrottle = 0;
   }
@@ -2438,10 +2464,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
   window.addEventListener('blur', autoPause);
   document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
-  // 마우스 우클릭 = 브레이크
-  window.addEventListener('mousedown', e => { if (e.button === 2 && state === 'play') mouseBrake = true; });
-  window.addEventListener('mouseup', e => { if (e.button === 2) mouseBrake = false; });
-  window.addEventListener('contextmenu', e => { if (state === 'play') e.preventDefault(); });
+  window.addEventListener('contextmenu', e => { if (state === 'play' || brakeMenu) e.preventDefault(); brakeMenu = false; });
   // 키보드: Space/W 상승 · A 감속 · D 가속 · P/Esc 일시정지
   const pauseBtn = document.getElementById('pause-btn');
   function togglePause() {
@@ -2453,15 +2476,18 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   pauseBtn.addEventListener('click', e => { e.stopPropagation(); togglePause(); });
   window.addEventListener('keydown', e => {
     if (e.code === 'Space' || e.code === 'KeyW') {
-      if (state === 'play') { holding = true; holdMin = HOLD_MIN; e.preventDefault(); }
+      if (state === 'paused' && !e.repeat) togglePause();   // 누르면 재개하고 바로 떠오른다 (마우스와 같게)
+      if (state === 'play') { keyRise |= e.code === 'Space' ? 1 : 2; syncLift(); e.preventDefault(); }
     }
     else if (e.code === 'KeyA' || e.code === 'ArrowDown') { keyThrottle = -1; e.preventDefault(); }
     else if (e.code === 'KeyD' || e.code === 'ArrowUp') { keyThrottle = 1; e.preventDefault(); }
     else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   });
   window.addEventListener('keyup', e => {
-    if (e.code === 'Space' || e.code === 'KeyW') holding = false;
-    else if (e.code === 'KeyA' || e.code === 'ArrowDown' || e.code === 'KeyD' || e.code === 'ArrowUp') keyThrottle = 0;
+    if (e.code === 'Space' || e.code === 'KeyW') { keyRise &= e.code === 'Space' ? ~1 : ~2; syncLift(); }
+    // 떼는 키가 지금 걸린 방향일 때만 푼다 — A를 떼기 전에 D를 눌렀으면 가속은 남는다
+    else if (e.code === 'KeyA' || e.code === 'ArrowDown') { if (keyThrottle < 0) keyThrottle = 0; }
+    else if (e.code === 'KeyD' || e.code === 'ArrowUp') { if (keyThrottle > 0) keyThrottle = 0; }
   });
 
   // 색 문자열 표 — 꼬리·피크 색을 매 프레임 새 문자열로 만들지 않게.
@@ -2532,8 +2558,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     player.x = px;
 
     // 활공 물리: 누르면 상승, 떼면 하강. 누른 순간 눈에 보이게 떠야 한다.
-    if (holdMin > 0) holdMin = Math.max(0, holdMin - dt);
     const lift = holding || holdMin > 0;
+    if (holdMin > 0) holdMin = Math.max(0, holdMin - dt);   // 이번 프레임을 쓴 뒤에 깎는다 — 먼저 깎으면 첫 프레임을 손해 본다
     const target = lift ? -370 : 370;
     // 지수 보간 — 프레임률이 흔들려도 반응 속도가 같다 (선형 보간은 저프레임에서 둔해진다)
     player.vy += (target - player.vy) * (1 - Math.exp(-(lift ? LIFT_K : FALL_K) * dt));
