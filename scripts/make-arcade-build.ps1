@@ -94,7 +94,7 @@ $stopNew = $stopLine + @"
     try { if (window.Arcade) window.Arcade.gameplay.stop(); } catch (_) {}
     // 공식 점수 = 오늘 세 런 최고점의 합. 어느 런을 개선해도 단조 증가하므로 그대로 최고점 보드에 맞는다.
     // 오늘 저장된 기록보다 높을 때만 알아서 제출하고, 결과를 게임오버 화면(rank-hint)에 알린다.
-    // replay = 하루 리플레이 로그 ('L1.' + 코스 해시 6자리 + 런별 로그, 8000자 넘으면 undefined) — 플랫폼이 나중에 검증할 수 있게
+    // replay = 하루 리플레이 로그 ('L2.' + 코스 해시 6자리 + 런별 로그, 8000자 넘으면 undefined) — 플랫폼이 나중에 검증할 수 있게
     // 개발용 매개변수(?date·?autoplay 등, NO_SUBMIT)로 연 판은 웹 빌드처럼 제출하지 않는다 — 봇·시험 점수가 플랫폼 순위에 섞이지 않게
     try {
       if (arcadeDay !== dateStr) { arcadeDay = dateStr; arcadeBest = 0; }

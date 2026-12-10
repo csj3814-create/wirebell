@@ -838,7 +838,7 @@ window.LLCore = (() => {
   const HOT_T = 0.15, TAP_T = 0.22, COYOTE_T = 0.07;   // 초 — 쓸 때 g.v를 곱해 D로
   const MAX_HOLD_N = 4, SHIELD_FLOOR = 12, CHAIN_PER_LEVEL = 3;
   const START_D = 400;                    // 런 시작 D — 1번 게이트(G=1360)가 x=960에 보인다
-  const COURSE_VER = 'L1';                // 코스·로그 버전 (바꾸면 시드 문자열·LB 노드도 함께)
+  const COURSE_VER = 'L2';                // 코스·로그 버전 (바꾸면 시드 문자열·LB 노드도 함께. L2는 예외: ll1 노드는 공개된 적이 없어 그대로 쓴다)
   const TWO_PI = 6.283185307179586, PI = 3.141592653589793, HALF_PI = 1.5707963267948966;
 
   // ---------- 결정론 수학 ----------
@@ -872,14 +872,14 @@ window.LLCore = (() => {
 
   // ---------- 세 런 ----------
   const RUNS = [
-    { key: 'r1', len: 20, v0: 250, v1: 350, dx0: 610, dx1: 575, a0: 90,  a1: 150, w0: 1.8, w1: 2.3, h0: 70, h1: 58, pulse: 999, laser: 999, stars: 0.50, line: 0.14, wmin: 0.22, guide: 2 },
-    { key: 'r2', len: 40, v0: 270, v1: 420, dx0: 520, dx1: 440, a0: 110, a1: 200, w0: 2.0, w1: 2.8, h0: 64, h1: 52, pulse: 10,  laser: 8,   stars: 0.42, line: 0.12, wmin: 0.15, guide: 1 },
-    { key: 'r3', len: 32, v0: 310, v1: 460, dx0: 480, dx1: 400, a0: 140, a1: 220, w0: 2.4, w1: 3.2, h0: 58, h1: 48, pulse: 6,   laser: 4,   stars: 0.36, line: 0.10, wmin: 0.11, guide: 0 },
+    { key: 'r1', len: 20, v0: 230, v1: 300, dx0: 610, dx1: 575, a0: 85,  a1: 130, w0: 1.5, w1: 1.9, h0: 78, h1: 66, pulse: 999, laser: 999, stars: 0.50, line: 0.14, wmin: 0.34, guide: 2, drift: 999, dr0: 0, dr1: 0 },
+    { key: 'r2', len: 40, v0: 250, v1: 360, dx0: 520, dx1: 435, a0: 100, a1: 170, w0: 1.7, w1: 2.3, h0: 72, h1: 60, pulse: 18,  laser: 14,  stars: 0.42, line: 0.12, wmin: 0.22, guide: 2, drift: 15, dr0: 0.10, dr1: 0.35 },
+    { key: 'r3', len: 32, v0: 290, v1: 410, dx0: 475, dx1: 392, a0: 120, a1: 190, w0: 2.0, w1: 2.7, h0: 66, h1: 54, pulse: 8,   laser: 6,   stars: 0.36, line: 0.10, wmin: 0.16, guide: 1, drift: 6, dr0: 0.20, dr1: 0.50 },
   ];
   const SC = { GATE: 6, THREAD: 18, STRAIGHT: 10, HOT: 30, LAST: 12, STAR: 10, FIN: 1000 };
-  // 메달 컷 (공식 점수 / refMax) — scripts/ll-bots.mjs 보정값 (명세 17.4: 2026-12-01부터 60일, 브론즈 0.02 · 실버 SAFE σ.06 p75 ·
-  // 골드 GREEDY σ.06 p50 · 플래티넘 0.85 × LINER σ0 p50). 배포 뒤에 바꾸려면 날짜로 가른다(MEDAL_CUT_FROM) — 지난 날의 메달은 그대로
-  const MEDAL_CUT = [0.02, 0.13, 0.31, 0.41];
+  // 메달 컷 (공식 점수 / refMax) — scripts/ll-bots.mjs 보정값 (명세 17.4: 2026-12-01부터 60일, 브론즈 0.02 · 실버 SAFE σ.06 p50 ·
+  // 골드 0.7 × GREEDY σ.06 p50 · 플래티넘 0.85 × LINER σ0 p50). 배포 뒤에 바꾸려면 날짜로 가른다(MEDAL_CUT_FROM) — 지난 날의 메달은 그대로
+  const MEDAL_CUT = [0.02, 0.11, 0.26, 0.35];
 
   // ---------- 상태·이벤트·FX 코드 ----------
   const CRUISE = 0, DART = 1, LATCH = 2, PEND = 3, DEAD = 4, DONE = 5;
@@ -911,9 +911,12 @@ window.LLCore = (() => {
   }
   function lateMaxOf(dx) { return max(0, RIDE_D - LATE_C * dx); }
   // 슬롯 중심·반열림·레이저 — 전부 D의 순수함수. w = ω/g.v (rad/px of D)
-  function slotY(g, D) { return g.base + g.A * sinP(g.w * (D - g.D0) + g.phi); }
-  function slotV(g, D) { return g.A * g.w * cosP(g.w * (D - g.D0) + g.phi); }       // dy/dD
-  function slotH(g, D) { return g.pA ? g.h0 * (1 + g.pA * sinP(g.pw * (D - g.D0) + g.psi)) : g.h0; }
+  // 기다리는 게이트(Ds = D0 + lateMax)는 가장 늦은 도착까지 멈춰 있다가 그 뒤에 움직인다 — 지금 보이는 틈에 맞춰 떼면 그대로 들어간다.
+  // 움직이는 게이트는 Ds = −INF (언제나 움직인다). 잡은 시각이 아니라 D만 보므로 누구에게나 같은 코스다
+  function slotY(g, D) { return g.base + g.A * sinP(g.w * ((D < g.Ds ? g.Ds : D) - g.D0) + g.phi); }
+  function slotV(g, D) { return D < g.Ds ? 0 : g.A * g.w * cosP(g.w * (D - g.D0) + g.phi); }       // dy/dD
+  function slotH(g, D) { return g.pA ? g.h0 * (1 + g.pA * sinP(g.pw * ((D < g.Ds ? g.Ds : D) - g.D0) + g.psi)) : g.h0; }
+  function drifts(g) { return g.A > 0 && g.Ds === -INF; }                            // 잡기 전에도 움직이는 게이트인가
   function lit(g, D) { return g.las && D >= g.Don; }                                 // 잡혀 있는 기체만 태운다
   // 다음 게이트 도착 D (닫힌 해): 도킹 전에 닿으면 Dr + dx/(1+q), 아니면 그 게이트의 D0
   function arriveD(gi, Dr, gn) {
@@ -946,14 +949,14 @@ window.LLCore = (() => {
   // ---------- 코스 생성 (5장) ----------
   function newGate(idx) {
     // 생성 때 한 번 만든다 — 모양(필드 순서)을 고정해 둔다 (프레임 중 할당 없음)
-    return { idx, G: 0, D0: 0, v: 0, w: 0, A: 0, base: H / 2, phi: 0, h0: 0, pA: 0, pw: 0, psi: 0,
+    return { idx, G: 0, D0: 0, Ds: -INF, v: 0, w: 0, A: 0, base: H / 2, phi: 0, h0: 0, pA: 0, pw: 0, psi: 0,
       las: false, Don: INF, lateMax: 0, gold: NAN, yg: NAN, win0: NAN, win1: NAN,
       isLine: false, lineOut: NAN, fb: 0, star: null, numStr: String(idx), pulseFlag: false, lasFlag: false };
   }
   function drawInto(rng, out) { for (let k = 0; k < 20; k++) out[k] = rng(); return out; }
   // 재시도 스트림 (시도 a ≥ 1, 배치용 뽑기만): dx·A·ω·h는 언제나 본 스트림에서 온다
   function retryDraws(dateStr, key, n, a, out) {
-    return drawInto(mulberry32(hashStr('LATCHLINE-RETRY-v1:' + dateStr + ':' + key + ':' + n + ':' + a)), out);
+    return drawInto(mulberry32(hashStr('LATCHLINE-RETRY-v2:' + dateStr + ':' + key + ':' + n + ':' + a)), out);
   }
   // 게이트 i에서 |slotV|가 가장 작은 정수 D (폴백 시도 8·9의 황금 놓기)
   function slowestD(gi, a, b) {
@@ -993,7 +996,7 @@ window.LLCore = (() => {
     if (ratio < -1) ratio = -1; else if (ratio > 1) ratio = 1;
     let th = asinP(ratio);
     if (r[5] < 0.5) th = PI - th;
-    g.phi = th - g.w * (DT - g.D0);
+    g.phi = th - g.w * (max(DT, g.Ds) - g.D0);
     return exact ? 2 : 1;
   }
   // 별 줄 (5.7): 깨끗한 놓기 높이 중 창 가운데에서 먼 쪽(위험을 지는 쪽)을 고른다 — 조준 힌트도 겸한다
@@ -1025,11 +1028,11 @@ window.LLCore = (() => {
       const line = a <= 3 && lineOK;
       const useLas = gi.lasFlag && a <= 7, usePulse = gn.pulseFlag && a <= 7;
       const Ascale = a === 8 ? 0.6 : a === 9 ? 0 : 1, hAdd = a >= 8 ? 8 : 0;
-      // 황금 놓기: 시도 0–3은 [lo,hi]의 앞 10–60%에서 뽑는다. 창은 Dg 앞뒤로 길게 퍼지므로, 예전처럼 10–90%에서 뽑으면
+      // 황금 놓기: 시도 0–3은 [lo,hi]의 앞 10–40%에서 뽑는다. 창은 Dg 앞뒤로 길게 퍼지므로, 예전처럼 10–90%에서 뽑으면
       // 보장 창 끝이 LAST CALL 구역(x ≤ LAST_X)까지 닿는 링크가 약 60%라 '빨간 구역까지 그냥 타기'가 공짜 전략이 됐다 (명세 18-1).
       // 앞쪽으로 당기면 그 비율이 25–50%(A4)로 내려와 LAST CALL이 위험을 지는 선택이 된다.
       // 빠른 슬롯이라 앞쪽 창이 짧은 링크(R2 끝·오버드라이브)는 시도 4–7에서 예전 범위로 넓혀 폴백 B를 낮게 지킨다
-      Dg = a <= 7 ? lo + (hi - lo) * (0.1 + (a <= 3 ? 0.5 : 0.8) * r[4]) : slowestD(gi, lo + m, hi - m);
+      Dg = a <= 7 ? lo + (hi - lo) * (0.1 + (a <= 3 ? 0.3 : 0.8) * r[4]) : slowestD(gi, lo + m, hi - m);
       gi.las = useLas;
       gi.Don = useLas ? min(gi.D0 + RIDE_D - 10, Dg + 70 + 80 * r[10]) : INF;
       const yT = line ? gi.lineOut : slotY(gi, Dg), DT = line ? gn.D0 : arriveD(gi, Dg, gn);
@@ -1062,7 +1065,7 @@ window.LLCore = (() => {
   // 하루 코스 한 런 (순수: 전역 없음). 게이트 len + 12개(오버드라이브 포함)를 미리 다 만든다
   function buildCourse(dateStr, ri) {
     const R = RUNS[ri], N = R.len + 12;
-    const rng = mulberry32(hashStr('LATCHLINE-v1:' + dateStr + ':' + R.key));
+    const rng = mulberry32(hashStr('LATCHLINE-v2:' + dateStr + ':' + R.key));
     const C = { key: R.key, ri, len: R.len, N, list: [], d0: new Float64Array(N), v: new Float64Array(N),
       refMax: 0, absMax: 0, hash: '', date: dateStr, nRetry: 0, nFb: 0, nEmerg: 0 };
     const d = new Float64Array(20), rr = new Float64Array(20), win = new Float64Array(2);
@@ -1075,6 +1078,8 @@ window.LLCore = (() => {
       g1.A = 0.7 * R.a0; g1.w = R.w0 / g1.v; g1.h0 = R.h0;
       g1.base = H / 2 + (d[0] < 0.5 ? -1 : 1) * g1.A / 2;
       g1.phi = asinP((H / 2 - g1.base) / g1.A);
+      // R2의 1번 벽은 일부러 움직인다 — 가만히 있어도 깨끗하게 지나는 벽이라 '노란 띠'를 처음 보여 주는 연습이 된다. R3는 다른 앞쪽 벽처럼 기다린다
+      if (ri === 2) g1.Ds = g1.D0;
     }
     C.list.push(g1);
     for (let n = 2; n <= N; n++) {
@@ -1089,6 +1094,7 @@ window.LLCore = (() => {
       A = min(A, 2 * (0.92 * R.h1 + 8 - SHIP_R - GEN_PAD) / (R.wmin * om));          // VCAP (5.6)
       const gi = C.list[n - 2], gn = newGate(n);
       gn.G = gi.G + dx; gn.D0 = gn.G - HX; gn.v = v; gn.w = om / v; gn.A = A; gn.h0 = h; gn.lateMax = lateMaxOf(dx);
+      if (n < R.drift || d[18] >= R.dr0 + (R.dr1 - R.dr0) * p) gn.Ds = gn.D0 + gn.lateMax;   // 가장 늦은 도착까지 기다린다
       gn.pulseFlag = n >= R.pulse && d[7] < 0.15 + 0.25 * p + 0.1 * k;
       gn.lasFlag = n >= R.laser && n < N && d[12] < 0.12 + 0.25 * p + 0.1 * k;
       const lineOK = R.line > 0 && n >= 3 && n <= R.len - 1 && !(ri === 0 && n === 2) && !isNaN(gi.lineOut) && d[17] < R.line;
@@ -1118,7 +1124,7 @@ window.LLCore = (() => {
   // 코스 해시: 세 런 모든 게이트 필드의 String()을 FNV-1a로 — 엔진 간 코스 일치 확인(?dbg, ll-hashes.txt)
   function fnv(h, s) { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = imul(h, 16777619); } return h >>> 0; }
   function gateStr(g) {
-    return [g.idx, g.G, g.D0, g.v, g.w, g.A, g.base, g.phi, g.h0, g.pA, g.pw, g.psi, g.las, g.Don, g.lateMax,
+    return [g.idx, g.G, g.D0, g.Ds, g.v, g.w, g.A, g.base, g.phi, g.h0, g.pA, g.pw, g.psi, g.las, g.Don, g.lateMax,
       g.gold, g.yg, g.win0, g.win1, g.isLine, g.lineOut, g.fb,
       g.star ? g.star.x + ':' + g.star.y + ':' + g.star.n : 'null'].join(',') + ';';
   }
@@ -1238,7 +1244,7 @@ window.LLCore = (() => {
     S.unl++;
     const N = S.unl;
     let pts = SC.GATE, dch = 1;
-    const thread = g.A > 0 && g.idx > 1 && abs(cosP(g.w * (Dc - g.D0) + g.phi)) >= 0.5;
+    const thread = g.idx > 1 && drifts(g) && abs(cosP(g.w * (Dc - g.D0) + g.phi)) >= 0.5;
     if (thread) { pts += SC.THREAD; dch += 2; S.nThread++; }
     if (N >= 2) { pts += SC.STRAIGHT * (N < 5 ? N : 5); dch += 2; if (N > S.bestStraight) S.bestStraight = N; }
     if (dch > 4) dch = 4;
@@ -1468,7 +1474,7 @@ window.LLCore = (() => {
     if (S.mode < DEAD || S.rdPos !== S.rdN) S.bad = 1;
     return S.bad ? -1 : S.official;
   }
-  // 하루 페이로드: 'L1.' + hash6 + ':' + r1 + '|' + r2 + '|' + r3 (Firebase g · Arcade replay)
+  // 하루 페이로드: 'L2.' + hash6 + ':' + r1 + '|' + r2 + '|' + r3 (Firebase g · Arcade replay)
   function dayPayload(logs, hash6) {
     return COURSE_VER + '.' + hash6 + ':' + (logs[0] || '') + '|' + (logs[1] || '') + '|' + (logs[2] || '');
   }
@@ -1482,7 +1488,7 @@ window.LLCore = (() => {
     FX_ROW, FX_MULT, FX_MAX, FX_SHIELD, FX_CRASH, FX_BURN, FX_FINISH, FX_DONE, FX_PEND, FX_N,
     CF_LATCH, CF_SKILL, CF_PASS, CF_SNAG, CF_CRASH,
     sinP, cosP, asinP, hashStr, mulberry32,
-    vAt, camV, lateMaxOf, slotY, slotV, slotH, lit, arriveD, releaseOutcome, bestWindow,
+    vAt, camV, lateMaxOf, slotY, slotV, slotH, drifts, lit, arriveD, releaseOutcome, bestWindow,
     buildCourse, buildLink, placeGate, placeStars, refMax, absMax, courseHash,
     multOf, effMult, newState, resetState, loadReplay, advance, press, release, frameStep, contactD, q16,
     encodeRun, decodeRun, simulateRun, dayPayload,
@@ -1627,6 +1633,7 @@ window.LLCore = (() => {
       rankNeed_one: '{n} pt to the global TOP 10', nextMedal_one: '{n} pt to {name}',
       tutHold: 'HOLD', tutGo: 'LET GO', tutResume: 'HOLD to resume',
       tipMiss: 'Let go when your line points into the next gap.', tipBurn: 'Red line = laser deadline. Let go before you reach it.', tipEject: 'Let go before the red line!',
+      tipDrift: 'If the gap moves, aim for the yellow\u00A0band.', tipHold: 'Hold again before you reach the next\u00A0wall.',
       ngMoved: 'NEON GLIDE is now LATCHLINE. Your streak carried over.',
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. When you submit, we store your name, score, date and a short release log (where you let go at each gate) so others can race your ghost; it is public on the leaderboard. Your device keeps an anonymous ID, your settings and best runs in local storage. Clear your browser data and all of it is gone.' },
@@ -1658,6 +1665,7 @@ window.LLCore = (() => {
       clearStreak: '🏁 {n}일 연속 완주!', calLabel: '최근 14일',
       tutHold: '누르고 있기', tutGo: '지금 떼기', tutResume: '눌러서 계속',
       tipMiss: '내 선이 다음 틈을 가리킬 때 떼세요.', tipBurn: '빨간 선은 레이저 마감선이에요. 닿기 전에 떼세요.', tipEject: '빨간 선 전에 떼세요!',
+      tipDrift: '틈이 움직이면 노란\u00A0띠를 노리세요.', tipHold: '다음 벽에 닿기 전에 다시\u00A0누르세요.',
       ngMoved: 'NEON GLIDE가 LATCHLINE이 됐어요. 연속 기록은 그대로예요.',
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 점수를 등록하면 이름·점수·날짜와 짧은 릴리스 기록(각 게이트에서 손을 뗀 위치)이 저장되어 다른 사람이 내 고스트와 달릴 수 있고, 리더보드에 공개됩니다. 기기에는 익명 식별자와 설정·최고 기록이 로컬에 남습니다. 브라우저 데이터를 지우면 모두 사라집니다.' },
@@ -1676,6 +1684,7 @@ window.LLCore = (() => {
       nextCourse: '🌍\u00A0世界中同じコース · 次まで\u00A0{t}', yRank: '🏅 昨日: 世界{n}位!',
       tutHold: '押し続けて', tutGo: '今 離す', tutResume: '押して再開',
       tipMiss: '自分の線が次のすき間を指したら離そう。', tipBurn: '赤い線はレーザーの締切。届く前に離そう。', tipEject: '赤い線の前で離そう!',
+      tipDrift: '動くすき間は、黄色い帯をねらおう。', tipHold: '次の壁に着く前に、もう一度押そう。',
       ngMoved: 'NEON GLIDEはLATCHLINEになりました。連続記録は引き継がれます。',
       install: '📲 アプリとしてインストール',
       cleared: '🏁 RUN {n} クリア!',
@@ -1707,6 +1716,7 @@ window.LLCore = (() => {
       nextCourse: '🌍\u00A0全世界同一赛道 · 距新赛道\u00A0{t}', yRank: '🏅 昨天: 世界第{n}名!',
       tutHold: '按住', tutGo: '现在松开', tutResume: '按住继续',
       tipMiss: '当你的线对准下一个缺口时松开。', tipBurn: '红线是激光截止线，碰到前松开。', tipEject: '在红线前松开!',
+      tipDrift: '缺口移动时，瞄准黄色区域。', tipHold: '到下一面墙之前，再次按住。',
       ngMoved: 'NEON GLIDE 已更名为 LATCHLINE，连续记录保留。',
       install: '📲 安装为应用',
       cleared: '🏁 RUN {n} 完成!',
@@ -1738,6 +1748,7 @@ window.LLCore = (() => {
       nextCourse: '🌍\u00A0Mismo\u00A0recorrido\u00A0para\u00A0todos · nuevo\u00A0en\u00A0{t}', yRank: '🏅 Ayer: ¡#{n} del mundo!',
       tutHold: 'MANTÉN', tutGo: 'SUELTA', tutResume: 'MANTÉN para seguir',
       tipMiss: 'Suelta cuando tu línea apunte al siguiente hueco.', tipBurn: 'Línea roja = límite del láser. Suelta antes.', tipEject: '¡Suelta antes de la línea roja!',
+      tipDrift: 'Si el hueco se mueve, apunta a la franja\u00A0amarilla.', tipHold: 'Mantén otra vez antes del siguiente\u00A0muro.',
       ngMoved: 'NEON GLIDE ahora es LATCHLINE. Tu racha se mantiene.',
       install: '📲 Instalar como app',
       cleared: '🏁 ¡RUN {n} SUPERADA!',
@@ -1770,6 +1781,7 @@ window.LLCore = (() => {
       nextCourse: '🌍\u00A0Mesmo\u00A0percurso\u00A0para\u00A0todos · novo\u00A0em\u00A0{t}', yRank: '🏅 Ontem: #{n} do mundo!',
       tutHold: 'SEGURE', tutGo: 'SOLTE', tutResume: 'SEGURE para continuar',
       tipMiss: 'Solte quando sua linha apontar para a próxima fenda.', tipBurn: 'Linha vermelha = prazo do laser. Solte antes.', tipEject: 'Solte antes da linha vermelha!',
+      tipDrift: 'Se a fenda se mover, mire na faixa\u00A0amarela.', tipHold: 'Segure de novo antes do próximo\u00A0muro.',
       ngMoved: 'NEON GLIDE agora é LATCHLINE. Sua sequência continua.',
       install: '📲 Instalar como app',
       cleared: '🏁 RUN {n} CONCLUÍDA!',
@@ -1802,6 +1814,7 @@ window.LLCore = (() => {
       nextCourse: '🌍\u00A0Même\u00A0parcours\u00A0pour\u00A0tous · nouveau\u00A0dans\u00A0{t}', yRank: '🏅 Hier : n°{n} mondial !',
       tutHold: 'MAINTIENS', tutGo: 'LÂCHE', tutResume: 'MAINTIENS pour reprendre',
       tipMiss: 'Lâche quand ta ligne vise la fente suivante.', tipBurn: 'Ligne rouge = limite du laser. Lâche avant.', tipEject: 'Lâche avant la ligne rouge !',
+      tipDrift: 'Si la fente bouge, vise la bande\u00A0jaune.', tipHold: 'Maintiens à nouveau avant le mur\u00A0suivant.',
       ngMoved: 'NEON GLIDE devient LATCHLINE. Ta série est conservée.',
       install: '📲 Installer l’app',
       cleared: '🏁 RUN {n} TERMINÉE !',
@@ -1834,6 +1847,7 @@ window.LLCore = (() => {
       nextCourse: '🌍\u00A0Gleicher\u00A0Kurs\u00A0für\u00A0alle · neuer\u00A0in\u00A0{t}', yRank: '🏅 Gestern: Weltrang {n}!',
       tutHold: 'HALTEN', tutGo: 'LOS', tutResume: 'HALTEN zum Weiterspielen',
       tipMiss: 'Lass los, wenn deine Linie in die nächste Lücke zeigt.', tipBurn: 'Rote Linie = Laser-Frist. Vorher loslassen.', tipEject: 'Vor der roten Linie loslassen!',
+      tipDrift: 'Bewegt sich die Lücke, ziel aufs gelbe\u00A0Band.', tipHold: 'Halte wieder, bevor die nächste Wand\u00A0kommt.',
       ngMoved: 'NEON GLIDE heißt jetzt LATCHLINE. Deine Serie bleibt.',
       install: '📲 Als App installieren',
       cleared: '🏁 RUN {n} GESCHAFFT!',
@@ -1866,6 +1880,7 @@ window.LLCore = (() => {
       nextCourse: '🌍\u00A0Одна\u00A0трасса\u00A0для\u00A0всех · новая\u00A0через\u00A0{t}', yRank: '🏅 Вчера: #{n} в мире!',
       tutHold: 'ДЕРЖИ', tutGo: 'ОТПУСКАЙ', tutResume: 'ДЕРЖИ, чтобы продолжить',
       tipMiss: 'Отпускай, когда линия смотрит в следующую щель.', tipBurn: 'Красная линия — срок лазера. Отпусти раньше.', tipEject: 'Отпусти до красной черты!',
+      tipDrift: 'Если щель движется, целься в\u00A0жёлтую\u00A0полосу.', tipHold: 'Зажми снова перед следующей\u00A0стеной.',
       ngMoved: 'NEON GLIDE теперь LATCHLINE. Серия сохранена.',
       install: '📲 Установить как приложение',
       cleared: '🏁 RUN {n} ПРОЙДЕН!',
@@ -2222,7 +2237,9 @@ window.LLCore = (() => {
   let submitScore = 0;                     // 리더보드에 올라가는 공식 점수 (오늘 세 런 최고점의 합)
   let worldTop = 0, worldTopName = '', worldTopLoaded = false;   // 오늘 세계 1위 합계
   // 오늘 최고 도달 게이트 (BEST 깃발) — 런마다 코스가 다르므로 런마다 따로 센다. bestG는 지금 달리는 런의 값 (startGame이 읽는다)
-  function bestGKey(ri) { return 'll-bestg-' + dateStr + '-' + RUNS[ri].key; }
+  // 날짜별 기록 키는 코스 버전으로 끝난다 — 같은 날 코스가 바뀌면(L1 → L2) 옛 코스의 점수·완주·고스트가 새 코스에 섞이지 않는다
+  const VER_TAG = '-' + L.COURSE_VER;
+  function bestGKey(ri) { return 'll-bestg-' + dateStr + '-' + RUNS[ri].key + VER_TAG; }
   let bestG = 0;
 
   // ---------- 오늘의 세 코스 ----------
@@ -2249,7 +2266,7 @@ window.LLCore = (() => {
   // 오늘의 런별 기록. b[i] = 최고 공식 점수, c[i] = 완주 여부, o[i] = 최고 오버드라이브 게이트 수 (순위 미반영).
   // 순위에 올라가는 값은 b의 합이므로 어느 런을 개선해도 총점은 단조 증가한다
   // — 그래서 '개선만 허용'하는 리더보드 규칙이 그대로 통한다.
-  const RUN_KEY = 'll-runs-' + dateStr;
+  const RUN_KEY = 'll-runs-' + dateStr + VER_TAG;
   let runBest = [], runClear = [], runOver = [];
   for (let i = 0; i < RUN_N; i++) { runBest.push(0); runClear.push(false); runOver.push(0); }
   try {
@@ -2270,10 +2287,10 @@ window.LLCore = (() => {
     return runIdx;
   }
 
-  // 런별 베스트 리플레이 로그 (명세 14.1·15.1): 'L1.' + hash6 + ':' + base64url 로그, 그 공식 점수.
+  // 런별 베스트 리플레이 로그 (명세 14.1·15.1): 'L2.' + hash6 + ':' + base64url 로그, 그 공식 점수.
   // 공식 점수가 ll-ghostscore를 넘을 때만 저장한다. 접두사·hash6가 오늘 코스와 다른 로그는 읽을 때 버린다
-  function ghostKey(ri) { return 'll-ghost-' + dateStr + '-' + RUNS[ri].key; }
-  function ghostScoreKey(ri) { return 'll-ghostscore-' + dateStr + '-' + RUNS[ri].key; }
+  function ghostKey(ri) { return 'll-ghost-' + dateStr + '-' + RUNS[ri].key + VER_TAG; }
+  function ghostScoreKey(ri) { return 'll-ghostscore-' + dateStr + '-' + RUNS[ri].key + VER_TAG; }
   function logPrefix() { return L.COURSE_VER + '.' + HASH6 + ':'; }
   function saveBestLog(ri, official, log) {
     if (!(official > 0) || official <= +(LS.get(ghostScoreKey(ri)) || 0)) return;
@@ -2288,7 +2305,7 @@ window.LLCore = (() => {
     const log = v.slice(pre.length), n = L.decodeRun(log, RBUF);
     return n > 0 && L.simulateRun(courses[ri], RBUF, n, RS) >= 0 ? log : '';
   }
-  // 하루 페이로드 'L1.' + hash6 + ':' + r1|r2|r3 (Firebase g · Arcade replay). 저장된 로그가 하나도 없으면 ''
+  // 하루 페이로드 'L2.' + hash6 + ':' + r1|r2|r3 (Firebase g · Arcade replay). 저장된 로그가 하나도 없으면 ''
   function dayLogPayload() {
     const logs = [bestLog(0), bestLog(1), bestLog(2)];
     return logs[0] || logs[1] || logs[2] ? L.dayPayload(logs, HASH6) : '';
@@ -2703,7 +2720,7 @@ window.LLCore = (() => {
   const LB_URL = 'https://neon-glide-6e378-default-rtdb.firebaseio.com/neonglide';
   const LB_NODE = 'll1';
   // ↑ LATCHLINE 전용 노드. 옛 /scores·/v3는 NEON GLIDE 점수라 다른 게임이므로 읽지 않는다.
-  // 코스·점수 규칙이 바뀌면(COURSE_VER·시드 문자열) 이 노드도 함께 올린다
+  // 코스·점수 규칙이 바뀌면(COURSE_VER·시드 문자열) 이 노드도 함께 올린다 (L2는 예외: 이 노드가 아직 공개된 적이 없다)
   // 익명 인증: 사용자는 아무것도 하지 않지만 기기마다 고유 신원이 생겨
   // 이름 도용과 가짜 점수 주입을 막는다 (웹 API 키는 공개용 식별자이며 보안은 DB 규칙이 담당)
   const FB_KEY = 'AIzaSyCTbkVoTWnosOqmH23Ijksq_pT3edeAtXA';
@@ -3375,6 +3392,7 @@ window.LLCore = (() => {
   const TUT_SESSION = !LS.get('ll-tut');                // 이 세션이 첫 세션인가 (사출 팁은 첫 세션에만)
   let tutOn = false, tutT = 0, tutFreeze = false, tutClean = false;
   let ejTipDone = false, ejTipT = 9;
+  let driftTip = false;                                 // RUN 2 1번 벽으로 날아가는 동안의 '노란 띠' 안내 (RUN 2를 한 번 완주할 때까지)
   // 튜토리얼 한 프레임 (입력·진행 전): 정지 여부와 슬로모션 배율
   function tutFrame(dt) {
     tutT += dt;
@@ -3407,7 +3425,7 @@ window.LLCore = (() => {
     ghostOn = ghostLoad(GS, bestLog(ri)); gsEndT = 0;
     gwOn = !!(worldLogs && ghostLoad(GW, worldLogs[ri])); gwEndT = 0;
   }
-  // 1위 고스트 검증 (명세 14.2): 'L1.' + hash6가 오늘 코스와 같고, 세 로그를 다시 돌린 공식 점수 합이 그 행의 s와 같아야 쓴다
+  // 1위 고스트 검증 (명세 14.2): 'L2.' + hash6가 오늘 코스와 같고, 세 로그를 다시 돌린 공식 점수 합이 그 행의 s와 같아야 쓴다
   function validWorldLogs(row) {
     const g = typeof row.g === 'string' ? row.g : '', pre = logPrefix();
     if (!g.startsWith(pre)) return null;
@@ -3646,9 +3664,12 @@ window.LLCore = (() => {
       LS.set(bestGKey(runIdx), String(bestG));
     }
     if (submitScore > 0) saveDay({ s: submitScore, m: medalOfDay(), g: reached, r: runBest.slice() });
-    // 충돌 팁: 튜토리얼 중(2번 게이트를 떠나기 전) · 레이저(연소) · 사출 직후의 충돌 · 그 밖의 벽
+    // 충돌 팁 — 실제로 죽은 이유를 말한다: 튜토리얼 중(2번 게이트를 떠나기 전) · 레이저(연소) · 사출 직후의 충돌 ·
+    // 다시 쥐지 않음(앞 벽을 쥐지 않고 지났거나, 쥐었으면 살았을 스내그 띠에서 코요테가 끝남) · 움직이는 벽 · 그 밖의 벽
     const tip = finished || S.mode !== DEAD ? '' : tutOn ? 'tipMiss'
-      : S.crashKind === L.CR_BURN ? 'tipBurn' : S.ejected ? 'tipEject' : 'tipMiss';
+      : S.crashKind === L.CR_BURN ? 'tipBurn' : S.ejected ? 'tipEject'
+      : S.unl > 0 || S.D === S.pendEnd ? 'tipHold' : L.drifts(C.list[S.k]) ? 'tipDrift' : 'tipMiss';
+    if (finished && runIdx === 1) LS.set('ll-drift', '1');   // RUN 2를 완주한 기기엔 노란 띠 안내 칩을 더 띄우지 않는다
     const stats = 'THREAD ' + S.nThread + ' · STRAIGHT ×' + S.bestStraight + ' · LAST CALL ' + S.nLast + ' · HOT ' + S.nHot + ' · EJECT ' + S.nEject;
     lastRun = { best, reached, isNewBest, official, overdrive, medal, nextCut, finished, stats, tip,
                 run: runIdx, len: C.len, justUnlocked, dayDone, total: submitScore };
@@ -3834,12 +3855,13 @@ window.LLCore = (() => {
       ctx.fillRect(0, 0, 18, Math.max(0, c - h)); ctx.fillRect(0, c + h, 18, Math.max(0, H - c - h));
       ctx.restore();
     }
-    // 레일 (움직이는 슬롯의 이동 범위 base ± (A + h0)) · 끝막이 (base ± A)
+    // 레일 (움직이는 슬롯의 이동 범위 base ± (A + h0)) · 끝막이 (base ± A).
+    // 아직 기다리는 게이트(D < Ds)엔 그리지 않는다 — 레일이 보이면 '지금 움직이는 벽'이다
     ctx.strokeStyle = PAL.ink; ctx.lineWidth = Math.max(1.2, STR_LW * 0.8); ctx.globalAlpha = 0.55;
     ctx.beginPath();
     for (let v = 0; v < nv; v++) {
       const g = C.list[GV_I[v]];
-      if (!(g.A > 0)) continue;
+      if (!(g.A > 0) || Dc < g.Ds) continue;
       const x = GV_X[v];
       ctx.moveTo(x, g.base - g.A - g.h0); ctx.lineTo(x, g.base + g.A + g.h0);
     }
@@ -3849,7 +3871,7 @@ window.LLCore = (() => {
     ctx.beginPath();
     for (let v = 0; v < nv; v++) {
       const g = C.list[GV_I[v]];
-      if (!(g.A > 0)) continue;
+      if (!(g.A > 0) || Dc < g.Ds) continue;
       const x = GV_X[v];
       ctx.rect(x - 11, g.base - g.A - 1.5, 22, 3); ctx.rect(x - 11, g.base + g.A - 1.5, 22, 3);
     }
@@ -3876,7 +3898,7 @@ window.LLCore = (() => {
     for (let v = 0; v < nv; v++) {
       const g = C.list[GV_I[v]];
       const x = GV_X[v], c = GV_C[v], h = GV_H[v];
-      if (g.A > 0) {
+      if (g.A > 0 && Dc >= g.Ds) {
         if (L.slotV(g, Dc) > 0) { const y = c + h + 10; ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 8); ctx.closePath(); }
         else { const y = c - h - 10; ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.lineTo(x, y - 8); ctx.closePath(); }
       }
@@ -3926,6 +3948,7 @@ window.LLCore = (() => {
     for (let v = 0; v < nv; v++) {
       const g = C.list[GV_I[v]];
       if (g.idx !== 1 && g.idx !== C.len) continue;
+      if (g.idx === 1 && L.drifts(g)) continue;           // 움직이는 첫 벽(R2): 노란 띠·레일과 겹치므로 START를 찍지 않는다
       // 위 기둥에 세로 표지 — DOM HUD 아래쪽부터 (HUD_HALF 안이면 더 내린다)
       const x = GV_X[v], top = Math.abs(x - W / 2) < HUD_HALF ? 84 : 20;
       let bot = GV_C[v] - GV_H[v] - 14;
@@ -4030,7 +4053,7 @@ window.LLCore = (() => {
   }
 
   // 7) 가이드 (명세 8.2) — ll-core 함수로 계산, 할당 없음.
-  // 내 줄(전 런) · 착지 틱(R1·R2) · '지금' 색(R1) · 다다음 게이트 속 빈 틱(R1). R3는 레일·끝막이·갈매기표뿐 (Q3)
+  // 내 줄·착지 틱(전 런) · '지금' 색과 다다음 게이트 속 빈 틱(R1·R2). R3는 색 없이 착지 틱까지만
   // 잡혀 있을 때 '지금 떼면?' — 실제로 놓이는 D(1/16 격자)에서 다음 게이트 도착 때의 슬롯 중심·반열림을 RT_Y·RT_H에 두고
   // 결과(2 깨끗 · 1 스내그 · 0 충돌, burnIgnore 반영)를 돌려준다. 가이드와 튜토리얼 슬로모션이 같이 쓴다 (S.k + 1 < C.N일 때만).
   // 연소 방패의 유예가 실려 있으면 다음 게이트의 벽은 강제 잡기라 죽지 않는다 — 충돌 대신 스내그 색으로 보인다
@@ -4056,7 +4079,7 @@ window.LLCore = (() => {
       const e = Math.abs(S.y - tickY);
       outc = e <= tickH - L.SHIP_R ? 2 : (e <= tickH + L.SNAG || S.grace) ? 1 : 0;
     }
-    // 내 줄: 기체에서 화면 오른쪽 끝까지 기체 높이로. R1은 '지금' 색 (실선 코발트 깨끗 · 노란 파선 스내그 · 옅은 점선 충돌)
+    // 내 줄: 기체에서 화면 오른쪽 끝까지 기체 높이로. R1·R2는 '지금' 색 (실선 코발트 깨끗 · 노란 파선 스내그 · 옅은 점선 충돌)
     const x0 = S.x + 16 * MK;
     if (lvl >= 2 && outc >= 0) {
       if (outc === 2) { ctx.strokeStyle = PAL.wall; ctx.lineWidth = 2.5; ctx.setLineDash(NO_DASH); }
@@ -4070,6 +4093,18 @@ window.LLCore = (() => {
       const xg = C.list[tk].G - Dc;
       if (xg > -20 && xg < W + 20) {
         const xb = xg + 18, a = tickH - L.SHIP_R, b = tickH + L.SNAG;
+        // 움직이는 벽: 도착할 때 틈이 올 자리를 벽 위에 노란 띠로 칠한다 — 지금은 막혀 보여도 '노란 곳을 노리면' 들어간다.
+        // 띠의 높이는 깨끗한 통과 폭 그대로. 기다리는 벽은 보이는 틈이 곧 그 자리라 칠하지 않는다
+        // 막힌 벽 위는 선명한 노랑, 이미 열린 틈 안은 옅은 노랑 — 파란 벽이 비쳐 탁해지지 않고, 틈과 레이저 예고도 가리지 않는다
+        const gt = C.list[tk];
+        if (L.drifts(gt)) {
+          const c = L.slotY(gt, Dc), h = L.slotH(gt, Dc), y0 = tickY - a, y1 = tickY + a;
+          const ot = Math.min(y1, Math.max(y0, c - h)), ob = Math.max(y0, Math.min(y1, c + h));   // 띠 안에서 열린 부분
+          ctx.fillStyle = PAL.dot;
+          ctx.fillRect(xg - 9, y0, 18, ot - y0); ctx.fillRect(xg - 9, ob, 18, y1 - ob);
+          ctx.globalAlpha = 0.4; ctx.fillRect(xg - 9, ot, 18, ob - ot);
+          ctx.globalAlpha = 1; ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.strokeRect(xg - 9, tickY - a, 18, 2 * a);
+        }
         ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(xb - 6, tickY - a); ctx.lineTo(xb, tickY - a); ctx.lineTo(xb, tickY + a); ctx.lineTo(xb - 6, tickY + a);
@@ -4083,7 +4118,7 @@ window.LLCore = (() => {
         ctx.beginPath(); ctx.arc(xg, tickY, 6 * MK, 0, 6.283185307179586); ctx.lineWidth = 2; ctx.stroke();
       }
     }
-    // R1: 풀린 채 날 때 다다음 게이트의 빈 틱 (그 게이트 D0에서의 슬롯 중심)
+    // R1·R2: 풀린 채 날 때 다다음 게이트의 빈 틱 (그 게이트 D0에서의 슬롯 중심)
     if (lvl >= 2 && (S.mode === CRUISE || S.mode === DART) && S.k + 1 < C.N) {
       const g2 = C.list[S.k + 1], x2 = g2.G - Dc;
       if (x2 < W + 20) {
@@ -4294,6 +4329,7 @@ window.LLCore = (() => {
         if (L.contactD(S, C) - S.D <= L.camV(C, S.D)) chip(T('tutHold'), x, sy, 1, 0, true, pulseA());   // 2번 게이트 1초 전
       } else if (S.k === 1 && tutClean) chip(T('tutGo'), x, sy, -1, 1, false, 1);
     }
+    if (driftTip && S.k === 0 && S.mode < LATCH) chip(T('tipDrift'), S.x, sy, -1, 1, false, 1);
     if (ejTipT < 1.6) chip(T('tipEject'), x0Tip(), sy, -1, 2, false, REDUCED_MOTION || ((ejTipT * 5) | 0) % 2 === 0 ? 1 : 0.3);
   }
   function x0Tip() { return S.x < 240 ? 240 : S.x; }
@@ -4524,6 +4560,7 @@ window.LLCore = (() => {
     // 첫 판(튜토리얼 키 없음)의 RUN 1은 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다 + 튜토리얼 칩·정지·슬로모션
     L.resetState(S, C, !LS.get('ll-tut') && ri === 0);
     tutOn = S.tut === 1; tutT = 0; tutFreeze = false; tutClean = false; curTs = 1;
+    driftTip = ri === 1 && !LS.get('ll-drift');
     ghostsForRun(ri);                                    // 내 베스트·오늘 1위 고스트를 같은 코스에 싣는다
     resetRunFx();
     trPush(S.D + HX, S.y, 0);                            // 궤적의 출발점 = 순항 중인 기체

@@ -814,13 +814,13 @@ for (const [n, v, t, ok] of rows) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${n.pa
 
 // ---------- 메달 컷 보정 (17.4) ----------
 // 런 비율 = 공식 점수 / refMax, 날짜·런마다 4번 시도 중 최고. 세 런을 모아 분위수를 잡는다.
-// 브론즈 0.02 · 실버 = SAFE σ.06 p75 · 골드 = GREEDY σ.06 p50 · 플래티넘 = 0.85 × LINER σ0 p50. 0.01로 반올림, 0.04 이상 간격으로 엄격히 증가
+// 브론즈 0.02 · 실버 = SAFE σ.06 p50 · 골드 = 0.7 × GREEDY σ.06 p50 · 플래티넘 = 0.85 × LINER σ0 p50. 0.01로 반올림, 0.04 이상 간격으로 엄격히 증가
 {
   const pool = (c) => c.run.flatMap((r) => r.best);
-  const raw = [0.02, quant(pool(cfgOf('SAFE', 0.06)), 0.75), quant(pool(cfgOf('GREEDY', 0.06)), 0.5), 0.85 * quant(pool(cfgOf('LINER', 0)), 0.5)];
+  const raw = [0.02, quant(pool(cfgOf('SAFE', 0.06)), 0.5), 0.7 * quant(pool(cfgOf('GREEDY', 0.06)), 0.5), 0.85 * quant(pool(cfgOf('LINER', 0)), 0.5)];
   const cut = raw.map((x) => Math.round(x * 100) / 100);
   console.log('\nMedal calibration (17.4) — pooled r1–r3 best-of-attempts ratios');
-  console.log(`  raw: bronze 0.02 · silver SAFE σ.06 p75 ${raw[1].toFixed(4)} · gold GREEDY σ.06 p50 ${raw[2].toFixed(4)} · platinum 0.85×LINER σ0 p50 ${raw[3].toFixed(4)}`);
+  console.log(`  raw: bronze 0.02 · silver SAFE σ.06 p50 ${raw[1].toFixed(4)} · gold 0.7×GREEDY σ.06 p50 ${raw[2].toFixed(4)} · platinum 0.85×LINER σ0 p50 ${raw[3].toFixed(4)}`);
   let okCut = true;
   for (let i = 1; i < 4; i++) if (!(cut[i] - cut[i - 1] >= 0.04 - 1e-9)) { okCut = false; fail(`메달 컷 간격 ${cut[i - 1]} → ${cut[i]} < 0.04 (엄격히 증가해야 한다)`); }
   // 새 컷으로 본 봇별 메달 분포 (날짜·런 최고 기록 기준, 완주 못 하면 0)
