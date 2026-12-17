@@ -138,7 +138,7 @@
   #hud #mult-badge.max {
     color: #6fd3bd;
     text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(111, 211, 189, 0.7);
-    animation: maxCycle 0.9s linear infinite;
+    animation: maxCycle 0.9s step-end infinite;   /* 부드럽게 섞으면 달리는 내내 매 프레임 글자를 다시 그린다 */
   }
   @keyframes maxCycle {
     0% { color: #6fd3bd; text-shadow: 0 0 3px rgba(10, 6, 3, 0.95), 0 0 14px rgba(111, 211, 189, 0.7); }
@@ -230,6 +230,7 @@
   }
   #mute:hover { opacity: 1; }
   #pause-btn {
+    color: #fff;
     position: fixed; top: 14px; right: 58px; z-index: 15;
     font-size: 22px; cursor: pointer; opacity: 0.75;
   }
@@ -1047,6 +1048,67 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     return c;
   }
   const GLOW_WARM = makeGlow(255, 217, 160), GLOW_RED = makeGlow(224, 72, 79), GLOW_BRASS = makeGlow(231, 194, 122);
+  // 코스마다 다른 방: 호박색 등불 → 녹청 낀 새벽 → 붉은 벨벳
+  const SCENES = [
+    { sky: ['#2c1c0e', '#1b1009', '#0d0704'], lamp: 'rgba(190,118,48,0.36)', metal: ['#c99a4e', '#5f4019'] },
+    { sky: ['#10261f', '#0b1814', '#060c0a'], lamp: 'rgba(70,160,134,0.30)', metal: ['#86a78f', '#2c4a40'] },
+    { sky: ['#330f12', '#1e090b', '#0d0405'], lamp: 'rgba(205,62,54,0.30)', metal: ['#d08a5a', '#5c2218'] },
+  ];
+  let scene = SCENES[0];
+  // 오르골의 속: 맞물려 도는 톱니바퀴 셋과, 아래로 흘러가는 원통의 핀. 한 번 구워 두고 돌려 붙이기만 한다.
+  // [가로, 세로, 반지름, 이의 수, 도는 쪽, 처음 각] — 이의 크기(반지름÷이의 수)가 모두 같아야 맞물린다
+  const GEARS = [[1010, 170, 252, 36, 1, 0], [701, 360, 112, 16, -1, 0.2], [214, 92, 182, 26, 1, 0.1]];
+  const gearCan = [], pinCan = document.createElement('canvas'), PIN_W = 1260, PIN_H = 96;
+  function bakeMachine(u) {
+    GEARS.forEach(([, , R, N], gi) => {
+      const c = gearCan[gi] || (gearCan[gi] = document.createElement('canvas')), q = Math.max(2, Math.ceil((R + 14) * 2 * u));
+      c.width = c.height = q;
+      const x = c.getContext('2d'); x.scale(u, u); x.translate(R + 14, R + 14);
+      const g = x.createLinearGradient(-R, -R, R, R); g.addColorStop(0, scene.metal[0]); g.addColorStop(1, scene.metal[1]);
+      x.fillStyle = g; x.beginPath();
+      for (let i = 0; i < N; i++) {
+        const a = i / N * Math.PI * 2, w = Math.PI / N;
+        for (const [f, rr] of [[-0.52, R - 9], [-0.26, R + 9], [0.26, R + 9], [0.52, R - 9]]) x.lineTo(Math.cos(a + w * f * 1.9) * rr, Math.sin(a + w * f * 1.9) * rr);
+      }
+      x.closePath();
+      const n = R > 200 ? 6 : 5, r0 = R * 0.26, r1 = R * 0.8;            // 바큇살 사이의 창
+      for (let i = 0; i < n; i++) {
+        const a0 = (i + 0.1) / n * Math.PI * 2, a1 = (i + 0.9) / n * Math.PI * 2;
+        x.moveTo(Math.cos(a0) * r1, Math.sin(a0) * r1); x.arc(0, 0, r1, a0, a1); x.arc(0, 0, r0, a1 - 0.06, a0 + 0.06, true); x.closePath();
+      }
+      x.moveTo(R * 0.09, 0); x.arc(0, 0, R * 0.09, 0, 7);
+      x.fill('evenodd');
+      x.strokeStyle = scene.metal[0]; x.globalAlpha = 0.5; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, R * 0.88, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, R * 0.18, 0, 7); x.stroke();
+    });
+    pinCan.width = Math.max(2, Math.round(PIN_W * u)); pinCan.height = Math.max(2, Math.round(PIN_H * u));
+    const x = pinCan.getContext('2d'); x.scale(pinCan.width / PIN_W, u);
+    const b = x.createLinearGradient(0, 0, 0, PIN_H); b.addColorStop(0, scene.metal[1]); b.addColorStop(0.3, scene.metal[0]); b.addColorStop(1, scene.metal[1]);
+    x.globalAlpha = 0.55; x.fillStyle = b; x.fillRect(0, 0, PIN_W, PIN_H);
+    for (let c = 0; c < PIN_W / 30; c++) for (let row = 0; row < 6; row++) {
+      if (((Math.imul(c * 7 + row + 3, 2654435761) >>> 24) & 255) > 92) continue;
+      const px = c * 30 + 15, py = 11 + row * 15;
+      x.globalAlpha = 0.6; x.fillStyle = '#000'; x.beginPath(); x.arc(px + 1.5, py + 2, 3.6, 0, 7); x.fill();
+      x.globalAlpha = 0.95; x.fillStyle = scene.metal[0]; x.beginPath(); x.arc(px, py, 3, 0, 7); x.fill();
+    }
+  }
+  function drawMachine(scroll) {
+    ctx.globalAlpha = 0.2;
+    for (let i = lite() ? 1 : 0; i < GEARS.length; i++) {
+      const g = GEARS[i], R = g[2] + 14;
+      ctx.save(); ctx.translate(g[0], g[1]); ctx.rotate(g[5] + g[4] * scroll * 0.1 / g[2]);
+      ctx.drawImage(gearCan[i], -R, -R, 2 * R, 2 * R); ctx.restore();
+    }
+    // 원통은 화면 너비 전체로 — 레터박스에서도 끊기지 않게
+    ctx.globalAlpha = 0.3;
+    // 기기 픽셀의 정수 자리에 붙인다 — 소수 자리면 두 장이 겹친 곳에 세로선이 보였다
+    const w = pinCan.width, y = Math.round((voffY + (H - PIN_H + 6) * vscale) * DPR);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let x = -Math.round(((scroll * 0.4 * vscale * DPR) % w + w) % w); x < canvas.width; x += w) ctx.drawImage(pinCan, x, y);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  // 화질 배율. 기기가 버거워하면 스스로 낮춘다 (아래 tuneQuality)
+  let quality = 1;
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 1.25);   // 픽셀 수를 줄여 렌더 부담 완화
     // 터치 기기 + 세로 화면이면 회전 (전체화면 가로 잠금이 걸리면 화면이 가로가 되어 자동 해제)
@@ -1055,6 +1117,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 회전 시 게임의 화면 폭·높이는 물리 화면의 높이·폭
     cssW = rotated ? window.innerHeight : window.innerWidth;
     cssH = rotated ? window.innerWidth : window.innerHeight;
+    // 그리는 점은 210만 개(1920×1080)까지만. 넓은 모니터에서 400만 개씩 넘기면 그래픽 장치가 막혀
+    // 화면이 0.1~1초씩 통째로 멈추는 일이 잦았다. 모자란 만큼은 브라우저가 늘려 보여 준다.
+    DPR *= Math.min(1, Math.sqrt(2.1e6 / Math.max(1, cssW * cssH * DPR * DPR))) * quality;
     canvas.width = Math.round(cssW * DPR); canvas.height = Math.round(cssH * DPR);
     canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
     W = VW; H = VH;
@@ -1084,16 +1149,17 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     const bw = Math.max(1, canvas.width), bh = Math.max(1, canvas.height);
     bgCan.width = bw; bgCan.height = bh;
     const lg = bgCtx.createLinearGradient(0, 0, 0, bh);
-    lg.addColorStop(0, PAL.bg0); lg.addColorStop(0.55, PAL.bg1); lg.addColorStop(1, PAL.bg2);
+    lg.addColorStop(0, scene.sky[0]); lg.addColorStop(0.55, scene.sky[1]); lg.addColorStop(1, scene.sky[2]);
     bgCtx.fillStyle = lg;
     bgCtx.fillRect(0, 0, bw, bh);
     // 가운데 위쪽에 등잔불 같은 아주 옅은 온기, 바깥으로 갈수록 어둡게
     const vg = bgCtx.createRadialGradient(bw * 0.5, bh * 0.42, Math.min(bw, bh) * 0.1, bw * 0.5, bh * 0.5, Math.hypot(bw, bh) * 0.62);
-    vg.addColorStop(0, 'rgba(92,58,28,0.20)');
+    vg.addColorStop(0, scene.lamp);
     vg.addColorStop(0.45, 'rgba(0,0,0,0)');
     vg.addColorStop(1, 'rgba(3,2,1,0.62)');
     bgCtx.fillStyle = vg;
     bgCtx.fillRect(0, 0, bw, bh);
+    bakeMachine(Math.max(0.05, vscale * DPR));
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   window.addEventListener('resize', resize);
@@ -1146,10 +1212,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 프레임과 프레임 사이에 눌렀다 뗀 탭은 update()가 영영 못 본다 — 최소 상승 시간을 보장한다
   const HOLD_MIN = 0.09;
   let holdMin = 0;
-  // 누르는 순간의 낙하 속도 상한. 전속 낙하(370) 중의 보통 클릭(60~90ms)은 하강을 멈추는 데 다 쓰여
-  // 0~2px밖에 못 떴다 — 신호는 들어갔는데 눈에는 '클릭이 안 먹은 순간'이었고, 그대로 떨어져 죽었다.
-  // 누르면 먼저 이 속도까지 바로 줄여서, 얼마나 빨리 떨어지던 중이든 클릭 한 번이 눈에 보이게 한다.
-  const PRESS_VY = 120;
+  // 누르는 순간 곧바로 이 속도로 떠오른다. 예전에는 낙하 속도의 상한(아래로 120)이라, 빨리 떨어지던 중의 짧은 클릭은
+  // 72번 재면 72번 모두 12px만 떴다 — 신호는 들어갔는데 눈에는 '클릭이 안 먹은' 것이었고, 그대로 떨어져 죽었다.
+  // 이제 얼마나 빨리 떨어지던 중이든 클릭 한 번이 피크 높이의 한 배 반(약 38px)을 올린다.
+  const PRESS_VY = -170, PRESS_FX = 0.28;
+  let pressFx = 0;                         // 누른 순간 피크에서 퍼지는 고리 (남은 시간)
   // 상승 입력은 마우스·키·터치를 따로 기억해 합친다. 예전엔 holding 하나를 함께 써서,
   // 하나를 떼면 아직 누르고 있는 다른 하나까지 꺼졌다 (Space를 누른 채 클릭했다 떼면 추락).
   let mouseRise = false, keyRise = 0, touchRise = false;   // keyRise: Space 1 | W 2
@@ -1158,6 +1225,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (on && !holding) {
       holdMin = HOLD_MIN;
       if (player.vy > PRESS_VY) player.vy = PRESS_VY;
+      pressFx = PRESS_FX;
     }
     holding = on;
   }
@@ -1720,6 +1788,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
   function reset(ri) {
     runIdx = ri;
+    if (scene !== SCENES[ri]) { scene = SCENES[ri]; resize(); }
+    pressFx = 0; calm = 0;
     CUR = RUNS[ri];
     course = courses[ri];
     coursePar = coursePars[ri];
@@ -2469,7 +2539,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const pauseBtn = document.getElementById('pause-btn');
   function togglePause() {
     if (state === 'play') state = 'paused';
-    else if (state === 'paused') state = 'play';
+    else if (state === 'paused') { state = 'play'; calm = CALM; }
     pauseBtn.textContent = state === 'paused' ? '▶' : '⏸';
   }
   pauseBtn.addEventListener('pointerdown', e => e.stopPropagation());
@@ -2526,13 +2596,36 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     dtDebt -= pay;
     return Math.min(dt + pay, 0.033);
   }
+  // 기기가 버거워하면 한 단계씩 가볍게 그린다 (1 → 0.8 → 0.64, 첫 단계부터 빛 번짐 같은 꾸밈도 뺀다). 2초마다 본다.
+  //  - 늦는 프레임이 4%를 넘거나  - 늘 느리게(초당 42장 아래) 그려질 때.
+  // 낮춰도 나아지지 않으면 화면 자체가 느린 것(30Hz 모니터 등)이니 되돌리고 그만둔다.
+  let qN = 0, qLate = 0, qSum = 0, qAvg0 = 0, qLate0 = 0, qDone = false;
+  const lite = () => quality < 1;
+  const CALM = 0.6;
+  let calm = 0;                            // 천천히 되살아나는 남은 시간
+  function tuneQuality(raw) {
+    if (qDone || state !== 'play' || !(raw > 0) || raw > 0.25) return;
+    qN++; qSum += raw; if (raw > frameEst * 1.5) qLate++;
+    if (qSum < 2) return;
+    const avg = qSum / qN, late = qLate / qN;
+    if (qAvg0 && avg > qAvg0 * 0.93 && late > qLate0 * 0.7) { quality = Math.min(1, quality / 0.8); qDone = true; resize(); }
+    else if (late > 0.04 || avg > 0.024) {
+      if (quality > 0.65) { qAvg0 = avg; qLate0 = late; quality *= 0.8; resize(); } else qDone = true;
+    } else qAvg0 = 0;
+    qN = qLate = 0; qSum = 0;
+  }
   // 한 프레임이 예외로 끊겨도 다음 프레임 예약은 반드시 한다 — 예전엔 draw()의 예외 한 번(예: 숨은 iframe에서
   // 크기 0인 캔버스)으로 requestAnimationFrame까지 가지 못해, 화면이 다시 커져도 게임이 영영 멈춰 있었다.
   function loop(t) {
     try { frame(t); } finally { requestAnimationFrame(loop); }
   }
   function frame(t) {
-    const dt = smoothDt((t - lastT) / 1000);
+    const raw = (t - lastT) / 1000, dt = smoothDt(raw);
+    tuneQuality(raw);
+    // 화면이 멈칫한 뒤(0.12초 넘게)에는 잠깐 천천히 다시 움직인다 — 멈춘 사이 못 본 만큼 반응할 틈을 준다
+    if (raw > 0.12 && state === 'play') calm = CALM;
+    const slow = calm > 0 ? 1 - 0.7 * (calm / CALM) : 1;
+    if (calm > 0) calm -= Math.min(raw, 0.033);
     lastT = t;
     if (chromeOff !== (state === 'play')) {
       chromeOff = state === 'play';
@@ -2541,7 +2634,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 죽은 뒤에도 흔들림과 파편은 마저 가라앉힌다 — update()가 멈춰 shakeT가 0.35에 굳으면 게임오버 화면 뒤에서
     // 필드가 끝없이 떨렸다. 일시정지는 그대로 얼려 둔다.
     if (state === 'over' || state === 'idle') stepFx(dt);
-    if (state === 'play') update(dt);
+    if (state === 'play') update(dt * slow);
     draw(t / 1000);
   }
 
@@ -2783,6 +2876,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       }
     }
     if (shakeT > 0) shakeT -= dt;
+    if (pressFx > 0) pressFx -= dt;
   }
 
   // 방패(×10)로 벽·켜진 댐퍼를 뚫고 살아남은 게이트: 그때까지 잰 결과를 버리고 가장 가까운 통로의 빈 통과로 굳힌다.
@@ -3073,7 +3167,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 2) 가상 해상도 변환 적용 (플레이 필드를 화면 중앙에 스케일)
     ctx.setTransform(DPR * vscale, 0, 0, DPR * vscale, DPR * voffX, DPR * voffY);
     ctx.save();
-    if (shakeT > 0) ctx.translate((Math.random() - .5) * shakeT * 30, (Math.random() - .5) * shakeT * 30);
+    // 흔들림은 잦아드는 물결로 — 프레임마다 무작위 자리로 튀면 화면이 끊기는 것처럼 보였다
+    if (shakeT > 0) ctx.translate(Math.sin(t * 61) * shakeT * 20, Math.cos(t * 47) * shakeT * 20);
+
+    drawMachine(scroll);
 
     // 나뭇결: 길고 옅은 물결 12개를 한 번의 stroke로. 코스 스크롤의 1/4로 흘러가 멀리 있는 판처럼 보인다.
     // 가는 선(2px)으로 그리면 끝이 뚝 끊긴 머리카락·긁힘처럼 보이고 폰에선 줄보다 굵었다 — 넓고 옅은 띠로,
@@ -3466,17 +3563,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       // ×5~×9는 일렁이는 금빛, 방패가 있는 ×10에서만 배음 색이 꼬리에 실린다 — 점마다 태어난 박의 배음 색(p.c)을
       // 지니고 흘러가므로 한두 개의 긴 색 띠가 된다 (예전처럼 점 4개마다 색을 돌리면 무지개 줄무늬로 읽혔다).
       // 피크 바로 뒤(15px 안)는 비워 둔다 — 꼬리가 피크 모양을 덮어 뭉개지 않게.
+      // 점을 늘어놓는 대신 이어진 줄로 긋는다 — 빠를 때 점 사이가 벌어져 뚝뚝 끊겨 보이던 게 사라진다.
       const baseCol = HARM_COL[lastN];
-      for (let i = tlen - 1; i > 0; i--) {
-        const p = player.trail[i];
+      for (let i = tlen - 1; i > 1; i--) {
+        const p = player.trail[i], q = player.trail[i - 1];
         if (p.x > player.x - 15) continue;
         const f = 1 - i / tlen;
-        ctx.globalAlpha = f * (maxMode ? 0.8 : 0.5);
-        ctx.fillStyle = maxMode ? HARM_COL[p.c]
+        ctx.globalAlpha = f * (maxMode ? 0.8 : 0.55);
+        ctx.strokeStyle = maxMode ? HARM_COL[p.c]
           : (fever ? GOLD[Math.round(12 + Math.sin(t * 3 + i * 0.25) * 12)] : baseCol);
-        ctx.beginPath(); ctx.arc(p.x, p.y, (maxMode ? 6 : 4.5) * f + 1, 0, 7); ctx.fill();
+        ctx.lineWidth = (maxMode ? 12 : 9) * f + 1;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(Math.min(q.x, player.x - 15), q.y); ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      // 누른 순간 퍼지는 고리 — 클릭이 들어갔다는 걸 눈으로 바로 알 수 있게
+      if (pressFx > 0 && state === 'play') {
+        const f = pressFx / PRESS_FX;
+        ctx.globalAlpha = 0.75 * f; ctx.strokeStyle = PAL.ivory; ctx.lineWidth = 1 + 3 * f;
+        ctx.beginPath(); ctx.arc(player.x, player.y, 18 + 26 * (1 - f), 0, 7); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       // 방패 발동 직후: 금색 보호막 링 점멸
       if (invulnT > 0 && state === 'play') {
         ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 25);
@@ -4000,6 +4106,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
+  // 그림 글자(🛡 🏁 ★)는 처음 쓰는 순간 글꼴을 읽느라 한 프레임이 멈칫한다 — 달리기 전에 한 번씩 그려 둔다
+  setTimeout(() => {
+    const x = document.createElement('canvas').getContext('2d');
+    for (const f of [FONT_POP, FONT_BANNER]) { x.font = f; x.fillText('🛡🚩🏁⏱★♪−×+0123456789 OCTAVEFIFTHGOLDTHREADBOOST', 0, 40); }
+  }, 300);
   requestAnimationFrame(t => { lastT = t; requestAnimationFrame(loop); });
 })();
 </script>
