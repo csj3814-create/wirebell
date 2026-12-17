@@ -2539,7 +2539,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const pauseBtn = document.getElementById('pause-btn');
   function togglePause() {
     if (state === 'play') state = 'paused';
-    else if (state === 'paused') { state = 'play'; calm = CALM; }
+    else if (state === 'paused') {
+      state = 'play';
+      // 멈췄다 풀기를 되풀이해 줄곧 느리게 나는 일이 없게, 5초에 한 번만
+      if (performance.now() - calmAt > 5000) { calm = CALM; calmAt = performance.now(); }
+    }
     pauseBtn.textContent = state === 'paused' ? '▶' : '⏸';
   }
   pauseBtn.addEventListener('pointerdown', e => e.stopPropagation());
@@ -2602,13 +2606,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let qN = 0, qLate = 0, qSum = 0, qAvg0 = 0, qLate0 = 0, qDone = false;
   const lite = () => quality < 1;
   const CALM = 0.6;
-  let calm = 0;                            // 천천히 되살아나는 남은 시간
+  let calm = 0, calmAt = -1e9;             // 천천히 되살아나는 남은 시간, 멈춤을 풀며 마지막으로 쓴 때
   function tuneQuality(raw) {
     if (qDone || state !== 'play' || !(raw > 0) || raw > 0.25) return;
     qN++; qSum += raw; if (raw > frameEst * 1.5) qLate++;
     if (qSum < 2) return;
     const avg = qSum / qN, late = qLate / qN;
-    if (qAvg0 && avg > qAvg0 * 0.93 && late > qLate0 * 0.7) { quality = Math.min(1, quality / 0.8); qDone = true; resize(); }
+    if (qAvg0 && avg > qAvg0 * 0.93 && late >= qLate0 * 0.7) { quality = Math.min(1, quality / 0.8); qDone = true; resize(); }
     else if (late > 0.04 || avg > 0.024) {
       if (quality > 0.65) { qAvg0 = avg; qLate0 = late; quality *= 0.8; resize(); } else qDone = true;
     } else qAvg0 = 0;
