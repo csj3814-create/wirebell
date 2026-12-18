@@ -72,6 +72,10 @@
     overscroll-behavior: contain;
   }
   .overlay.hidden { display: none; }
+  #diag { position: fixed; left: 8px; bottom: 8px; z-index: 40; max-width: min(640px, 92vw); padding: 8px 10px; border-radius: 8px;
+    background: rgba(0,0,0,.78); color: #e8f6ff; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap;
+    pointer-events: none; }
+  #diag.hidden { display: none; }
   /* 세로 가운데 정렬은 위아래 빈 막대 둘로 한다 — justify-content: center는 내용이 넘치면 위쪽(워드마크)을
      스크롤로도 닿을 수 없게 잘라 버린다. 막대는 남는 공간만 나눠 갖고, 넘치면 0이 되어 위에서부터 스크롤된다 */
   .overlay::before, .overlay::after { content: ''; flex: 1 0 0; }
@@ -675,6 +679,7 @@
 <div id="rotator">
 <canvas id="game"></canvas>
 <div id="hud"><span id="score-live"></span><span id="mult-badge"></span><span id="gate-badge"></span></div>
+<div id="diag" class="hidden" aria-hidden="true"></div>
 <div id="pause-btn" title="Pause">⏸</div>
 <div id="mute">🔊</div>
 <button id="fs-btn" title="Fullscreen">⛶</button>
@@ -2989,7 +2994,7 @@ window.LLCore = (() => {
   function edge(ts) {                                    // pointer/key 핸들러에서 held 변화가 있을 때만
     const h = physHeld(); if (h === lastPhys) return; lastPhys = h;
     if (Math.abs(ts - performance.now()) > 1000) ts = performance.now();   // 옛 Safari epoch 방어
-    if (state === 'play' && iqLen < IQ_N) { const k = (iqA + iqLen++) % IQ_N; IQ_TS[k] = ts; IQ_K[k] = h ? 1 : 0; }
+    if (state === 'play' && iqLen < IQ_N) { const k = (iqA + iqLen++) % IQ_N; IQ_TS[k] = ts; IQ_K[k] = h ? 1 : 0; if (h) diagEdges++; }
     if (h && state === 'play') sfxArm();                // 핸들러 안에서 바로 '딸깍' — 소리 지연 최소
   }
   // 쌓인 입력을 지금 D에 한꺼번에 넣는다 (일시정지 직전) — 멈추기 전에 일어난 입력이 사라지지 않게
@@ -3010,7 +3015,12 @@ window.LLCore = (() => {
     if (state !== 'play' && state !== 'paused') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;   // 마우스는 왼쪽 버튼만 (오른쪽 브레이크는 없앴다)
     e.preventDefault();
-    if (ptrs.has(e.pointerId)) return;
+    if (ptrs.has(e.pointerId)) {
+      // 마우스가 이미 눌린 줄 알고 있는데 새 누름이 왔다면 앞의 손 뗌(pointerup)을 놓친 것이다.
+      // 그대로 두면 이 누름은 통째로 버려진다 — 앞의 누름을 먼저 떼고 새 누름으로 받는다
+      if (e.pointerType !== 'mouse') return;
+      ptrs.delete(e.pointerId); edge(e.timeStamp); diagMissedUp();
+    }
     ptrs.add(e.pointerId);
     ptrTouch = e.pointerType === 'touch';                  // 진동은 터치로 누를 때만
     if (state === 'paused' && !resumeFromPress()) { lastPhys = physHeld(); return; }
@@ -3020,8 +3030,110 @@ window.LLCore = (() => {
     if (!ptrs.delete(e.pointerId)) return;
     edge(e.timeStamp);
   }
+
+  // ---------- 입력 진단 (I 키로 켜고 끔) ----------
+  // 클릭이 '안 먹었다'고 느낄 때 어디서 사라졌는지 가린다: 브라우저가 누름을 보냈나 · 게임이 받았나.
+  // 기록은 늘 가볍게 남기고, 켜면 화면 왼쪽 아래에 보여 준다. 켜기 전엔 아무것도 안 보인다.
+  const diagEl = document.getElementById('diag');
+  const DIAG_KEY = 'll-diag';
+  let diagOn = /diag/.test(location.hash) || (() => { try { return localStorage.getItem(DIAG_KEY) === '1'; } catch (_) { return false; } })();
+  let diagEdges = 0, diagT0 = performance.now(), diagDirty = true, diagShownAt = 0;
+  const DG = {};
+  const diagLog = [], diagWatch = [];
+  const MODE_KO = ['순항', '날아감', '잡힘', '대기', '부서짐', '완주'];
+  function diagReset() {
+    Object.assign(DG, { down: 0, took: 0, ignored: 0, gaps: 0, blur: 0, ghost: 0, missed: 0 });
+    diagLog.length = 0; diagWatch.length = 0; diagT0 = performance.now(); diagDirty = true;
+  }
+  diagReset();
+  const dts = () => ((performance.now() - diagT0) / 1000).toFixed(2).padStart(6);
+  function dlog(s) { diagLog.push(s); if (diagLog.length > 80) diagLog.shift(); diagDirty = true; }
+  function diagWhat(e) {
+    if (e.pointerType !== 'mouse') return `${e.pointerType || '?'}#${e.pointerId}`;
+    return `마우스 ${['왼쪽', '가운데', '오른쪽'][e.button] || ('버튼' + e.button)} b=${e.buttons}`;
+  }
+  let dgPre = null, lastDownT = -1e9, downsSinceClick = 0;
+  function diagPre(e) {
+    lastDownT = performance.now(); downsSinceClick++;
+    dgPre = { state, edges: diagEdges, held: ptrs.has(e.pointerId), mode: S ? S.mode : -1, focus: document.hasFocus() };
+  }
+  function diagPost(e) {
+    const p = dgPre; dgPre = null;
+    if (!p || (p.state !== 'play' && p.state !== 'paused')) return;     // 메뉴의 누름은 세지 않는다
+    const what = diagWhat(e), at = dts();
+    if (chromeHit(e)) { dlog(`${at} 누름 ${what} → 구석 버튼(${e.target.id || e.target.tagName}) — 게임 입력 아님`); return; }
+    DG.down++;
+    const note = (p.state === 'paused' ? ' (멈춤 풀림)' : '') + (p.focus ? '' : ' (창 포커스 없음)');
+    if (diagEdges > p.edges) {
+      DG.took++;
+      diagWatch.push({ at, what: what + note, mode0: p.mode, left: 0.4 });
+      return;
+    }
+    DG.ignored++;
+    let why = '알 수 없음';
+    if (e.pointerType === 'mouse' && e.button !== 0) why = '왼쪽 버튼이 아님';
+    else if (p.state === 'paused') why = '멈춘 상태라 재개만 함';
+    else if (p.held) why = '이미 누르고 있던 중';
+    else if (keyHeld) why = '키를 누르고 있던 중';
+    else if (state !== 'play') why = `상태 ${state}`;
+    else if (iqLen >= IQ_N) why = '입력 대기열이 꽉 참';
+    dlog(`${at} 누름 ${what}${note} → 잡기로 안 받음: ${why}`);
+  }
+  function diagTick(dt) {
+    for (let i = diagWatch.length - 1; i >= 0; i--) {
+      const w = diagWatch[i];
+      w.left -= dt;
+      if (w.left > 0 && S.mode < DEAD) continue;
+      dlog(`${w.at} 누름 ${w.what} → 받음 (그때 ${MODE_KO[w.mode0] || '?'} → 0.4초 뒤 ${MODE_KO[S.mode] || '?'})`);
+      diagWatch.splice(i, 1);
+    }
+  }
+  function diagMissedUp() { DG.missed++; dlog(`${dts()} 앞 클릭의 손 뗌이 안 와서 눌린 채였음 → 새 누름으로 받음`); }
+  function diagFrame(raw) {
+    if (state === 'play') {
+      if (raw > 0.08 && raw < 5) { DG.gaps++; dlog(`${dts()} 화면 멈춤 ${Math.round(raw * 1000)}ms`); }
+      diagTick(Math.min(raw, 0.1));
+    }
+    diagRender();
+  }
+  function diagRender() {
+    if (!diagOn) { if (!diagEl.classList.contains('hidden')) diagEl.classList.add('hidden'); return; }
+    const now = performance.now();
+    if (!diagDirty || now - diagShownAt < 200) return;
+    diagDirty = false; diagShownAt = now;
+    diagEl.classList.remove('hidden');
+    const env = `${innerWidth}×${innerHeight} · 배율 ${devicePixelRatio} · ${window.top !== window.self ? '다른 페이지 안(iframe)' : '단독 페이지'} · 터치점 ${navigator.maxTouchPoints || 0}`;
+    const lines = state === 'play' || state === 'paused' ? diagLog.slice(-8) : diagLog.slice(-22);
+    diagEl.textContent =
+      `입력 진단 (I 키로 끄기) · 이번 판\n` +
+      `누름 ${DG.down} · 받음 ${DG.took} · 잡기로 안 받음 ${DG.ignored}\n` +
+      `화면 멈춤 ${DG.gaps} · 창 포커스 잃음 ${DG.blur} · 누름 없이 온 클릭 ${DG.ghost} · 놓친 손 뗌 ${DG.missed}\n` +
+      `${env}\n` + (lines.length ? '— 최근 —\n' + lines.join('\n') : '— 아직 기록 없음 —');
+  }
+  function diagToggle() {
+    diagOn = !diagOn;
+    try { localStorage.setItem(DIAG_KEY, diagOn ? '1' : '0'); } catch (_) {}
+    diagDirty = true; diagRender();
+  }
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'KeyI' || e.repeat || e.target === lbName) return;
+    diagToggle();
+  });
+  window.addEventListener('blur', () => { if (state === 'play') { DG.blur++; dlog(`${dts()} 창이 포커스를 잃음 → 자동 일시정지`); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') dlog(`${dts()} 탭이 가려짐 → 자동 일시정지`); });
+  // 누름(pointerdown) 없이 click만 오면, 브라우저가 누름을 다른 곳으로 보냈거나 빼먹은 것이다
+  window.addEventListener('click', () => {
+    if (state === 'play' && downsSinceClick === 0) { DG.ghost++; dlog(`${dts()} 누름 없이 click만 옴`); }
+    downsSinceClick = 0;
+  }, true);
+  // pointerdown을 막으면 mousedown은 오지 않는다. 달리는 중에 mousedown이 왔다면 pointerdown이 빠진 것이다
+  window.addEventListener('mousedown', e => {
+    if (state === 'play' && performance.now() - lastDownT > 60) { DG.ghost++; dlog(`${dts()} mousedown만 옴 (pointerdown 없음) 버튼 ${e.button}`); }
+  }, true);
   // 캡처 단계 — 중간의 어떤 요소도 입력을 가로채지 못하게
+  window.addEventListener('pointerdown', diagPre, true);   // 진단: 누르기 전 상태
   window.addEventListener('pointerdown', onPtrDown, true);
+  window.addEventListener('pointerdown', diagPost, true);  // 진단: 받았는지
   window.addEventListener('pointerup', onPtrUp, true);
   window.addEventListener('pointercancel', onPtrUp, true);
   window.addEventListener('contextmenu', e => { if (state === 'play' || state === 'paused') e.preventDefault(); });
@@ -3330,6 +3442,7 @@ window.LLCore = (() => {
       fpsNext = Math.max(fpsNext + FPS_STEP, t);
     }
     const p0 = DEV ? performance.now() : 0;
+    diagFrame((t - lastT) / 1000);
     const dt = smoothDt((t - lastT) / 1000);
     lastT = t;
     wPrev = wNow; wNow = t;                              // 입력 타임스탬프 → D 보간의 기준 (rAF 시각)
@@ -3521,6 +3634,9 @@ window.LLCore = (() => {
   // ---------- 런 끝 (충돌 · 오버드라이브 끝까지) ----------
   // WIREBELL의 die()에서 이어하기를 뺀 것: 바로 게임오버로 간다. 파편·흔들림은 루프가 마저 가라앉힌다
   function endRun() {
+    for (const w of diagWatch) dlog(`${w.at} 누름 ${w.what} → 받음 (그때 ${MODE_KO[w.mode0] || '?'} → 판 끝)`);
+    diagWatch.length = 0;
+    dlog(`${dts()} 판 끝 — ${MODE_KO[S.mode] || '?'}`);
     state = 'over';
     finishOver();
   }
@@ -4564,6 +4680,7 @@ window.LLCore = (() => {
     if (dayStale()) { rollover(); return; }               // 자정을 넘긴 페이지: 어제 코스로 새 런을 시작하지 않고 새 날로 다시 뜬다
     if (typeof ri !== 'number') ri = nextRun();
     if (!runUnlocked(ri)) return;
+    diagReset();
     ensureAudio();
     runIdx = ri;
     bestG = +(LS.get(bestGKey(ri)) || 0);
