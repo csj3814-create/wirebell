@@ -1,0 +1,67 @@
+# Daily Arcade build: every change to the game on main is built with scripts/make-arcade-build.ps1,
+# uploaded to Daily Arcade with an API key and sent to review. The owner approves it at
+# https://game.habitschool.kr/admin/review, and only then do players get it.
+# Without the DAILYARCADE_API_KEY secret (a key from /studio/keys, added in this repo's
+# Settings > Secrets and variables > Actions) the job only builds and keeps the zip as an artifact.
+name: Arcade build
+
+on:
+  push:
+    branches: [main, ci/arcade-upload]
+    paths: [index.html, scripts/make-arcade-build.ps1, .github/workflows/arcade.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arcade-build
+  cancel-in-progress: false
+
+jobs:
+  arcade:
+    runs-on: windows-latest
+    env:
+      HAS_KEY: ${{ secrets.DAILYARCADE_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the Arcade version
+        shell: pwsh
+        run: ./scripts/make-arcade-build.ps1
+
+      - name: Zip it
+        shell: pwsh
+        run: Compress-Archive -Path dist/arcade/* -DestinationPath arcade.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcade-${{ github.sha }}
+          path: arcade.zip
+          retention-days: 14
+
+      - name: Upload to Daily Arcade and send to review
+        if: github.ref == 'refs/heads/main' && env.HAS_KEY == 'true'
+        shell: pwsh
+        env:
+          DAILYARCADE_API_KEY: ${{ secrets.DAILYARCADE_API_KEY }}
+        run: |
+          $site = 'https://game.habitschool.kr'
+          $h = @{ Authorization = "Bearer $env:DAILYARCADE_API_KEY" }
+          try {
+            $r = Invoke-RestMethod -Method Post -Uri "$site/v1/games/wirebell/versions" -Headers $h -ContentType 'application/zip' -InFile arcade.zip
+          } catch {
+            # The body carries code, message and fix (and the check report on 422). Never print the key.
+            Write-Host "Upload failed: $($_.Exception.Message)"
+            Write-Host $_.ErrorDetails.Message
+            exit 1
+          }
+          $v = $r.version
+          Write-Host "Uploaded version $v (status $($r.status))"
+          Invoke-RestMethod -Method Post -Uri "$site/v1/games/wirebell/versions/$v/submit" -Headers $h | Out-Null
+          "Version $v of WIREBELL ($env:GITHUB_SHA) is waiting for approval at $site/admin/review" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+
+      - name: Note when nothing was uploaded
+        if: github.ref != 'refs/heads/main' || env.HAS_KEY != 'true'
+        shell: pwsh
+        run: '"Built only (no upload): the zip is in this run''s artifacts." | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY'
