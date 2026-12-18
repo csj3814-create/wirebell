@@ -2552,11 +2552,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let diagEdges = 0, diagT0 = performance.now(), diagDirty = true, diagShownAt = 0;
   const DG = {};
   // 마지막 마우스 신호 · 브라우저가 아는 왼쪽 버튼 상태 (손 뗌·버튼 추적용)
+  let crashAt = -1e9;   // 이번 판에서 부딪힌 시각 (그 뒤에 들어온 누름을 따로 적는다)
   let trLast = null, trBtn = false, trBtnAt = -1e9, trDownAt = 0, trDownOpen = false;
   const trMoves = [];
   const diagLog = [], diagWatch = [];
   function diagReset() {
-    Object.assign(DG, { down: 0, up: 0, flat: 0, ignored: 0, fixed: 0, stale: 0, gaps: 0, blur: 0, ghost: 0, missed: 0, silent: 0, out: 0, cancel: 0 });
+    Object.assign(DG, { down: 0, up: 0, flat: 0, ignored: 0, fixed: 0, stale: 0, gaps: 0, blur: 0, ghost: 0, missed: 0, silent: 0, out: 0, cancel: 0, late: 0, slow: 0, maxLat: 0 });
+    crashAt = -1e9;
     trLast = null; trMoves.length = 0; trDownOpen = false;
     diagLog.length = 0; diagWatch.length = 0; diagT0 = performance.now(); diagDirty = true;
   }
@@ -2579,8 +2581,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (chromeHit(e)) { dlog(`${at} 누름 ${what} → 구석 버튼(${e.target.id || e.target.tagName}) — 게임 입력 아님`); return; }
     DG.down++;
     const fixed = e.pointerType === 'mouse' && e.button === 0 && !(e.buttons & 1);
+    const lat = performance.now() - e.timeStamp;
+    let latNote = '';
+    if (lat >= 0 && lat < 5000) {
+      if (lat > DG.maxLat) DG.maxLat = Math.round(lat);
+      if (lat >= 50) { DG.slow++; latNote = ` (늦게 옴 ${Math.round(lat)}ms)`; }
+    }
     if (fixed) DG.fixed++;
-    const note = (p.state === 'paused' ? ' (멈춤 풀림)' : '') + (fixed ? ' (buttons에 왼쪽이 빠져 와서 보정)' : '') + (p.focus ? '' : ' (창 포커스 없음)');
+    const note = latNote + (p.state === 'paused' ? ' (멈춤 풀림)' : '') + (fixed ? ' (buttons에 왼쪽이 빠져 와서 보정)' : '') + (p.focus ? '' : ' (창 포커스 없음)');
     if (diagEdges > p.edges) {
       diagWatch.push({ at, what: what + note, y0: player.y, minY: player.y, left: 0.35, id: e.pointerId, upAt: 0, t: performance.now() });
       return;
@@ -2599,6 +2607,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function trPlaying() { return state === 'play' || state === 'paused'; }
   window.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse') return;
+    if (state !== 'play' && state !== 'paused' && (pressBits(e) & 1)) {
+      const after = performance.now() - crashAt;
+      if (after >= 0 && after < 1500) {
+        DG.late++;
+        const lat = performance.now() - e.timeStamp;
+        dlog(`${dts()} 부딪힌 뒤 ${(after / 1000).toFixed(2)}초에 누름이 들어옴 — 이미 끝난 뒤${lat >= 0 && lat < 5000 ? ` (브라우저 안 지연 ${Math.round(lat)}ms)` : ''}`);
+      }
+    }
     trMark('누름', e.buttons); if (pressBits(e) & 1) { trBtn = true; trBtnAt = trDownAt = performance.now(); trDownOpen = true; }
   }, true);
   window.addEventListener('pointerup', e => {
@@ -2667,7 +2683,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       dlog(diagLine(w, `결과를 보기 전에 ${why} (그때까지 ${rise}px)`));
     }
     diagWatch.length = 0;
-    if (why === '부딪힘') dlog(trDeathNote());
+    if (why === '부딪힘') { crashAt = performance.now(); dlog(trDeathNote()); }
     if (why === '부딪힘') dlog(`${dts()} 부딪힘 — 높이 ${Math.round(player.y)} / 바닥 ${H}`);
   }
   function diagMissedUp() { DG.missed++; dlog(`${dts()} 앞 클릭의 손 뗌이 안 와서 눌린 채였음 → 새 누름으로 받음`); }
@@ -2686,7 +2702,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       `입력 진단 (I 키로 끄기) · 이번 판\n` +
       `누름 ${DG.down} · 올라감 ${DG.up} · 거의 안 오름 ${DG.flat} · 상승으로 안 받음 ${DG.ignored}\n` +
       `화면 멈춤 ${DG.gaps} · 창 포커스 잃음 ${DG.blur} · 보정 ${DG.fixed} · 늦은 움직임 무시 ${DG.stale} · 누름 없이 온 클릭 ${DG.ghost} · 놓친 손 뗌 ${DG.missed}\n` +
-      `신호 없이 버튼 바뀜 ${DG.silent} · 누름 취소 ${DG.cancel} · 화면 밖으로 나감 ${DG.out}\n` +
+      `신호 없이 버튼 바뀜 ${DG.silent} · 누름 취소 ${DG.cancel} · 화면 밖으로 나감 ${DG.out} · 부딪힌 뒤 누름 ${DG.late}\n` +
+      `늦게 온 누름(0.05초+) ${DG.slow} · 가장 늦게 온 누름 ${DG.maxLat}ms\n` +
       `${env}\n` + (lines.length ? '— 최근 —\n' + lines.join('\n') : '— 아직 기록 없음 —');
   }
   function diagToggle() {
