@@ -2551,9 +2551,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let diagOn = /diag/.test(location.hash) || localStorage.getItem(DIAG_KEY) === '1';
   let diagEdges = 0, diagT0 = performance.now(), diagDirty = true, diagShownAt = 0;
   const DG = {};
+  // 마지막 마우스 신호 · 브라우저가 아는 왼쪽 버튼 상태 (손 뗌·버튼 추적용)
+  let trLast = null, trBtn = false, trBtnAt = -1e9, trDownAt = 0, trDownOpen = false;
+  const trMoves = [];
   const diagLog = [], diagWatch = [];
   function diagReset() {
-    Object.assign(DG, { down: 0, up: 0, flat: 0, ignored: 0, fixed: 0, stale: 0, gaps: 0, blur: 0, ghost: 0, missed: 0 });
+    Object.assign(DG, { down: 0, up: 0, flat: 0, ignored: 0, fixed: 0, stale: 0, gaps: 0, blur: 0, ghost: 0, missed: 0, silent: 0, out: 0, cancel: 0 });
+    trLast = null; trMoves.length = 0; trDownOpen = false;
     diagLog.length = 0; diagWatch.length = 0; diagT0 = performance.now(); diagDirty = true;
   }
   diagReset();
@@ -2589,7 +2593,53 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     else if (state !== 'play') why = `상태 ${state}`;
     dlog(`${at} 누름 ${what}${note} → 상승으로 안 받음: ${why}`);
   }
+  // ---- 손 뗌·버튼 상태 추적: 클릭이 '안 먹은' 그 몇 초 동안 브라우저가 무엇을 봤는지 남긴다 ----
+  // 누름·뗌 신호와 별개로, 움직임 신호에 실려 오는 버튼 상태(buttons)를 따라간다
+  function trMark(kind, b) { trLast = { kind, b, t: performance.now() }; }
+  function trPlaying() { return state === 'play' || state === 'paused'; }
+  window.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') return;
+    trMark('누름', e.buttons); if (pressBits(e) & 1) { trBtn = true; trBtnAt = trDownAt = performance.now(); trDownOpen = true; }
+  }, true);
+  window.addEventListener('pointerup', e => {
+    if (e.pointerType !== 'mouse') return;
+    trMark('뗌', e.buttons);
+    if (!(e.buttons & 1)) { trBtn = false; trBtnAt = performance.now(); }
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const now = performance.now();
+    trMark('움직임', e.buttons); trMoves.push(now); if (trMoves.length > 400) trMoves.shift();
+    const d = (e.buttons & 1) !== 0;
+    if (d === trBtn || now - trBtnAt < 150) return;      // 누르거나 뗀 직후 늦게 온 움직임은 앞 상태를 싣고 온다
+    trBtn = d; trBtnAt = now;
+    if (!trPlaying()) return;
+    DG.silent++;
+    dlog(`${dts()} 움직임 신호에서 왼쪽 버튼이 ${d ? '눌린' : '풀린'} 걸로 바뀜 (${d ? '누름' : '뗌'} 신호는 안 옴)`);
+  }, true);
+  window.addEventListener('pointercancel', e => {
+    if (e.pointerType !== 'mouse' || !trPlaying()) return;
+    DG.cancel++; dlog(`${dts()} 누름이 취소됨 (pointercancel)`);
+  }, true);
+  document.addEventListener('mouseout', e => {
+    if (e.relatedTarget || !trPlaying()) return;
+    DG.out++; dlog(`${dts()} 마우스가 게임 화면 밖으로 나감${trBtn ? ' (누른 채)' : ''}`);
+  }, true);
+  document.addEventListener('mouseover', e => {
+    if (e.relatedTarget || !trPlaying() || !DG.out) return;
+    dlog(`${dts()} 마우스가 게임 화면으로 돌아옴`);
+  }, true);
+  function trDeathNote() {
+    const now = performance.now();
+    const moves = trMoves.filter(t => now - t < 2000).length;
+    const last = trLast ? `${((now - trLast.t) / 1000).toFixed(2)}초 전 ${trLast.kind} (b=${trLast.b})` : '없음';
+    return `${dts()} 죽기 전 2초: 마우스 움직임 신호 ${moves}번 · 마지막 마우스 신호 ${last} · 그때 왼쪽 버튼 ${trBtn ? '눌림' : '뗌'}`;
+  }
   function diagUp(e) {
+    if (e.pointerType === 'mouse' && e.button === 0 && trPlaying()) {
+      dlog(`${dts()} 손 뗌 — ${trDownOpen ? ((performance.now() - trDownAt) / 1000).toFixed(2) + '초 누름' : '앞에 누름 신호가 없었음'}`);
+      trDownOpen = false;
+    }
     for (let i = diagWatch.length - 1; i >= 0; i--) {
       const w = diagWatch[i];
       if (w.id === e.pointerId && !w.upAt) { w.upAt = performance.now(); break; }
@@ -2617,6 +2667,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       dlog(diagLine(w, `결과를 보기 전에 ${why} (그때까지 ${rise}px)`));
     }
     diagWatch.length = 0;
+    if (why === '부딪힘') dlog(trDeathNote());
     if (why === '부딪힘') dlog(`${dts()} 부딪힘 — 높이 ${Math.round(player.y)} / 바닥 ${H}`);
   }
   function diagMissedUp() { DG.missed++; dlog(`${dts()} 앞 클릭의 손 뗌이 안 와서 눌린 채였음 → 새 누름으로 받음`); }
@@ -2629,11 +2680,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     diagDirty = false; diagShownAt = now;
     diagEl.classList.remove('hidden');
     const env = `${innerWidth}×${innerHeight} · 배율 ${devicePixelRatio} · ${window.top !== window.self ? '다른 페이지 안(iframe)' : '단독 페이지'} · 터치점 ${navigator.maxTouchPoints || 0}`;
-    const lines = state === 'play' || state === 'paused' ? diagLog.slice(-8) : diagLog.slice(-22);
+    const lines = (state === 'play' || state === 'paused' ? diagLog.slice(-8) : diagLog.slice(-30))
+      .map((x, i) => [parseFloat(x) || 0, i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
     diagEl.textContent =
       `입력 진단 (I 키로 끄기) · 이번 판\n` +
       `누름 ${DG.down} · 올라감 ${DG.up} · 거의 안 오름 ${DG.flat} · 상승으로 안 받음 ${DG.ignored}\n` +
       `화면 멈춤 ${DG.gaps} · 창 포커스 잃음 ${DG.blur} · 보정 ${DG.fixed} · 늦은 움직임 무시 ${DG.stale} · 누름 없이 온 클릭 ${DG.ghost} · 놓친 손 뗌 ${DG.missed}\n` +
+      `신호 없이 버튼 바뀜 ${DG.silent} · 누름 취소 ${DG.cancel} · 화면 밖으로 나감 ${DG.out}\n` +
       `${env}\n` + (lines.length ? '— 최근 —\n' + lines.join('\n') : '— 아직 기록 없음 —');
   }
   function diagToggle() {
