@@ -2557,7 +2557,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const trMoves = [];
   const diagLog = [], diagWatch = [];
   function diagReset() {
-    Object.assign(DG, { down: 0, up: 0, flat: 0, ignored: 0, fixed: 0, stale: 0, gaps: 0, blur: 0, ghost: 0, missed: 0, silent: 0, out: 0, cancel: 0, late: 0, slow: 0, maxLat: 0 });
+    Object.assign(DG, { down: 0, up: 0, flat: 0, ignored: 0, fixed: 0, stale: 0, gaps: 0, blur: 0, ghost: 0, missed: 0, silent: 0, out: 0, cancel: 0, late: 0, slow: 0, maxLat: 0, keys: 0 });
     crashAt = -1e9;
     trLast = null; trMoves.length = 0; trDownOpen = false;
     diagLog.length = 0; diagWatch.length = 0; diagT0 = performance.now(); diagDirty = true;
@@ -2645,6 +2645,23 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (e.relatedTarget || !trPlaying() || !DG.out) return;
     dlog(`${dts()} 마우스가 게임 화면으로 돌아옴`);
   }, true);
+  // 키보드(Space·W)로 할 때도 같은 기록을 남긴다 — 마우스와 키보드를 바꿔 해 보면 어느 쪽 문제인지 갈린다
+  const TR_KEYS = { Space: 'Space', KeyW: 'W' };
+  window.addEventListener('keydown', e => {
+    if (e.repeat || !TR_KEYS[e.code]) return;
+    trMark(`키 누름 ${TR_KEYS[e.code]}`, '-');
+    if (!trPlaying()) {
+      const after = performance.now() - crashAt;
+      if (after >= 0 && after < 1500) { DG.late++; dlog(`${dts()} 부딪힌 뒤 ${(after / 1000).toFixed(2)}초에 키 누름 ${TR_KEYS[e.code]} — 이미 끝난 뒤`); }
+      return;
+    }
+    DG.keys++; dlog(`${dts()} 키 누름 ${TR_KEYS[e.code]}`);
+  }, true);
+  window.addEventListener('keyup', e => {
+    if (!TR_KEYS[e.code]) return;
+    trMark(`키 뗌 ${TR_KEYS[e.code]}`, '-');
+    if (trPlaying()) dlog(`${dts()} 키 뗌 ${TR_KEYS[e.code]}`);
+  }, true);
   function trDeathNote() {
     const now = performance.now();
     const moves = trMoves.filter(t => now - t < 2000).length;
@@ -2703,7 +2720,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       `누름 ${DG.down} · 올라감 ${DG.up} · 거의 안 오름 ${DG.flat} · 상승으로 안 받음 ${DG.ignored}\n` +
       `화면 멈춤 ${DG.gaps} · 창 포커스 잃음 ${DG.blur} · 보정 ${DG.fixed} · 늦은 움직임 무시 ${DG.stale} · 누름 없이 온 클릭 ${DG.ghost} · 놓친 손 뗌 ${DG.missed}\n` +
       `신호 없이 버튼 바뀜 ${DG.silent} · 누름 취소 ${DG.cancel} · 화면 밖으로 나감 ${DG.out} · 부딪힌 뒤 누름 ${DG.late}\n` +
-      `늦게 온 누름(0.05초+) ${DG.slow} · 가장 늦게 온 누름 ${DG.maxLat}ms\n` +
+      `늦게 온 누름(0.05초+) ${DG.slow} · 가장 늦게 온 누름 ${DG.maxLat}ms · 키 누름 ${DG.keys}\n` +
       `${env}\n` + (lines.length ? '— 최근 —\n' + lines.join('\n') : '— 아직 기록 없음 —');
   }
   function diagToggle() {
