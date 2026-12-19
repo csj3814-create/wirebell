@@ -3010,7 +3010,12 @@ window.LLCore = (() => {
     if (state !== 'play' && state !== 'paused') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;   // 마우스는 왼쪽 버튼만 (오른쪽 브레이크는 없앴다)
     e.preventDefault();
-    if (ptrs.has(e.pointerId)) return;
+    if (ptrs.has(e.pointerId)) {
+      // 마우스가 이미 눌린 줄 알고 있는데 새 누름이 왔다면 앞의 손 뗌(pointerup)을 놓친 것이다.
+      // 그대로 두면 이 누름은 통째로 버려진다 — 앞의 누름을 먼저 떼고 새 누름으로 받는다
+      if (e.pointerType !== 'mouse') return;
+      ptrs.delete(e.pointerId); edge(e.timeStamp);
+    }
     ptrs.add(e.pointerId);
     ptrTouch = e.pointerType === 'touch';                  // 진동은 터치로 누를 때만
     if (state === 'paused' && !resumeFromPress()) { lastPhys = physHeld(); return; }
