@@ -831,7 +831,7 @@ window.LLCore = (() => {
   const Q_MAX = DART_K * RIDE_D / HX;     // 1.2486
   const LATE_C = Q_MAX / (1 + Q_MAX);     // 0.5553 — 최대 지각 = max(0, 298 − 0.5553·dx)
   const SHIP_R = 10;                      // 깨끗한 잡기·통과: |y − 슬롯중심| ≤ h − 10
-  const SNAG = 36;                        // 무장 상태면 슬롯 밖 36px까지 끌어당겨 잡는다
+  const SNAG = 20;                        // 무장 상태면 슬롯 밖 20px까지 끌어당겨 잡는다 (L3: 36 → 20 — 빗나간 놓기가 거의 다 스내그로 살아남아 긴장이 없었다)
   const SNAP_D = 40;                      // 보장 창은 가장 늦은 잡기보다 40D 뒤부터
   const GEN_PAD = 4;                      // 생성기 검증 여유 (정수 D 표본 사이를 덮는다)
   const MARGIN = 40;                      // 슬롯 가장자리는 화면 위·아래 40px 안쪽
@@ -841,7 +841,7 @@ window.LLCore = (() => {
   const HOT_T = 0.15, TAP_T = 0.22, COYOTE_T = 0.07;   // 초 — 쓸 때 g.v를 곱해 D로
   const MAX_HOLD_N = 4, SHIELD_FLOOR = 12, CHAIN_PER_LEVEL = 3;
   const START_D = 400;                    // 런 시작 D — 1번 게이트(G=1360)가 x=960에 보인다
-  const COURSE_VER = 'L2';                // 코스·로그 버전 (바꾸면 시드 문자열·LB 노드도 함께. L2는 예외: ll1 노드는 공개된 적이 없어 그대로 쓴다)
+  const COURSE_VER = 'L3';                // 코스·로그 버전 (바꾸면 시드 문자열·LB 노드도 함께. L2·L3는 예외: ll1 노드는 공개된 적이 없어 그대로 쓴다)
   const TWO_PI = 6.283185307179586, PI = 3.141592653589793, HALF_PI = 1.5707963267948966;
 
   // ---------- 결정론 수학 ----------
@@ -874,15 +874,17 @@ window.LLCore = (() => {
   }
 
   // ---------- 세 런 ----------
+  // 2026-12-19 L3 템포 개편: '1판이 46초 내내 못 죽는 연습판이라 지루하다'는 피드백 — 런을 짧고 빠르게, 틈은 더 빨리 움직이게.
+  // guideN: 그 런의 처음 N개 벽에서만 '지금 떼면 깨끗' 색 신호(guide 2)를 켠다 (배우는 동안만). 그 뒤로는 눈으로 겨눈다
   const RUNS = [
-    { key: 'r1', len: 20, v0: 230, v1: 300, dx0: 610, dx1: 575, a0: 85,  a1: 130, w0: 1.5, w1: 1.9, h0: 78, h1: 66, pulse: 999, laser: 999, stars: 0.50, line: 0.14, wmin: 0.34, guide: 2, drift: 999, dr0: 0, dr1: 0 },
-    { key: 'r2', len: 40, v0: 250, v1: 360, dx0: 520, dx1: 435, a0: 100, a1: 170, w0: 1.7, w1: 2.3, h0: 72, h1: 60, pulse: 18,  laser: 14,  stars: 0.42, line: 0.12, wmin: 0.22, guide: 2, drift: 15, dr0: 0.10, dr1: 0.35 },
-    { key: 'r3', len: 32, v0: 290, v1: 410, dx0: 475, dx1: 392, a0: 120, a1: 190, w0: 2.0, w1: 2.7, h0: 66, h1: 54, pulse: 8,   laser: 6,   stars: 0.36, line: 0.10, wmin: 0.16, guide: 1, drift: 6, dr0: 0.20, dr1: 0.50 },
+    { key: 'r1', len: 12, v0: 300, v1: 370, dx0: 560, dx1: 520, a0: 130, a1: 160, w0: 3.2, w1: 3.6, h0: 70, h1: 62, pulse: 999, laser: 999, stars: 0.50, line: 0.14, wmin: 0.28, guide: 1, guideN: 3, drift: 999, dr0: 0, dr1: 0 },
+    { key: 'r2', len: 28, v0: 330, v1: 450, dx0: 490, dx1: 430, a0: 130, a1: 150, w0: 3.6, w1: 4.2, h0: 64, h1: 60, pulse: 12,  laser: 9,   stars: 0.42, line: 0.12, wmin: 0.20, guide: 1, guideN: 0, drift: 10, dr0: 0.15, dr1: 0.40 },
+    { key: 'r3', len: 28, v0: 380, v1: 520, dx0: 465, dx1: 400, a0: 100, a1: 130, w0: 3.8, w1: 4.4, h0: 62, h1: 58, pulse: 6,   laser: 5,   stars: 0.36, line: 0.10, wmin: 0.15, guide: 1, guideN: 0, drift: 5, dr0: 0.25, dr1: 0.55 },
   ];
-  const SC = { GATE: 6, THREAD: 18, STRAIGHT: 10, HOT: 30, LAST: 12, STAR: 10, FIN: 1000 };
+  const SC = { GATE: 6, THREAD: 18, STRAIGHT: 10, HOT: 30, LAST: 20, STAR: 10, FIN: 1000 };   // L3: LAST CALL 12 → 20 (끝까지 버티는 배짱에 값을 더 준다)
   // 메달 컷 (공식 점수 / refMax) — scripts/ll-bots.mjs 보정값 (명세 17.4: 2026-12-01부터 60일, 브론즈 0.02 · 실버 SAFE σ.06 p50 ·
   // 골드 0.7 × GREEDY σ.06 p50 · 플래티넘 0.85 × LINER σ0 p50). 배포 뒤에 바꾸려면 날짜로 가른다(MEDAL_CUT_FROM) — 지난 날의 메달은 그대로
-  const MEDAL_CUT = [0.02, 0.11, 0.26, 0.35];
+  const MEDAL_CUT = [0.02, 0.11, 0.20, 0.30];   // L3 보정 (2026-12-01부터 60일, 골드 = max(0.7 × GREEDY σ.06 p50, 실버·플래티넘 가운데))
 
   // ---------- 상태·이벤트·FX 코드 ----------
   const CRUISE = 0, DART = 1, LATCH = 2, PEND = 3, DEAD = 4, DONE = 5;
@@ -959,12 +961,26 @@ window.LLCore = (() => {
   function drawInto(rng, out) { for (let k = 0; k < 20; k++) out[k] = rng(); return out; }
   // 재시도 스트림 (시도 a ≥ 1, 배치용 뽑기만): dx·A·ω·h는 언제나 본 스트림에서 온다
   function retryDraws(dateStr, key, n, a, out) {
-    return drawInto(mulberry32(hashStr('LATCHLINE-RETRY-v2:' + dateStr + ':' + key + ':' + n + ':' + a)), out);
+    return drawInto(mulberry32(hashStr('LATCHLINE-RETRY-v3:' + dateStr + ':' + key + ':' + n + ':' + a)), out);
   }
   // 게이트 i에서 |slotV|가 가장 작은 정수 D (폴백 시도 8·9의 황금 놓기)
   function slowestD(gi, a, b) {
     let best = INF, Dg = round((a + b) / 2);
     for (let D = ceil(a); D <= b; D++) { const s = abs(slotV(gi, D)); if (s < best) { best = s; Dg = D; } }
+    return Dg;
+  }
+  // Dg에서 가장 가까운, 슬롯 속도가 최고 속도의 FAST_K 이상인 정수 D ([a, b] 안). 없으면 Dg 그대로
+  let FAST_K = 0.8, FAST_SPAN = 0.95;
+  let CEN_LO = 0.6, CEN_HI = 0.95;
+  function fastD(gi, Dg, a, b) {
+    if (!(gi.A > 0)) return Dg;
+    const need = FAST_K * gi.A * gi.w;
+    for (let k = 0, n = ceil(b - a); k <= n; k++) {
+      const u = Dg + k, d = Dg - k;
+      if (u <= b && abs(slotV(gi, u)) >= need) return u;
+      if (d >= a && abs(slotV(gi, d)) >= need) return d;
+      if (u > b && d < a) break;
+    }
     return Dg;
   }
   // 게이트 n 배치: 슬롯이 DT에 yT를 지나게 기준선·위상을 고른다.
@@ -991,9 +1007,15 @@ window.LLCore = (() => {
       g.base = b; g.phi = 0;
       return abs(b - yT) <= 0.5 ? 2 : 1;
     }
-    let lo2 = max(bLo, yT - 0.9 * Ap), hi2 = min(bHi, yT + 0.9 * Ap);
-    if (lo2 > hi2) lo2 = hi2 = yT < bLo ? bLo : bHi;   // 0.9A 범위가 띠 밖: 띠의 가까운 끝
-    g.base = lo2 + (hi2 - lo2) * r[6];
+    // L3: 목표 높이 yT를 진동의 끝 쪽(|yT − 기준선| = 0.6–0.95A)에 둔다 — 잡자마자는 느리게 끝에 머물다가 가운데를 빠르게 쓸고
+    // 반대쪽 끝으로 간다. 황금 놓기는 그 가운데 지나는 순간(fastD)이라 '딱 그때' 떼야 하고, 너무 이르거나 늦으면 벽이다.
+    // 예전엔 기준선을 yT ± 0.9A에서 고르게 뽑아, 슬롯이 타는 내내 틈 앞에 머무는 링크가 많았다(R1은 아무 때나 떼도 84% 깨끗)
+    const sg = r[6] < 0.5 ? -1 : 1, mag = CEN_LO + (CEN_HI - CEN_LO) * (r[6] < 0.5 ? 2 * r[6] : 2 * r[6] - 1);
+    let lo2 = max(bLo, yT - CEN_HI * Ap), hi2 = min(bHi, yT + CEN_HI * Ap);
+    if (lo2 > hi2) lo2 = hi2 = yT < bLo ? bLo : bHi;   // 범위가 띠 밖: 띠의 가까운 끝
+    let b0 = yT - sg * mag * Ap;
+    if (b0 < lo2 || b0 > hi2) b0 = yT + sg * mag * Ap; // 한쪽이 띠 밖이면 반대쪽
+    g.base = b0 < lo2 ? lo2 : b0 > hi2 ? hi2 : b0;
     let ratio = (yT - g.base) / Ap;
     const exact = ratio >= -1 && ratio <= 1;
     if (ratio < -1) ratio = -1; else if (ratio > 1) ratio = 1;
@@ -1035,7 +1057,10 @@ window.LLCore = (() => {
       // 보장 창 끝이 LAST CALL 구역(x ≤ LAST_X)까지 닿는 링크가 약 60%라 '빨간 구역까지 그냥 타기'가 공짜 전략이 됐다 (명세 18-1).
       // 앞쪽으로 당기면 그 비율이 25–50%(A4)로 내려와 LAST CALL이 위험을 지는 선택이 된다.
       // 빠른 슬롯이라 앞쪽 창이 짧은 링크(R2 끝·오버드라이브)는 시도 4–7에서 예전 범위로 넓혀 폴백 B를 낮게 지킨다
-      Dg = a <= 7 ? lo + (hi - lo) * (0.1 + (a <= 3 ? 0.3 : 0.8) * r[4]) : slowestD(gi, lo + m, hi - m);
+      Dg = a <= 7 ? lo + (hi - lo) * (0.1 + (a <= 3 ? 0.45 : 0.8) * r[4]) : slowestD(gi, lo + m, hi - m);
+      // L3: 황금 놓기는 슬롯이 빠르게 지나가는 순간으로 옮긴다 — 느린 끝(되돌아오는 곳)이면 틈 앞에 오래 머물러
+      // 타는 내내 아무 때나 떼도 깨끗했다(R1 84%). 빨리 지나가면 '딱 그 순간'에 떼야 한다. 창 길이는 아래 검증(wmin)이 지킨다
+      if (a <= 7) Dg = fastD(gi, Dg, lo, lo + (hi - lo) * (a <= 3 ? FAST_SPAN : 0.95));
       gi.las = useLas;
       gi.Don = useLas ? min(gi.D0 + RIDE_D - 10, Dg + 70 + 80 * r[10]) : INF;
       const yT = line ? gi.lineOut : slotY(gi, Dg), DT = line ? gn.D0 : arriveD(gi, Dg, gn);
@@ -1068,7 +1093,7 @@ window.LLCore = (() => {
   // 하루 코스 한 런 (순수: 전역 없음). 게이트 len + 12개(오버드라이브 포함)를 미리 다 만든다
   function buildCourse(dateStr, ri) {
     const R = RUNS[ri], N = R.len + 12;
-    const rng = mulberry32(hashStr('LATCHLINE-v2:' + dateStr + ':' + R.key));
+    const rng = mulberry32(hashStr('LATCHLINE-v3:' + dateStr + ':' + R.key));
     const C = { key: R.key, ri, len: R.len, N, list: [], d0: new Float64Array(N), v: new Float64Array(N),
       refMax: 0, absMax: 0, hash: '', date: dateStr, nRetry: 0, nFb: 0, nEmerg: 0 };
     const d = new Float64Array(20), rr = new Float64Array(20), win = new Float64Array(2);
@@ -1122,8 +1147,8 @@ window.LLCore = (() => {
     }
     return t + SC.FIN;
   }
-  // 엄격한 상한(리더보드 거르기): 접촉당 (6+18+50)·10 + 놓기당 (12+30)·10 + 별 100·n + 1000
-  function absMax(C) { let t = SC.FIN; for (let i = 0; i < C.len; i++) { t += 740 + (i < C.len - 1 ? 420 : 0) + (C.list[i].star ? 100 * C.list[i].star.n : 0); } return t; }
+  // 엄격한 상한(리더보드 거르기): 접촉당 (6+18+50)·10 + 놓기당 (LAST+HOT)·10 + 별 100·n + 1000
+  function absMax(C) { let t = SC.FIN; for (let i = 0; i < C.len; i++) { t += 740 + (i < C.len - 1 ? (SC.LAST + SC.HOT) * 10 : 0) + (C.list[i].star ? 100 * C.list[i].star.n : 0); } return t; }
   // 코스 해시: 세 런 모든 게이트 필드의 String()을 FNV-1a로 — 엔진 간 코스 일치 확인(?dbg, ll-hashes.txt)
   function fnv(h, s) { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = imul(h, 16777619); } return h >>> 0; }
   function gateStr(g) {
@@ -2623,6 +2648,14 @@ window.LLCore = (() => {
     vAdd(noiseAt(0.2, 0.38, 'lowpass', 600, 0.9, t, 0, v));
     vAdd(noiseAt(0.16, 0.12, 'highpass', 1200, 0.8, t + 0.03, 6000, v));
   }
+  // L3 CLOSE '쉭-팅': 고역 잡음이 위로 쓸고 2.1kHz 사각 팅
+  const OPT_CLOSE = { slideTo: 2900, lp: 5000 };
+  function sfxClose() {
+    if (!ac || !soundOn) return;
+    const v = claimVoice(0.16, 0.16), t = ac.currentTime;
+    vAdd(noiseAt(0.08, 0.14, 'highpass', 1500, 0.9, t, 7000, v));
+    vAdd(tone(2100, 0.12, 'square', 0.05, OPT_CLOSE, t + 0.02, v));
+  }
   // FINISH 타자기 종: 2.6kHz + 5.2kHz 배음, 600ms 감쇠
   function sfxFinish() {
     if (!ac || !soundOn) return;
@@ -2668,19 +2701,25 @@ window.LLCore = (() => {
     if (!ac || !soundOn || document.hidden) return;
     const now = ac.currentTime;
     if (musNext < now - 0.05) musNext = now + 0.02;
-    while (musNext < now + LOOKAHEAD) { grooveStep(musStep & 31, musNext); musStep++; musNext += STEP16; }
+    // L3: 그루브 템포가 RUSH를 따라 빨라진다 (112 → 최대 137BPM). 메뉴·게임오버에선 원래 템포
+    const tempo = state === 'play' || state === 'paused' ? rushNow : 1;
+    while (musNext < now + LOOKAHEAD) { grooveStep(musStep & 31, musNext); musStep++; musNext += STEP16 / tempo; }
   }
 
   // ---------- 타기 험·래칫 (매 프레임, 명세 9장 RIDE·11장) ----------
   // 잡혀 달리는 동안만 험 게인 0.05, 음높이 160 + 240·(1 − y/H)Hz — 슬롯의 리듬이 들린다. 노드는 만들지 않고 값만 옮긴다.
   // 30px 늘어날 때마다 래칫 틱 (ratchetN = 지금까지 울린 30px 칸 수, 잡을 때 다시 센다)
-  let humOn = false, humHz = 0, ratchetN = 0;
+  let humOn = false, humHz = 0, ratchetN = 0, humGain = 0.05;
   function audioFrame() {
     if (!ac || !soundOn) return;
     const riding = state === 'play' && S.mode === LATCH;
     if (riding !== humOn) { humOn = riding; humG.gain.setTargetAtTime(riding ? 0.05 : 0, ac.currentTime, 0.015); }
     if (!riding) return;
-    const f = 160 + 240 * (1 - S.y / H);
+    // L3: 사출선에 가까워질수록 험이 커지고 높아진다 (긴장). 슬롯 높이 리듬은 그대로 얹힌다
+    const dz = dangerNow(), d2 = dz * dz;
+    const gWant = 0.05 + 0.08 * d2;
+    if (Math.abs(gWant - humGain) > 0.004) { humGain = gWant; humG.gain.setTargetAtTime(gWant, ac.currentTime, 0.03); }
+    const f = (160 + 240 * (1 - S.y / H)) * (1 + 0.6 * d2);
     if (Math.abs(f - humHz) > 0.5) { humHz = f; humOsc.frequency.setTargetAtTime(f, ac.currentTime, 0.02); }
     const s = HX - S.x, n = (s / 30) | 0;
     if (n > ratchetN) { ratchetN = n; sfxRatchet(s); }
@@ -3034,6 +3073,12 @@ window.LLCore = (() => {
   window.addEventListener('keydown', e => {
     const tg = e.target, typing = !!(tg && (tg.tagName === 'INPUT' || tg.tagName === 'SELECT' || tg.tagName === 'TEXTAREA'));
     const b = holdBit(e.code);
+    // L3 바로 다시: 게임오버 화면에서 잡기 키(Space·Enter·↑·W)를 새로 누르면 곧장 다음 판 (죽고 0.45초 뒤부터 — 쥐던 손이 그대로 넘어가지 않게)
+    if (b && state === 'over' && !e.repeat && !typing && overAt && performance.now() - overAt > 450 && !overScreen.classList.contains('hidden')) {
+      e.preventDefault();
+      startGame(overNext());
+      return;
+    }
     if (b) {
       if (state !== 'play' && state !== 'paused') return;  // 메뉴에서는 버튼이 Space·Enter를 받는다
       e.preventDefault();
@@ -3210,7 +3255,7 @@ window.LLCore = (() => {
   function resetRunFx() {
     ptN = 0; poN = 0; rgN = 0; trHead = 0; trLen = 0; pdHead = 0; pdLen = 0;
     rowGot.fill(0);
-    hitStopT = 0; shakeT = 9; kickT = 9; stampT = 9; latchT = 9; relT = 9; threadT = 9; ejectFlashT = 9; dockFlashT = 9;
+    hitStopT = 0; shakeT = 9; kickT = 9; closeT = 9; stampT = 9; latchT = 9; relT = 9; threadT = 9; ejectFlashT = 9; dockFlashT = 9;
     yEaseOff = 0; fxR = 0; crashT = 0; fxMult = 1; ratchetN = 0; hapMs = 0;
   }
   // 히트스톱 = 벽시계로 N초 동안 timeScale 0 (결과는 D의 함수라 바뀌지 않는다). ?hs=0이면 끈다 (비교 시험용)
@@ -3240,6 +3285,7 @@ window.LLCore = (() => {
     switch (t) {
       case L.FX_LATCH: case L.FX_SNAG: {
         const yArr = trLastY;                            // 날던 높이 = 마지막 꼭짓점 높이 (vy ≡ 0)
+        if (t === L.FX_LATCH) nearMiss(x, wx, b, yArr, y);
         trPush(wx, yArr, 0); trPush(wx, y, 1);           // 도착점 → 슬롯 중심으로 직각 스텝
         yEaseOff = yArr - y; latchT = 0;                 // 그리는 y만 50ms 동안 도착 높이에서 중심으로
         burst(wx, y, 6, C_INK, 140);
@@ -3261,6 +3307,7 @@ window.LLCore = (() => {
       case L.FX_DOCK: dockFlashT = 0; sfxDock(); break;
       case L.FX_FREE:                                    // FREE 뒤에 같은 접촉의 THREAD·STRAIGHT가 오면 팝업은 그쪽 하나만 (마름모·소리는 그대로)
         pdPush(wx, y);
+        { const gF = gateAt(wx); if (gF) nearMiss(x, wx, b, y, L.slotY(gF, b)); }
         if (nxt !== L.FX_THREAD && nxt !== L.FX_STRAIGHT) popup(x, y, 'FREE', a, C_INK);
         sfxFree();
         break;
@@ -3286,6 +3333,24 @@ window.LLCore = (() => {
       case L.FX_DONE: popup(x, y, 'OVERDRIVE CLEAR', 0, C_INK); sfxFinish(); break;
       case L.FX_PEND: burst(wx, y, 3, C_INK, 90); break;
     }
+  }
+  // L3 아슬아슬 (연출만): 깨끗하게 들어갔는데 틈 가장자리까지 CLOSE_PX 안이면 'CLOSE!' — 잠깐 멈춤·소리·빨간 섬광.
+  // 접촉한 게이트의 세계 x = wx. ya = 기체 높이, yc = 그 순간 슬롯 중심
+  const CLOSE_PX = 9;
+  let closeT = 9, devCloseN = 0;
+  function gateAt(wx) {
+    for (let i = Math.max(0, S.k - 3); i < C.N && i <= S.k + 1; i++) if (Math.abs(C.list[i].G - wx) < 0.5) return C.list[i];
+    return null;
+  }
+  function nearMiss(x, wx, b, ya, yc) {
+    const g = gateAt(wx);
+    if (!g) return;
+    const m = L.slotH(g, b) - L.SHIP_R - Math.abs(ya - yc);
+    if (!(m >= 0 && m < CLOSE_PX)) return;
+    popup(x, ya - 30, 'CLOSE!', 0, C_HOT);
+    ring(wx, ya, 34, C_HOT);
+    closeT = 0; hitStop(0.04); sfxClose(); haptic(10);
+    if (DEV) devCloseN++;
   }
   // 모은 별 줄 찾기: FX의 세계 x = 그 줄 첫 별의 x. 그 줄의 별 수를 돌려준다 (못 찾으면 3)
   function markRow(wx) {
@@ -3349,14 +3414,26 @@ window.LLCore = (() => {
     if (DEV && state === 'play') { const ms = performance.now() - p0; devHook.perf.n++; devHook.perf.sum += ms; if (ms > devHook.perf.max) devHook.perf.max = ms; }
   }
 
+  // ---------- RUSH (L3): 배율이 오를수록 판 전체가 빨라진다 ----------
+  // 배율 한 단계마다 +RUSH_PER (×10 MAX면 +22.5%). 벽시계 배속일 뿐이라 결과는 D의 함수 그대로다 — 리플레이·고스트·순위·코스는 바뀌지 않는다.
+  // 오를 땐 천천히(1.5/s), 스내그·사출·방패로 배율이 떨어지면 빨리(6/s) 가라앉는다. 튜토리얼 동안은 1
+  const RUSH_PER = 0.025, RUSH_MAX = 1 + 9 * RUSH_PER;
+  let rushNow = 1;
+  function stepRush(dt) {
+    const tg = tutOn || S.mode >= DEAD ? 1 : 1 + RUSH_PER * (Math.min(10, S.mult) - 1);
+    rushNow += (tg - rushNow) * Math.min(1, (tg > rushNow ? 1.5 : 6) * dt);
+    if (Math.abs(tg - rushNow) < 1e-4) rushNow = tg;
+  }
+  function rushK() { return (rushNow - 1) / (RUSH_MAX - 1); }     // 0..1 (연출 세기)
   // 한 프레임: D1 = D + camV(D)·dt·timeScale → 입력 큐를 D에 매핑 → LLCore.frameStep → 고스트 → FX 처리.
   // timeScale은 보통 1, 히트스톱·튜토리얼 정지 0, 튜토리얼 슬로모션 0.35 — 결과는 D의 함수라 바뀌지 않는다
   let curTs = 1;                                         // 이번 프레임에 실제로 쓴 timeScale (개발 훅이 읽는다)
   function update(dt) {
     let ts = tutOn ? tutFrame(dt) : 1;
     if (hitStopT > 0) { hitStopT -= dt; ts = 0; }
+    stepRush(dt);
     const Dp = S.D;
-    let D1 = ts > 0 ? Dp + L.camV(C, Dp) * dt * ts : Dp;     // 일시정지·히트스톱이면 D1 = D (입력은 멈춘 D에)
+    let D1 = ts > 0 ? Dp + L.camV(C, Dp) * dt * ts * rushNow : Dp;     // 일시정지·히트스톱이면 D1 = D (입력은 멈춘 D에). rushNow = RUSH 배속
     // 튜토리얼 정지: 아직 누르지 않았으면 1번 게이트 120D 앞에서 D가 선다. 누름은 멈춘 D에 들어가 끈끈한 무장을 켜고,
     // 다음 프레임부터 다시 흐른다
     if (tutOn && tutFreeze) {
@@ -3482,7 +3559,7 @@ window.LLCore = (() => {
         RGX[i] = RGX[j]; RGY[i] = RGY[j]; RGT[i] = RGT[j]; RGR[i] = RGR[j]; RGC[i] = RGC[j];
       }
     }
-    shakeT += dt; kickT += dt; stampT += dt; latchT += dt; relT += dt; threadT += dt; ejectFlashT += dt; dockFlashT += dt; ejTipT += dt;
+    shakeT += dt; kickT += dt; closeT += dt; stampT += dt; latchT += dt; relT += dt; threadT += dt; ejectFlashT += dt; dockFlashT += dt; ejTipT += dt;
     if (badgePopT > 0) { badgePopT -= dt; if (badgePopT <= 0) multEl.classList.remove('pop'); }
   }
 
@@ -3525,8 +3602,10 @@ window.LLCore = (() => {
 
   // ---------- 런 끝 (충돌 · 오버드라이브 끝까지) ----------
   // WIREBELL의 die()에서 이어하기를 뺀 것: 바로 게임오버로 간다. 파편·흔들림은 루프가 마저 가라앉힌다
+  let overAt = 0;                                        // 게임오버 화면이 뜬 시각 (바로 다시용)
   function endRun() {
     state = 'over';
+    overAt = performance.now();
     finishOver();
   }
 
@@ -3737,14 +3816,17 @@ window.LLCore = (() => {
     if (ox !== 0 || oy !== 0) ctx.translate(ox, oy);
     const sy = live ? shipDrawY() : 0;
     if (live) {
+      drawSpeedLines(Dc);
       drawZones();
+      drawDanger();
       if (ghostOn || gwOn) drawGhosts(Dc, sy);
       drawGates(Dc);
       drawStars(Dc);
       drawTrail(Dc, sy);
       drawGuides(Dc, sy);
       drawGauge(sy);
-      drawShip(sy);
+      const jx = shipJitter();
+      if (jx !== 0) { ctx.save(); ctx.translate(jx, 0.6 * jx); drawShip(sy); ctx.restore(); } else drawShip(sy);
     }
     drawParticles(Dc);
     drawRings(Dc);
@@ -3752,6 +3834,7 @@ window.LLCore = (() => {
     ctx.restore();
     if (live) {
       if (state !== 'over') drawChips(sy);               // 칩은 흔들림 밖 (HUD처럼 가만히 있는다)
+      if (state !== 'over') drawRush();
       drawStamp();
       if (state === 'paused') drawPause();
       if (DBG) drawDbg(Dc);
@@ -3774,6 +3857,76 @@ window.LLCore = (() => {
   function shipDrawY() {
     if (latchT < 0.05 && S.mode === LATCH) return S.y + yEaseOff * (1 - latchT / 0.05);
     return S.y;
+  }
+
+  // ---------- L3 속도·긴장 연출 (그림만 — 결과에 관여하지 않는다) ----------
+  // 사출선까지 끌려간 정도 0..1 (잡혀 있을 때만)
+  function dangerNow() {
+    if (state !== 'play' || S.mode !== LATCH) return 0;
+    const d = (HX - S.x) / (HX - EX);
+    return d < 0 ? 0 : d > 1 ? 1 : d;
+  }
+  // 속도선: RUSH가 붙거나 세게 튕겨 나갈 때 종이 위로 잉크 줄이 뒤로 흐른다. 위치는 줄 번호의 고정 해시 — 프레임마다 난수 없음
+  const SL_N = 18, SL_Y = new Float32Array(SL_N), SL_LEN = new Float32Array(SL_N), SL_SPD = new Float32Array(SL_N), SL_OFF = new Float32Array(SL_N);
+  for (let i = 0; i < SL_N; i++) {
+    const r = L.mulberry32(L.hashStr('ll-speedline:' + i));
+    SL_Y[i] = 60 + (H - 120) * r(); SL_LEN[i] = 50 + 130 * r(); SL_SPD[i] = 1.4 + 1.6 * r(); SL_OFF[i] = 4000 * r();
+  }
+  function drawSpeedLines(Dc) {
+    if (REDUCED_MOTION) return;
+    const dart = S.mode === DART && relT < 0.5 ? (0.55 * relQ / L.Q_MAX) * (1 - relT / 0.5) : 0;
+    const k = Math.max(rushK(), dart);
+    if (k < 0.03) return;
+    const span = W + 200;
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.05 + 0.22 * k;
+    ctx.beginPath();
+    const n = Math.round(6 + (SL_N - 6) * k);
+    for (let i = 0; i < n; i++) {
+      let x = W + 100 - ((Dc * SL_SPD[i] + SL_OFF[i]) % span);
+      const len = SL_LEN[i] * (0.6 + 0.8 * k);
+      ctx.moveTo(x, SL_Y[i]); ctx.lineTo(x + len, SL_Y[i]);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // 위험: 사출선 쪽으로 끌려갈수록 왼쪽 가장자리가 붉어지고, 마지막 30%에선 사출선이 맥박 친다
+  function drawDanger() {
+    const dz = dangerNow();
+    if (dz <= 0.05) return;
+    const d2 = dz * dz, w = 60 + 220 * d2;
+    ctx.fillStyle = PAL.hot;
+    for (let b = 0; b < 6; b++) {                         // 그라디언트 대신 띠 6장 (프레임마다 객체를 만들지 않는다)
+      ctx.globalAlpha = 0.07 * d2 * (6 - b) / 6;
+      ctx.fillRect(0, 0, w * (b + 1) / 6, H);
+    }
+    if (dz > 0.7) {
+      const pulse = 0.5 + 0.5 * Math.sin(animT * (18 + 20 * dz));
+      ctx.globalAlpha = (dz - 0.7) / 0.3 * (0.4 + 0.6 * pulse);
+      ctx.strokeStyle = PAL.hot; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(EX, 0); ctx.lineTo(EX, H); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 기체 떨림: 사출선 마지막 40%에서 커진다 (움직임 줄이기 설정이면 끈다)
+  function shipJitter() {
+    if (REDUCED_MOTION) return 0;
+    const dz = dangerNow();
+    if (dz < 0.6) return 0;
+    return Math.sin(animT * 97) * (dz - 0.6) * 6;
+  }
+  // RUSH 표지: 필드 오른쪽 위, 배속 % + 쐐기 (▸ 한 개 = 배율 세 단계쯤)
+  const RUSH_STR = [];
+  function drawRush() {
+    const k = rushK();
+    if (k < 0.04 || state === 'idle') return;
+    const pct = Math.round((rushNow - 1) * 100);
+    let str = RUSH_STR[pct];
+    if (!str) str = RUSH_STR[pct] = 'RUSH +' + pct + '% ' + '▸▸▸▸'.slice(0, 1 + Math.min(3, Math.floor(k * 3.99)));
+    ctx.font = FONT_PILL; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.globalAlpha = 0.55 + 0.45 * k;
+    ctx.fillStyle = k > 0.75 ? PAL.hot : PAL.ink;
+    ctx.fillText(str, W - 18, 14);
+    ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
 
   // 2) 구역: LAST CALL 빗금 · 사출선 · 홈 레일 · 연소선과 HOT 띠
@@ -4086,7 +4239,7 @@ window.LLCore = (() => {
   }
   function drawGuides(Dc, sy) {
     if (S.mode >= DEAD) return;
-    const lvl = RUNS[runIdx].guide;
+    const GR = RUNS[runIdx], lvl = S.k < GR.guideN ? 2 : GR.guide;   // L3: '지금 떼면 깨끗' 색 신호는 처음 guideN개 벽에서만
     let outc = -1, tk = -1, tickY = 0, tickH = 0;
     if (S.mode === LATCH) {
       if (S.k + 1 < C.N) { outc = releaseNow(); tk = S.k + 1; tickY = RT_Y; tickH = RT_H; }
@@ -4430,6 +4583,7 @@ window.LLCore = (() => {
     duck: (on) => llDuck(on),
     fieldOff: () => [fieldOffX(), fieldOffY()],
     get hitStopT() { return hitStopT; },
+    get rush() { return rushNow; }, get closeN() { return devCloseN; },
   };
   if (DEV) window.__LL = devHook;
 
@@ -4576,7 +4730,7 @@ window.LLCore = (() => {
     courseMax = courseMaxes[ri];
     // 첫 판(튜토리얼 키 없음)의 RUN 1은 1번 게이트 전 누름이 접촉까지 '끈끈한 무장'이 된다 + 튜토리얼 칩·정지·슬로모션
     L.resetState(S, C, !LS.get('ll-tut') && ri === 0);
-    tutOn = S.tut === 1; tutT = 0; tutFreeze = false; tutClean = false; curTs = 1;
+    tutOn = S.tut === 1; tutT = 0; tutFreeze = false; tutClean = false; curTs = 1; rushNow = 1; overAt = 0;
     driftTip = ri === 1 && !LS.get('ll-drift');
     ghostsForRun(ri);                                    // 내 베스트·오늘 1위 고스트를 같은 코스에 싣는다
     resetRunFx();

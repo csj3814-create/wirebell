@@ -403,6 +403,9 @@ for (let di = 0; di < FUZZ_DATES; di++) {
 // 확인: 방패는 벽(비용 30) 한 번 · 방패 직후 배율 ×5 (7.2) · 방패 잡기 GATE = 6 × 10 (7.1, 체인 변화 전 배율) ·
 // 그 게이트를 떠나는 놓기 D = q16(gold) · 다음 접촉 = 깨끗한 잡기 (G1) · 완주 · 10개 프로필에서 같음(A3) · 리플레이 동일·유효
 const SHIELD_VARIANTS = ['auto-wall', 'auto-pend', 'regrab-pend', 'hold-wall'];
+// L3: 런이 짧아져(R1 12 · R2·R3 28 게이트) 체인 57은 거의 닿지 않는다. 방패 비용 30을 빼도 바닥+2(14)를 넘는 체인(≥ 45)이면
+// '방패 뒤 체인은 12..14로 묶인다'(7.2)는 규칙을 똑같이 시험한다
+const SH_HIGH = 45;
 function makeShieldBot(variant) {
   const pend = variant.endsWith('pend'), hold = variant === 'hold-wall', regrab = variant === 'regrab-pend', want = pend ? 1 : 0;
   return {
@@ -412,7 +415,7 @@ function makeShieldBot(variant) {
       if (S.mode !== L.LATCH || this.kLat === S.k) return;
       const k = this.kLat = S.k, g = C.list[k], gn = C.list[k + 1], Dl = S.Dl;
       if (!gn || k === this.K) return;                    // 방패 잡기 게이트는 이미 계획해 두었다
-      if (this.K < 0 && k >= 1 && S.mult === 10 && (S.chain >= 57 || k >= C.len - 5) && k + 3 <= C.N - 1) {
+      if (this.K < 0 && k >= 1 && S.mult === 10 && (S.chain >= SH_HIGH || k >= C.len - 5) && k + 3 <= C.N - 1) {
         let hi = Math.floor(g.G - L.EX - 2);
         if (g.las) hi = Math.min(hi, Math.floor(g.Don - 2));   // 연소 방패가 아니라 벽 방패를 보려고 연소선 전에 뗀다
         const out = (D) => L.releaseOutcome(g, L.q16(g, D), gn, 0);
@@ -470,10 +473,10 @@ for (let di = 0; di < DATES; di++) {
         if (r.late) fail(`SHIELD ${v} ${date} ${C.key} ${prof.name}: 늦은 입력 ${r.late}개`);
         if (r.official > C.absMax) fail(`SHIELD ${v} ${date} ${C.key} ${prof.name}: 공식 ${r.official} > absMax ${C.absMax}`);
         if (pi === 0) {
-          ref = r; st.runs++;
+          ref = r; if (ri > 0) st.runs++;               // L3: 계획 비율은 R2·R3로 센다 (R1은 12 게이트라 ×10에 못 닿는 날이 많다 — 닿으면 똑같이 검사한다)
           if (bot.K >= 0) {
-            st.planned++;
-            if (bot.chain >= 57) st.high++;
+            if (ri > 0) st.planned++;
+            if (bot.chain >= SH_HIGH) st.high++;
             const p = shieldProblem(C, bot, r);
             if (p) fail(`SHIELD ${v} ${date} ${C.key} K=${bot.K}: ${p}`); else st.ok++;
           }
@@ -491,14 +494,14 @@ for (let di = 0; di < DATES; di++) {
     }
   }
 }
-// 방패 시나리오가 실제로 일어났는가: 변형마다 날짜·런의 90% 이상에서 계획되고, (날짜가 20일 이상이면) 체인 ≥ 57에서 쓴 방패도 있어야 한다
+// 방패 시나리오가 실제로 일어났는가: 변형마다 R2·R3 날짜·런의 90% 이상에서 계획되고, (날짜가 20일 이상이면) 체인 ≥ SH_HIGH에서 쓴 방패도 있어야 한다
 let shHigh = 0;
 for (const v of SHIELD_VARIANTS) {
   const st = shStat[v];
   shHigh += st.high;
   if (st.planned < 0.9 * st.runs) fail(`SHIELD ${v}: 방패 계획 ${st.planned}/${st.runs} < 90%`);
 }
-if (!shHigh && DATES >= 20) fail('SHIELD: 체인 ≥ 57에서 쓴 방패가 하나도 없다 (7.2 한 번만 규칙을 시험하지 못한다)');
+if (!shHigh && DATES >= 20) fail(`SHIELD: 체인 ≥ ${SH_HIGH}에서 쓴 방패가 하나도 없다 (7.2 한 번만 규칙을 시험하지 못한다)`);
 
 // ---------- BURN (명세 7.2 · G1): ×10에서 레이저 게이트의 연소선을 넘겨 쥔다 → 연소 방패 → 연소선 뒤 아무 데서나 뗀다 ----------
 // 연소선 뒤의 놓기는 언제나 보장 창 밖이라, 유예(S.grace)가 없으면 다음 게이트에서 25–39%가 죽는다 (방패가 한 번뿐이라 진짜 죽음).
@@ -814,13 +817,16 @@ for (const [n, v, t, ok] of rows) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${n.pa
 
 // ---------- 메달 컷 보정 (17.4) ----------
 // 런 비율 = 공식 점수 / refMax, 날짜·런마다 4번 시도 중 최고. 세 런을 모아 분위수를 잡는다.
-// 브론즈 0.02 · 실버 = SAFE σ.06 p50 · 골드 = 0.7 × GREEDY σ.06 p50 · 플래티넘 = 0.85 × LINER σ0 p50. 0.01로 반올림, 0.04 이상 간격으로 엄격히 증가
+// 브론즈 0.02 · 실버 = SAFE σ.06 p50 · 골드 = max(0.7 × GREEDY σ.06 p50, 실버와 플래티넘의 가운데) · 플래티넘 = 0.85 × LINER σ0 p50. 0.01로 반올림, 0.04 이상 간격으로 엄격히 증가
 {
   const pool = (c) => c.run.flatMap((r) => r.best);
   const raw = [0.02, quant(pool(cfgOf('SAFE', 0.06)), 0.5), 0.7 * quant(pool(cfgOf('GREEDY', 0.06)), 0.5), 0.85 * quant(pool(cfgOf('LINER', 0)), 0.5)];
+  // L3: 창이 좁아져 GREEDY σ.06이 욕심내다 자주 죽어 0.7배가 실버에 붙었다 — 골드는 적어도 실버와 플래티넘의 가운데로 둔다
+  const goldGreedy = raw[2];
+  raw[2] = Math.max(raw[2], (raw[1] + raw[3]) / 2);
   const cut = raw.map((x) => Math.round(x * 100) / 100);
   console.log('\nMedal calibration (17.4) — pooled r1–r3 best-of-attempts ratios');
-  console.log(`  raw: bronze 0.02 · silver SAFE σ.06 p50 ${raw[1].toFixed(4)} · gold 0.7×GREEDY σ.06 p50 ${raw[2].toFixed(4)} · platinum 0.85×LINER σ0 p50 ${raw[3].toFixed(4)}`);
+  console.log(`  raw: bronze 0.02 · silver SAFE σ.06 p50 ${raw[1].toFixed(4)} · gold max(0.7×GREEDY σ.06 p50 ${goldGreedy.toFixed(4)}, (silver+plat)/2) ${raw[2].toFixed(4)} · platinum 0.85×LINER σ0 p50 ${raw[3].toFixed(4)}`);
   let okCut = true;
   for (let i = 1; i < 4; i++) if (!(cut[i] - cut[i - 1] >= 0.04 - 1e-9)) { okCut = false; fail(`메달 컷 간격 ${cut[i - 1]} → ${cut[i]} < 0.04 (엄격히 증가해야 한다)`); }
   // 새 컷으로 본 봇별 메달 분포 (날짜·런 최고 기록 기준, 완주 못 하면 0)
