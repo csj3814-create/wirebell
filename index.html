@@ -3878,7 +3878,7 @@ window.LLCore = (() => {
     const k = Math.max(rushK(), dart);
     if (k < 0.03) return;
     const span = W + 200;
-    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.05 + 0.22 * k;
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 1.5 + 1.5 * k; ctx.globalAlpha = 0.08 + 0.30 * k;
     ctx.beginPath();
     const n = Math.round(6 + (SL_N - 6) * k);
     for (let i = 0; i < n; i++) {
@@ -3914,14 +3914,14 @@ window.LLCore = (() => {
     if (dz < 0.6) return 0;
     return Math.sin(animT * 97) * (dz - 0.6) * 6;
   }
-  // RUSH 표지: 필드 오른쪽 위, 배속 % + 쐐기 (▸ 한 개 = 배율 세 단계쯤)
+  // RUSH 표지: 필드 오른쪽 위, 배속 % + 쐐기 (> 한 개 = 배율 세 단계쯤)
   const RUSH_STR = [];
   function drawRush() {
     const k = rushK();
     if (k < 0.04 || state === 'idle') return;
     const pct = Math.round((rushNow - 1) * 100);
     let str = RUSH_STR[pct];
-    if (!str) str = RUSH_STR[pct] = 'RUSH +' + pct + '% ' + '▸▸▸▸'.slice(0, 1 + Math.min(3, Math.floor(k * 3.99)));
+    if (!str) str = RUSH_STR[pct] = 'RUSH +' + pct + '% ' + '>>>>'.slice(0, 1 + Math.min(3, Math.floor(k * 3.99)));
     ctx.font = FONT_PILL; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
     ctx.globalAlpha = 0.55 + 0.45 * k;
     ctx.fillStyle = k > 0.75 ? PAL.hot : PAL.ink;
