@@ -61,6 +61,18 @@
     overscroll-behavior: contain;
   }
   .overlay.hidden { display: none; }
+  /* 음악을 켤지 묻는 화면 — 시작 화면·게임오버 화면 위에 뜬다 */
+  #sound-ask { z-index: 12; background: rgba(15, 10, 6, 0.9); }
+  #ask-title { font: 800 clamp(22px, 4vw, 34px) Georgia, "Times New Roman", serif; color: #f6e7c1; }
+  #ask-sub { max-width: 30em; margin: 0; }
+  #sound-ask button { min-width: 250px; min-height: 48px; padding: 10px 24px; }
+  #ask-strings { display: flex; flex-direction: column; gap: 9px; width: min(320px, 70vw); margin-bottom: 6px; }
+  #ask-strings i { height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #e0b55c 12%, #f6e7c1 50%, #e0b55c 88%, transparent);
+    animation: ask-ring 1.9s ease-out infinite; }
+  #ask-strings i:nth-child(2) { animation-delay: .24s; } #ask-strings i:nth-child(3) { animation-delay: .48s; }
+  #ask-strings i:nth-child(4) { animation-delay: .72s; } #ask-strings i:nth-child(5) { animation-delay: .95s; }
+  @keyframes ask-ring { 0% { transform: scaleY(1); opacity: .5; } 6% { transform: scaleY(4); opacity: 1; } 100% { transform: scaleY(1); opacity: .5; } }
+  @media (prefers-reduced-motion: reduce) { #ask-strings i { animation: none; } }
   /* 오르골 팔레트: 어두운 나무 · 황동 · 상아 · 녹청. 네온 색은 하나도 남기지 않는다 —
      같은 장르의 데일리 게임이 전부 마젠타·시안이라, 썸네일만 봐도 다른 게임이어야 한다 */
   h1 {
@@ -475,6 +487,15 @@
   <div class="legal hidden" id="privacy-box"><span id="privacy-text"></span></div>
 </div>
 
+<!-- 달리기 직전에 음악을 켤지 묻는다 (소리가 꺼져 있을 때만) -->
+<div class="overlay hidden" id="sound-ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+  <div id="ask-strings" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="ask-title"></div>
+  <p class="sub" id="ask-sub"></p>
+  <button id="ask-yes"></button>
+  <button class="ghost" id="ask-no"></button>
+</div>
+
 <div class="overlay hidden" id="over-screen">
   <div id="over-left">
     <div class="sub" id="over-label"></div>
@@ -671,6 +692,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // ---------- 다국어 ----------
   const I18N = {
     en: { name: 'English',
+      askTitle: 'Play with the music on?', askSub: 'In this game you play the tune: every gap rings a string.', askYes: '♪ Start with music', askNo: 'Start without sound', drainHold: 'Battery empty: let go of boost and brake', drainWait: 'Charging…',
       howto: 'Hold to rise, release to fall. 🔴 A lowered red damper is a crash — brake and slip past while it\'s lifted.<br>A = brake · D = boost · P = pause (mobile: right half = rise, top left = boost, bottom left = brake).<br>♪ Every gap is a string — fly through a marker to ring it: ● centre = octave (safe, holds your chain) · ◆ fifth · ■ double octave · ★ gold (RUN 3). Markers nearer the wall score more and build your chain; missing them all costs chain.<br>◯ A circled marker is a note of today\'s tune — ring them all to play the whole melody.<br>×5 RINGING: strings ring longer · ×10 SYMPATHY: rung strings ring again on the beat, and you survive one crash, paid for in chain.<br><b>Three runs a day; your daily score is the sum of your best on each. Everyone in the world gets the same three courses and the same tune.</b>',
       howToBtn: 'How to play ▾',
       todayCourse: "Today's course", dailyCourse: 'daily course', best: "Today's best",
@@ -686,7 +708,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 Install as app',
       cleared: '🏁 RUN {n} CLEARED!', clearTime: '⏱ Clear time {t}s',
       runTag1: 'Warm-up · lines', runTag2: 'Main · technique', runTag3: 'Climax',
-      dayTotal: "Today's total", startRun: '▶ PLAY RUN {n}', startImprove: '▶ IMPROVE A RUN',
+      dayTotal: "Today's total", startRun: '▶ PLAY RUN {n}',
       backToRuns: "Today's runs", retryRun: 'Retry RUN {n}', goRun: 'RUN {n} ▶',
       lockedRow: 'Clear RUN {n} first', unlockedMsg: '🔓 RUN {n} unlocked!',
       dayDoneMsg: '🏆 All three runs cleared today!', dayTotalLine: 'Daily total {s}',
@@ -699,6 +721,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
+      askTitle: '음악을 켜고 시작할까요?', askSub: '통로를 지날 때마다 줄이 울려, 내가 곡을 연주하는 게임이에요.', askYes: '♪ 음악 켜고 시작', askNo: '소리 없이 시작', drainHold: '에너지 방전: 가속·감속에서 손을 떼세요', drainWait: '충전 중…',
       howto: '누르고 있으면 상승, 떼면 하강. 🔴 내려온 붉은 댐퍼에 닿으면 충돌 — 감속해서 댐퍼가 들린 틈에 지나가세요.<br>A=감속 · D=가속 · P=일시정지 (모바일: 화면 오른쪽=상승 · 왼쪽 위=가속 · 왼쪽 아래=감속).<br>♪ 통로마다 줄이 걸려 있고, 표식을 지나면 줄이 울립니다. ● 가운데=옥타브 (안전, 체인 유지) · ◆ 5도 · ■ 두 옥타브 · ★ 골드 (RUN 3). 벽에 가까운 표식일수록 점수가 크고 체인이 쌓이며, 아무 표식도 못 울리면 체인이 깎입니다.<br>◯ 고리를 두른 표식은 오늘의 곡의 음입니다 — 전부 울리면 멜로디 전체가 연주됩니다.<br>×5 RINGING: 줄이 더 오래 울립니다 · ×10 SYMPATHY: 울린 줄이 박자마다 다시 울리고, 체인을 치르고 한 번은 부딪혀도 살아납니다.<br><b>하루 세 코스, 오늘 점수는 코스별 최고점의 합입니다. 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
       howToBtn: '플레이 방법 ▾',
       todayCourse: '오늘의 코스', dailyCourse: '데일리 코스', best: '오늘의 최고 기록',
@@ -714,7 +737,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 앱으로 설치하기',
       cleared: '🏁 RUN {n} 완주!', clearTime: '⏱ 완주 기록 {t}초',
       runTag1: '워밍업 · 라인', runTag2: '본편 · 기술', runTag3: '클라이맥스',
-      dayTotal: '오늘 합계', startRun: '▶ RUN {n} 시작', startImprove: '▶ 기록 올리기',
+      dayTotal: '오늘 합계', startRun: '▶ RUN {n} 시작',
       backToRuns: '오늘의 코스', retryRun: 'RUN {n} 다시', goRun: 'RUN {n} 달리기 ▶',
       lockedRow: 'RUN {n} 완주 후 열림', unlockedMsg: '🔓 RUN {n} 열렸습니다!',
       dayDoneMsg: '🏆 오늘 세 코스 모두 완주!', dayTotalLine: '하루 합계 {s}점',
@@ -727,6 +750,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
+      askTitle: '音楽をつけて始めますか？', askSub: '通路を抜けるたびに弦が鳴り、自分で曲を奏でるゲームです。', askYes: '♪ 音楽ありで開始', askNo: '音なしで開始', drainHold: 'エネルギー切れ：加速・減速を離して', drainWait: '充電中…',
       howto: '押すと上昇、離すと下降。🔴 下りた赤いダンパーに触れると衝突 — ブレーキで待って、上がった隙に抜けよう。<br>A=減速 · D=加速 · P=一時停止（モバイル: 右半分=上昇・左上=加速・左下=減速）。<br>♪ 通路はどれも弦。目印を通ると弦が鳴る: ● 中央=オクターブ（安全・チェーン維持） · ◆ 5度 · ■ 2オクターブ · ★ ゴールド（RUN 3）。壁に近い目印ほど高得点でチェーンが伸び、どれも鳴らせないとチェーンが減る。<br>◯ 輪の付いた目印は今日の曲の音 — 全部鳴らせばメロディーが完成。<br>×5 RINGING: 弦が長く響く · ×10 SYMPATHY: 鳴らした弦が拍ごとにまた響き、チェーンと引き換えに1回だけ衝突に耐えられる。<br><b>1日3ラン、各ランのベストの合計が今日のスコア。世界中が同じ3コース・同じ曲に挑む。</b>',
       howToBtn: '遊び方 ▾',
       todayCourse: '今日のコース', dailyCourse: 'デイリーコース', best: '今日のベスト',
@@ -742,7 +766,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 アプリとしてインストール',
       cleared: '🏁 RUN {n} クリア!', clearTime: '⏱ クリアタイム {t}秒',
       runTag1: 'ウォームアップ · ライン', runTag2: '本編 · テクニック', runTag3: 'クライマックス',
-      dayTotal: '今日の合計', startRun: '▶ RUN {n} スタート', startImprove: '▶ 記録を伸ばす',
+      dayTotal: '今日の合計', startRun: '▶ RUN {n} スタート',
       backToRuns: '今日のラン', retryRun: 'RUN {n} をリトライ', goRun: 'RUN {n} へ ▶',
       lockedRow: 'RUN {n} クリアで解放', unlockedMsg: '🔓 RUN {n} 解放!',
       dayDoneMsg: '🏆 今日の3ランすべてクリア!', dayTotalLine: '1日の合計 {s}点',
@@ -755,6 +779,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'プライバシー', privacyClose: '閉じる',
       privacyText: 'アカウント不要、トラッキングなし、広告なし。サーバーに届くのは、スコアを登録するときに入力した名前と、そのスコア・日付だけで、ランキングで公開されます。自分の記録を自分だけが更新できるよう、端末には匿名IDが保存され、設定とベストスコアもあわせてすべてローカルストレージに残ります。ブラウザのデータを消せば、すべて消えます。' },
     zh: { name: '中文',
+      askTitle: '要打开音乐开始吗？', askSub: '每穿过一个缺口就会拨响一根弦，由你来演奏乐曲。', askYes: '♪ 打开音乐开始', askNo: '静音开始', drainHold: '能量耗尽：请松开加速和减速', drainWait: '充电中…',
       howto: '按住上升，松开下降。🔴 碰到落下的红色制音器就会撞毁 — 用刹车等它抬起再穿过。<br>A=刹车 · D=加速 · P=暂停（手机: 右半边=上升·左上=加速·左下=刹车）。<br>♪ 每个通道都是一根弦，穿过标记就能拨响它: ● 中央=八度（安全，保住连击） · ◆ 五度 · ■ 双八度 · ★ 金色（RUN 3）。越靠近墙壁的标记分数越高，还能累积连击；一个都没拨响会扣连击。<br>◯ 带圆圈的标记是今日之曲的音符 — 全部拨响就能奏出整段旋律。<br>×5 RINGING: 琴弦余音更长 · ×10 SYMPATHY: 拨响的弦会随节拍再次鸣响，还能用连击抵挡一次撞击。<br><b>每天三局，每局最高分之和就是今日总分。全世界玩的是同样的三条赛道、同一首曲子。</b>',
       howToBtn: '玩法说明 ▾',
       todayCourse: '今日赛道', dailyCourse: '每日赛道', best: '今日最佳',
@@ -770,7 +795,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 安装为应用',
       cleared: '🏁 RUN {n} 完成!', clearTime: '⏱ 完成用时 {t}秒',
       runTag1: '热身 · 走线', runTag2: '正赛 · 技巧', runTag3: '高潮',
-      dayTotal: '今日合计', startRun: '▶ 开始 RUN {n}', startImprove: '▶ 刷新纪录',
+      dayTotal: '今日合计', startRun: '▶ 开始 RUN {n}',
       backToRuns: '今日三局', retryRun: '重玩 RUN {n}', goRun: '前往 RUN {n} ▶',
       lockedRow: '先完成 RUN {n}', unlockedMsg: '🔓 RUN {n} 已解锁!',
       dayDoneMsg: '🏆 今天三局全部完成!', dayTotalLine: '今日合计 {s}分',
@@ -783,6 +808,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '隐私', privacyClose: '关闭',
       privacyText: '无需账号，没有追踪，没有广告。唯一会发送到我们服务器的，是你提交成绩时输入的名字，以及该分数和日期——它们会公开显示在排行榜上。你的设备会保存一个匿名ID，确保只有你能更新自己的记录；你的设置和最佳成绩也一样，全部保存在本地存储中。清除浏览器数据后，这些都会消失。' },
     es: { name: 'Español',
+      askTitle: '¿Jugar con música?', askSub: 'Aquí la melodía la tocas tú: cada hueco hace sonar una cuerda.', askYes: '♪ Empezar con música', askNo: 'Empezar sin sonido', drainHold: 'Sin energía: suelta turbo y freno', drainWait: 'Cargando…',
       howto: 'Mantén pulsado para subir, suelta para bajar. 🔴 Un apagador rojo bajado es un choque: frena y pasa cuando esté levantado.<br>A = frenar · D = acelerar · P = pausa (móvil: derecha = subir, izq arriba = turbo, izq abajo = freno).<br>♪ Cada hueco es una cuerda: pasa por una marca para hacerla sonar. ● centro = octava (segura, mantiene tu cadena) · ◆ quinta · ■ doble octava · ★ oro (RUN 3). Cuanto más cerca del muro, más puntos y más cadena; si no tocas ninguna, pierdes cadena.<br>◯ Una marca con anillo es una nota de la melodía de hoy: tócalas todas para oírla entera.<br>×5 RINGING: las cuerdas suenan más tiempo · ×10 SYMPATHY: las cuerdas tocadas vuelven a sonar al ritmo y aguantas un choque a cambio de cadena.<br><b>Tres partidas al día; tu puntuación diaria es la suma de tu mejor marca en cada una. Todo el mundo tiene los mismos tres recorridos y la misma melodía.</b>',
       howToBtn: 'Cómo jugar ▾',
       todayCourse: 'Recorrido de hoy', dailyCourse: 'recorrido diario', best: 'Mejor de hoy',
@@ -798,7 +824,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 Instalar como app',
       cleared: '🏁 ¡RUN {n} COMPLETADA!', clearTime: '⏱ Tiempo {t} s',
       runTag1: 'Calentamiento · líneas', runTag2: 'Principal · técnica', runTag3: 'Clímax',
-      dayTotal: 'Total de hoy', startRun: '▶ JUGAR RUN {n}', startImprove: '▶ MEJORAR UNA RUN',
+      dayTotal: 'Total de hoy', startRun: '▶ JUGAR RUN {n}',
       backToRuns: 'Partidas de hoy', retryRun: 'Repetir RUN {n}', goRun: 'Ir a la RUN {n} ▶',
       lockedRow: 'Completa antes la RUN {n}', unlockedMsg: '🔓 ¡RUN {n} desbloqueada!',
       dayDoneMsg: '🏆 ¡Las tres partidas de hoy completadas!', dayTotalLine: 'Total del día {s}',
@@ -811,6 +837,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacidad', privacyClose: 'Cerrar',
       privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Lo único que llega a nuestro servidor es el nombre que escribes al enviar una puntuación, junto con esa puntuación y la fecha; es público en el ranking. Tu dispositivo guarda un ID anónimo para que solo tú puedas mejorar tu propia entrada, además de tus ajustes y mejores puntuaciones, todo en el almacenamiento local. Borra los datos del navegador y todo desaparece.' },
     pt: { name: 'Português',
+      askTitle: 'Jogar com música?', askSub: 'Aqui quem toca a melodia é você: cada vão faz soar uma corda.', askYes: '♪ Começar com música', askNo: 'Começar sem som', drainHold: 'Sem energia: solte turbo e freio', drainWait: 'Carregando…',
       howto: 'Segure para subir, solte para descer. 🔴 Um abafador vermelho abaixado é uma colisão: freie e passe quando ele estiver levantado.<br>A = frear · D = acelerar · P = pausa (celular: direita = subir, esq cima = turbo, esq baixo = freio).<br>♪ Cada abertura é uma corda: passe por uma marca para fazê-la soar. ● centro = oitava (segura, mantém sua sequência) · ◆ quinta · ■ oitava dupla · ★ ouro (RUN 3). Quanto mais perto do muro, mais pontos e mais sequência; se não tocar nenhuma, perde sequência.<br>◯ Uma marca com anel é uma nota da melodia de hoje: toque todas para ouvi-la inteira.<br>×5 RINGING: as cordas soam por mais tempo · ×10 SYMPATHY: as cordas tocadas voltam a soar no ritmo e você aguenta uma colisão, pagando com sequência.<br><b>Três partidas por dia; sua pontuação diária é a soma do seu melhor em cada uma. O mundo inteiro tem os mesmos três percursos e a mesma melodia.</b>',
       howToBtn: 'Como jogar ▾',
       todayCourse: 'Percurso de hoje', dailyCourse: 'percurso diário', best: 'Melhor de hoje',
@@ -826,7 +853,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 Instalar como app',
       cleared: '🏁 RUN {n} CONCLUÍDA!', clearTime: '⏱ Tempo {t} s',
       runTag1: 'Aquecimento · linhas', runTag2: 'Principal · técnica', runTag3: 'Clímax',
-      dayTotal: 'Total de hoje', startRun: '▶ JOGAR RUN {n}', startImprove: '▶ MELHORAR UMA RUN',
+      dayTotal: 'Total de hoje', startRun: '▶ JOGAR RUN {n}',
       backToRuns: 'Partidas de hoje', retryRun: 'Repetir RUN {n}', goRun: 'Ir para a RUN {n} ▶',
       lockedRow: 'Conclua antes a RUN {n}', unlockedMsg: '🔓 RUN {n} desbloqueada!',
       dayDoneMsg: '🏆 As três partidas de hoje concluídas!', dayTotalLine: 'Total do dia {s}',
@@ -839,6 +866,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacidade', privacyClose: 'Fechar',
       privacyText: 'Sem conta, sem rastreamento, sem anúncios. A única coisa que chega ao nosso servidor é o nome que você digita ao enviar uma pontuação, junto com essa pontuação e a data — ele fica público no ranking. Seu dispositivo guarda um ID anônimo para que só você possa melhorar o seu próprio registro, além das suas configurações e melhores pontuações, tudo no armazenamento local. Apague os dados do navegador e tudo isso some.' },
     fr: { name: 'Français',
+      askTitle: 'Jouer avec la musique ?', askSub: 'Ici, c\'est vous qui jouez l\'air : chaque passage fait sonner une corde.', askYes: '♪ Commencer en musique', askNo: 'Commencer sans le son', drainHold: 'Plus d\'énergie : lâchez turbo et frein', drainWait: 'Recharge…',
       howto: 'Maintenez pour monter, relâchez pour descendre. 🔴 Un étouffoir rouge abaissé, c\'est le crash : freinez et passez quand il est levé.<br>A = frein · D = boost · P = pause (mobile : droite = monter, gauche haut = boost, gauche bas = frein).<br>♪ Chaque passage est une corde : traversez un repère pour la faire sonner. ● centre = octave (sûr, garde votre chaîne) · ◆ quinte · ■ double octave · ★ or (RUN 3). Plus le repère est près du mur, plus il rapporte et allonge la chaîne ; n\'en toucher aucun coûte de la chaîne.<br>◯ Un repère cerclé est une note de la mélodie du jour : faites-les tous sonner pour la jouer en entier.<br>×5 RINGING : les cordes résonnent plus longtemps · ×10 SYMPATHY : les cordes jouées résonnent à nouveau sur le temps, et vous survivez à un choc, payé en chaîne.<br><b>Trois manches par jour ; votre score du jour est la somme de votre meilleur score sur chaque manche. Le monde entier a les trois mêmes parcours et la même mélodie.</b>',
       howToBtn: 'Comment jouer ▾',
       todayCourse: "Parcours du jour", dailyCourse: 'parcours quotidien', best: "Record du jour",
@@ -854,7 +882,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 Installer l\'app',
       cleared: '🏁 RUN {n} TERMINÉE !', clearTime: '⏱ Temps {t} s',
       runTag1: 'Échauffement · lignes', runTag2: 'Principale · technique', runTag3: 'Apothéose',
-      dayTotal: 'Total du jour', startRun: '▶ JOUER LA RUN {n}', startImprove: '▶ AMÉLIORER UNE RUN',
+      dayTotal: 'Total du jour', startRun: '▶ JOUER LA RUN {n}',
       backToRuns: 'Manches du jour', retryRun: 'Rejouer la RUN {n}', goRun: 'Passer à la RUN {n} ▶',
       lockedRow: 'Terminez d\'abord la RUN {n}', unlockedMsg: '🔓 RUN {n} débloquée !',
       dayDoneMsg: '🏆 Les trois manches du jour terminées !', dayTotalLine: 'Total du jour {s}',
@@ -867,6 +895,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Confidentialité', privacyClose: 'Fermer',
       privacyText: 'Pas de compte, pas de pistage, pas de publicité. La seule chose qui atteint notre serveur est le nom que vous saisissez en envoyant un score, avec ce score et la date — il est public dans le classement. Votre appareil conserve un identifiant anonyme pour que vous seul puissiez améliorer votre propre entrée, ainsi que vos réglages et meilleurs scores, le tout en stockage local. Effacez les données du navigateur et tout disparaît.' },
     de: { name: 'Deutsch',
+      askTitle: 'Mit Musik spielen?', askSub: 'Hier spielst du die Melodie: Jede Lücke lässt eine Saite klingen.', askYes: '♪ Mit Musik starten', askNo: 'Ohne Ton starten', drainHold: 'Energie leer: Boost und Bremse loslassen', drainWait: 'Lädt…',
       howto: 'Halten zum Steigen, loslassen zum Sinken. 🔴 Ein gesenkter roter Dämpfer ist ein Crash — bremsen und vorbei, solange er oben ist.<br>A = Bremse · D = Boost · P = Pause (mobil: rechts = steigen, links oben = Boost, links unten = Bremse).<br>♪ Jede Öffnung ist eine Saite: Flieg durch eine Markierung, um sie klingen zu lassen. ● Mitte = Oktave (sicher, hält deine Kette) · ◆ Quinte · ■ Doppeloktave · ★ Gold (RUN 3). Je näher an der Wand, desto mehr Punkte und Kette; triffst du keine, kostet das Kette.<br>◯ Eine umkreiste Markierung ist ein Ton der heutigen Melodie — lass alle klingen, um sie ganz zu spielen.<br>×5 RINGING: Saiten klingen länger · ×10 SYMPATHY: angeschlagene Saiten klingen im Takt erneut, und du überstehst einen Crash, bezahlt mit Kette.<br><b>Drei Läufe pro Tag; deine Tageswertung ist die Summe deiner Bestwerte aus jedem Lauf. Die ganze Welt hat dieselben drei Kurse und dieselbe Melodie.</b>',
       howToBtn: 'Spielanleitung ▾',
       todayCourse: 'Heutiger Kurs', dailyCourse: 'Tageskurs', best: 'Tagesbestwert',
@@ -882,7 +911,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 Als App installieren',
       cleared: '🏁 RUN {n} GESCHAFFT!', clearTime: '⏱ Zeit {t} s',
       runTag1: 'Aufwärmen · Linien', runTag2: 'Hauptlauf · Technik', runTag3: 'Finale',
-      dayTotal: 'Heute gesamt', startRun: '▶ RUN {n} SPIELEN', startImprove: '▶ EINEN LAUF VERBESSERN',
+      dayTotal: 'Heute gesamt', startRun: '▶ RUN {n} SPIELEN',
       backToRuns: 'Heutige Läufe', retryRun: 'RUN {n} nochmal', goRun: 'Weiter zu RUN {n} ▶',
       lockedRow: 'Erst RUN {n} schaffen', unlockedMsg: '🔓 RUN {n} freigeschaltet!',
       dayDoneMsg: '🏆 Heute alle drei Läufe geschafft!', dayTotalLine: 'Tagessumme {s}',
@@ -895,6 +924,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Datenschutz', privacyClose: 'Schließen',
       privacyText: 'Kein Konto, kein Tracking, keine Werbung. Unseren Server erreicht nur der Name, den du beim Einreichen eines Scores eingibst, zusammen mit diesem Score und dem Datum — er ist in der Rangliste öffentlich. Dein Gerät speichert eine anonyme ID, damit nur du deinen eigenen Eintrag verbessern kannst, dazu deine Einstellungen und Bestwerte, alles im lokalen Speicher. Lösche deine Browserdaten, und alles ist weg.' },
     ru: { name: 'Русский',
+      askTitle: 'Играть с музыкой?', askSub: 'Мелодию играете вы: каждый проход заставляет струну звучать.', askYes: '♪ Начать с музыкой', askNo: 'Начать без звука', drainHold: 'Энергия кончилась: отпустите ускорение и тормоз', drainWait: 'Зарядка…',
       howto: 'Держите — подъём, отпустите — спуск. 🔴 Опущенный красный демпфер — это крушение: тормозите и пролетайте, пока он поднят.<br>A — тормоз · D — ускорение · P — пауза (моб.: справа = подъём, слева верх = газ, слева низ = тормоз).<br>♪ Каждый проход — это струна: пролетите через метку, и она зазвучит. ● центр = октава (безопасно, цепочка сохраняется) · ◆ квинта · ■ две октавы · ★ золото (RUN 3). Чем ближе метка к стене, тем больше очков и длиннее цепочка; не задели ни одной — цепочка уменьшается.<br>◯ Метка в кольце — нота мелодии дня: заденьте их все, и прозвучит вся мелодия.<br>×5 RINGING: струны звучат дольше · ×10 SYMPATHY: задетые струны снова звучат в такт, и одно столкновение можно пережить ценой цепочки.<br><b>Три забега в день; очки дня — сумма лучших результатов в каждом. У всего мира одни и те же три трассы и одна мелодия.</b>',
       howToBtn: 'Как играть ▾',
       todayCourse: 'Трасса дня', dailyCourse: 'ежедневная трасса', best: 'Лучший за день',
@@ -910,7 +940,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       install: '📲 Установить как приложение',
       cleared: '🏁 RUN {n} ПРОЙДЕН!', clearTime: '⏱ Время {t} с',
       runTag1: 'Разминка · линии', runTag2: 'Основной · техника', runTag3: 'Кульминация',
-      dayTotal: 'Итого за сегодня', startRun: '▶ ИГРАТЬ RUN {n}', startImprove: '▶ УЛУЧШИТЬ ЗАБЕГ',
+      dayTotal: 'Итого за сегодня', startRun: '▶ ИГРАТЬ RUN {n}',
       backToRuns: 'Забеги дня', retryRun: 'Повторить RUN {n}', goRun: 'К RUN {n} ▶',
       lockedRow: 'Сначала пройдите RUN {n}', unlockedMsg: '🔓 RUN {n} открыт!',
       dayDoneMsg: '🏆 Все три забега дня пройдены!', dayTotalLine: 'Итог дня {s}',
@@ -956,6 +986,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     document.getElementById('btn-share').textContent = T('share');
     document.getElementById('btn-harp').textContent = T('playHarp');
     document.getElementById('btn-sound').textContent = T('soundOn');
+    for (const [id, k] of [['ask-title', 'askTitle'], ['ask-sub', 'askSub'], ['ask-yes', 'askYes'], ['ask-no', 'askNo']])
+      document.getElementById(id).textContent = T(k);
     document.getElementById('btn-retry').textContent = T('retry');
     document.getElementById('lb-title').textContent = T('lbTitle');
     document.getElementById('lb-name').placeholder = T('yourName');
@@ -1253,6 +1285,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const CHAIN_PER_LEVEL = 3, CHAIN_PENALTY = 1, CHAIN_SKILL = 2;
   function multOf(c) { return 1 + Math.min(9, (c / CHAIN_PER_LEVEL) | 0); }
   let chain = 0;                           // 연속 실력 플레이 카운터 (= 배율의 원천)
+  // ×10(27) 바로 위에서 멈춘다. 끝없이 쌓이면 방패를 여러 번 써도 ×10이 남아 부딪혀도 계속 살아났다
+  const CHAIN_MAX = 30;
+  function addChain(n) { chain = Math.max(0, Math.min(CHAIN_MAX, chain + n)); }
   // ×10에 올라서면 잠깐은 공명을 붙잡아 둔다. 예전엔 체인 27에서 ×10이 켜지고
   // 바로 다음 평범한 통과에 26 → ×9가 되어 꼬리·오라·방패가 한꺼번에 꺼졌다 —
   // 보상이 켜졌다는 걸 알아차릴 시간조차 없었고, 벽에 닿을 때쯤엔 방패도 이미 없었다.
@@ -1270,6 +1305,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let speedF = 1;                          // 브레이크/부스트 속도 배율
   let keyThrottle = 0, mouseBrake = false, touchBrake = false, touchBoost = false;
   let energy = 100;                        // 가감속 에너지 (부스트/브레이크 소모, 순항 시 회복)
+  // 바닥나면 잠긴다: 손을 한 번 떼고 E_READY까지 차야 다시 켜진다. 예전에는 0이 된 다음 프레임에 조금 찬 만큼
+  // 바로 다시 켜져서, 누르고만 있으면 에너지 없이도 계속 부스트로 통과한 것이 됐다 (체인도 방패도 공짜로 쌓였다)
+  const E_READY = 25;
+  let drained = false, drainHeld = false;
   let invulnT = 0;                         // MAX 방패 발동 후 무적 시간
   // MAX 모드(×10) 방패: 벽 −10★, 레이저 −5★ 하며 살아남기. 방패 발동 성공 시 true
   // 방패를 쓰면 체인이 0으로 날아가 ×1이 됐다 — 한 번 살아나고도 남는 게 없었다.
@@ -1295,7 +1334,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let bestG = +(localStorage.getItem(BESTG_KEY) || 0);   // 오늘 최고 도달 게이트
   function throttleNow() {
     const want = keyThrottle !== 0 ? keyThrottle : (mouseBrake || touchBrake ? -1 : (touchBoost ? 1 : 0));
-    return (want !== 0 && energy <= 0) ? 0 : want;   // 에너지 소진 시 순항 강제
+    if (drained) {
+      if (want === 0) drainHeld = false;
+      if (!drainHeld && energy >= E_READY) drained = false;
+    }
+    return drained ? 0 : want;                       // 에너지 소진 시 순항 강제
   }
 
   function updateHud() {
@@ -1646,7 +1689,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       // 줄 아래를 지나는 동안 본 가장 좋은 결과 (프레임마다 객체를 만들지 않도록 스칼라로 둔다)
       // bk 종류 0 빈/1 버즈/2 깨끗 · bn 차수 · bm 곡 노드 · bv 점수(−1 = 아직 통로 안에서 잰 적 없음) · bg 통로 · bi 노드
       bk: 0, bn: 0, bm: 0, bv: -1, bg: -1, bi: -1,
-      thr: false, bst: false,               // 꺼진 레이저 구간 관통 · 부스트 상태로 통과
+      thr: false, bst: false, inside: false,               // 꺼진 레이저 구간 관통 · 부스트 상태로 통과
       crash: false,                         // 방패로 벽·댐퍼를 뚫고 살아남았다 — 이 게이트는 빈 통과로 친다
       rung: false, hz: 0                    // 기체 중심을 지나며 울렸나 · 그때 낸 음(Hz) — 하프 기록이 이 값을 쓴다
     };
@@ -1734,7 +1777,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function allCleared() { for (let i = 0; i < RUN_N; i++) if (!runClear[i]) return false; return true; }
   function nextRun() {
     for (let i = 0; i < RUN_N; i++) if (!runClear[i] && runUnlocked(i)) return i;
-    return runIdx;
+    return lastRun ? lastRun.run : RUN_N - 1;     // 다 끝냈으면 방금 달린 런, 막 들어왔으면 마지막 런
   }
 
   const DAY_KEY = 'ng-days';
@@ -1809,7 +1852,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     speed = CUR.s0;
     speedF = 1; keyThrottle = 0; mouseBrake = false; touchBrake = false; touchBoost = false;
     ptrZone.clear();
-    energy = 100;
+    energy = 100; drained = drainHeld = false;
     invulnT = 0;
     gatesPassed = 0;
     gateSeq = 0;
@@ -1866,6 +1909,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     for (let k = 0; k < g.gaps.length; k++) {
       const gp2 = g.gaps[k], half = gapHalf(g, gp2), c = gp2.cy + dy;
       if (!(y > c - half && y < c + half)) continue;          // 충돌 판정과 같은 통로 기준
+      g.inside = true;
       if (withNodes) {
         const top = c - half, len = 2 * half;
         // 허용 오차는 줄 길이에 비례하되 10~18px로 묶는다 (짧은 줄도 노릴 수 있고, 긴 줄도 공짜가 아니게)
@@ -1891,9 +1935,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         if (lk > g.bk || (lk === g.bk && lv > g.bv)) { g.bk = lk; g.bv = lv; g.bn = ln; g.bm = lm; g.bg = k; g.bi = li; }
       }
       // 레이저 구간 안에 있었다 = 꺼진 틈을 뚫었다 (켜진 레이저는 이보다 먼저 죽인다)
-      if (gp2.laser) { laserSegTo(gp2, c, half); if (y > LS_A && y < LS_B) g.thr = true; }
+      if (gp2.laser) { laserSegTo(gp2, c, half); if (y > LS_A && y < LS_B && !laserOn(gp2.laser)) g.thr = true; }
     }
-    if (speedF > 1.25) g.bst = true;
+    if (speedF > 1.25 && g.inside) g.bst = true;
   }
   // 줄이 기체 중심을 지나는 순간 한 번: 노드 판정을 굳히고 그 줄을 울린다 (소리·정상파·진동·불꽃).
   // 점수와 체인은 꼬리에서 매긴다 — 레이저 관통·부스트는 그때까지 더 볼 수 있다.
@@ -2182,6 +2226,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
   // 죽음: 줄이 끊어지는 소리. 예전 모양(톱니파 하강 + 잡음) 그대로, 더 낮고 둔하게 — 살짝 어긋난 두 줄.
   const OPT_SNAP = { slideTo: 40, lp: 900, lpEnd: 160 }, OPT_SNAP2 = { slideTo: 41.2, lp: 900, lpEnd: 160 };
+  const OPT_DRAIN = { slideTo: 80, lp: 900, lpEnd: 200 };   // 에너지가 바닥난 순간
   function dieSfx() {
     tone(220, 0.5, 'sawtooth', 0.16, OPT_SNAP);
     tone(226.6, 0.5, 'sawtooth', 0.1, OPT_SNAP2);
@@ -2200,6 +2245,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     try { localStorage.setItem('neonglide-sound', on ? '1' : '0'); } catch (_) {}
     if (on) ensureAudio();
     else {
+      try { localStorage.setItem(ASK_KEY, dateStr); } catch (_) {}   // 방금 스스로 껐으면 오늘은 묻지 않는다
       if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
       stopHarp();
     }
@@ -2667,7 +2713,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     speed += (curSpeedTarget() - speed) * Math.min(1, dt * 1.8);
     // 브레이크/부스트: 감속 ×0.45, 가속 ×1.65 — 에너지 소모/회복
     const thr = throttleNow();
-    if (thr !== 0) energy = Math.max(0, energy - (thr > 0 ? 30 : 22) * dt);
+    if (thr !== 0) {
+      energy = Math.max(0, energy - (thr > 0 ? 30 : 22) * dt);
+      if (energy === 0) { drained = drainHeld = true; tone(300, 0.3, 'triangle', 0.12, OPT_DRAIN); }
+    }
     else energy = Math.min(100, energy + 18 * dt);
     const tgtF = thr > 0 ? 1.65 : (thr < 0 ? 0.45 : 1);
     speedF += (tgtF - speedF) * Math.min(1, dt * 6);
@@ -2773,28 +2822,30 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         g.passed = true;
         gatesPassed++;
         const kind = g.bk, mel = kind === 2 && g.bm === 1;
-        let gain = SC_GATE * mult + Math.max(0, g.bv) * mult;
-        if (g.thr) gain += SC_THREAD * mult;
-        if (g.bst) gain += SC_BOOST * mult;
+        // 방패로 뚫었거나 무적인 채 벽 속을 지난 게이트는 점수가 없다
+        const hit = g.crash || !g.inside;
+        let gain = hit ? 0 : SC_GATE * mult + Math.max(0, g.bv) * mult;
+        if (!hit && g.thr) gain += SC_THREAD * mult;
+        if (!hit && g.bst) gain += SC_BOOST * mult;
         score += gain;
         // 체인: 5도 이상을 깨끗이, 곡 노드를 깨끗이, 레이저 관통, 부스트 통과 = 실력.
         // 가운데 옥타브나 버즈는 체인을 지키기만 하고, 아무것도 못 울리면 깎인다.
-        const skill = (kind === 2 && (g.bn >= 3 || mel)) || g.thr || g.bst;
+        const skill = !hit && ((kind === 2 && (g.bn >= 3 || mel)) || g.thr || g.bst);
         let label = kind === 2 ? HARM_LABEL[g.bn] : (kind === 1 ? 'buzz' : '');
         if (mel) label = '♪ ' + label;
         if (g.thr) label = label ? label + '+THREAD' : 'THREAD';
         if (g.bst) label = label ? label + '+BOOST' : 'BOOST';
         const col = HARM_COL[kind === 2 ? g.bn : kind];
         if (skill) {
-          chain += CHAIN_SKILL + (kind === 2 && g.bn === 5 ? 1 : 0);   // 골드는 한 칸 더
+          addChain(CHAIN_SKILL + (kind === 2 && g.bn === 5 ? 1 : 0));   // 골드는 한 칸 더
           cleanGates++;
         } else if (kind === 0) {
           // 줄을 하나도 못 울리고 지나가면 체인이 깎인다 — ×10을 유지하려면 계속 노드를 노려야 한다
           if (chain > 0 && mult > 1) popup(px + 24, player.y - 46, 'CHAIN −', PAL.mute);
-          chain = Math.max(0, chain - CHAIN_PENALTY);
+          addChain(-CHAIN_PENALTY);
         }
         if (label) popup(px + 24, player.y - 46, label + ' +' + gain, col);
-        else popup(px + 24, player.y - 26, '+' + gain, col);
+        else if (gain) popup(px + 24, player.y - 26, '+' + gain, col);
         // 하프 기록: 게이트 하나에 한 칸 (음높이는 울릴 때 정해 둔 값)
         if (harpN < HARP_MAX) {
           harpLog[harpN] = kind === 2 ? g.bn + (mel ? 8 : 0) : kind;
@@ -2851,7 +2902,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         const gain = SC_STAR * mult;
         score += gain;
         popup(c.x, c.y - 22, '★ +' + gain, PAL.brassHi);
-        chain++;                              // 별도 체인을 이어준다
+        addChain(1);                          // 별도 체인을 이어준다
         const nm = syncMult();
         if (nm !== mult) {
           const was = mult;
@@ -3000,7 +3051,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       }
     }
     const bs = document.getElementById('btn-start');
-    bs.textContent = done ? T('startImprove') : T('startRun').replace('{n}', nxt + 1);
+    bs.textContent = done ? '▶ ' + T('retryRun').replace('{n}', nxt + 1) : T('startRun').replace('{n}', nxt + 1);
   }
 
   function renderCalendar() {
@@ -3691,13 +3742,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       const bw = 200, bx = (W - bw) / 2, by = H - 30;
       ctx.fillStyle = 'rgba(244,234,210,0.12)';
       ctx.fillRect(bx, by, bw, 8);
-      ctx.fillStyle = energy < 25 ? PAL.danger : (speedF > 1.15 ? PAL.gold : PAL.ivory);
+      ctx.fillStyle = drained || energy < E_READY ? PAL.danger : (speedF > 1.15 ? PAL.gold : PAL.ivory);
+      ctx.globalAlpha = drained ? 0.6 : 1;
       ctx.fillRect(bx, by, bw * (energy / 100), 8);
+      ctx.globalAlpha = 1;
+      if (drained) {                                   // 여기까지 차야 다시 쓸 수 있다
+        ctx.fillStyle = PAL.ivory;
+        ctx.fillRect(bx + bw * E_READY / 100 - 1, by - 2, 2, 12);
+      }
       ctx.textAlign = 'center';
       ctx.font = FONT_NOTE;
       ctx.fillStyle = 'rgba(244,234,210,0.75)';
       ctx.fillText('♪', bx - 14, by + 9);
       ctx.textAlign = 'start';
+      if (drained) {
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(15,10,6,0.85)'; ctx.fillStyle = PAL.ivory;
+        const dm = T(drainHeld ? 'drainHold' : 'drainWait');
+        ctx.strokeText(dm, W / 2, by - 48); ctx.fillText(dm, W / 2, by - 48);
+        ctx.textAlign = 'start';
+      }
       // 최근 16게이트의 연주를 에너지 바 바로 위 한 줄로 — 높을수록 높은 배음. 자리는 16칸 고정,
       // 왼쪽부터 차고 다 차면 한 칸씩 밀린다 (가운데 정렬이면 게이트마다 줄 전체가 옆으로 흔들린다). 색마다 한 번의 fill.
       const nb = Math.min(16, harpN), base = by - 8, sx0 = W / 2 - (16 * 14 - 4) / 2;
@@ -4060,9 +4124,47 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
   loadWorldGhost();
 
+  // ---------- 음악을 켤지 묻기 ----------
+  // 곡을 연주하는 게임인데 기본이 무음이라, 음악이 있는 줄 모르고 달리는 사람이 많았다. 소리가 꺼져 있으면
+  // 달리기 직전에 한 번 묻는다. 켠다고 하면 그 뒤로는 묻지 않고, 끄고 하겠다면 그날은 다시 묻지 않는다.
+  // (브라우저는 누른 순간에만 소리를 켜 주므로, 대답하는 이 누름이 곧 소리를 여는 누름이다)
+  const ASK_KEY = 'ng-soundask';
+  const askBox = document.getElementById('sound-ask');
+  let askRun = 0, askBack = null, askSkip = false;
+  function soundAskDue() {
+    if (soundOn || askSkip) return false;
+    try { return localStorage.getItem(ASK_KEY) !== dateStr; } catch (_) { return true; }
+  }
+  function openSoundAsk(ri) {
+    askRun = ri; askBack = document.activeElement;
+    askBox.classList.remove('hidden');
+    document.getElementById('ask-yes').focus({ preventScroll: true });
+  }
+  function closeSoundAsk() {
+    askBox.classList.add('hidden');
+    try { if (askBack) askBack.focus({ preventScroll: true }); } catch (_) {}
+  }
+  function answerSoundAsk(on) {
+    askSkip = true;
+    try { localStorage.setItem(ASK_KEY, dateStr); } catch (_) {}
+    closeSoundAsk();
+    if (on) setSound(true);
+    startGame(askRun);
+  }
+  document.getElementById('ask-yes').addEventListener('click', e => { e.stopPropagation(); answerSoundAsk(true); });
+  document.getElementById('ask-no').addEventListener('click', e => { e.stopPropagation(); answerSoundAsk(false); });
+  askBox.addEventListener('keydown', e => {
+    if (e.code === 'Escape') { e.stopPropagation(); closeSoundAsk(); }
+    else if (e.code === 'Tab') {                       // 뒤에 가려진 단추로 포커스가 새지 않게
+      e.preventDefault();
+      document.getElementById(document.activeElement.id === 'ask-yes' ? 'ask-no' : 'ask-yes').focus();
+    }
+  });
+
   function startGame(ri) {
     if (typeof ri !== 'number') ri = nextRun();
     if (!runUnlocked(ri)) return;
+    if (soundAskDue()) return openSoundAsk(ri);
     ensureAudio();
     stopHarp();                            // 지난 런의 '내 연주 듣기'가 새 런 위로 흘러들지 않게
     reset(ri);
