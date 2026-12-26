@@ -1502,7 +1502,7 @@ window.LLCore = (() => {
     if (S.mode < DEAD || S.rdPos !== S.rdN) S.bad = 1;
     return S.bad ? -1 : S.official;
   }
-  // 하루 페이로드: 'L2.' + hash6 + ':' + r1 + '|' + r2 + '|' + r3 (Firebase g · Arcade replay)
+  // 하루 페이로드: 'L3.' + hash6 + ':' + r1 + '|' + r2 + '|' + r3 (Firebase g · Arcade replay)
   function dayPayload(logs, hash6) {
     return COURSE_VER + '.' + hash6 + ':' + (logs[0] || '') + '|' + (logs[1] || '') + '|' + (logs[2] || '');
   }
@@ -2315,7 +2315,7 @@ window.LLCore = (() => {
     return runIdx;
   }
 
-  // 런별 베스트 리플레이 로그 (명세 14.1·15.1): 'L2.' + hash6 + ':' + base64url 로그, 그 공식 점수.
+  // 런별 베스트 리플레이 로그 (명세 14.1·15.1): 'L3.' + hash6 + ':' + base64url 로그, 그 공식 점수.
   // 공식 점수가 ll-ghostscore를 넘을 때만 저장한다. 접두사·hash6가 오늘 코스와 다른 로그는 읽을 때 버린다
   function ghostKey(ri) { return 'll-ghost-' + dateStr + '-' + RUNS[ri].key + VER_TAG; }
   function ghostScoreKey(ri) { return 'll-ghostscore-' + dateStr + '-' + RUNS[ri].key + VER_TAG; }
@@ -2333,7 +2333,7 @@ window.LLCore = (() => {
     const log = v.slice(pre.length), n = L.decodeRun(log, RBUF);
     return n > 0 && L.simulateRun(courses[ri], RBUF, n, RS) >= 0 ? log : '';
   }
-  // 하루 페이로드 'L2.' + hash6 + ':' + r1|r2|r3 (Firebase g · Arcade replay). 저장된 로그가 하나도 없으면 ''
+  // 하루 페이로드 'L3.' + hash6 + ':' + r1|r2|r3 (Firebase g · Arcade replay). 저장된 로그가 하나도 없으면 ''
   function dayLogPayload() {
     const logs = [bestLog(0), bestLog(1), bestLog(2)];
     return logs[0] || logs[1] || logs[2] ? L.dayPayload(logs, HASH6) : '';
@@ -3256,7 +3256,7 @@ window.LLCore = (() => {
   function resetRunFx() {
     ptN = 0; poN = 0; rgN = 0; trHead = 0; trLen = 0; pdHead = 0; pdLen = 0;
     rowGot.fill(0);
-    hitStopT = 0; shakeT = 9; kickT = 9; closeT = 9; stampT = 9; latchT = 9; relT = 9; threadT = 9; ejectFlashT = 9; dockFlashT = 9;
+    hitStopT = 0; shakeT = 9; kickT = 9; stampT = 9; latchT = 9; relT = 9; threadT = 9; ejectFlashT = 9; dockFlashT = 9;
     yEaseOff = 0; fxR = 0; crashT = 0; fxMult = 1; ratchetN = 0; hapMs = 0;
   }
   // 히트스톱 = 벽시계로 N초 동안 timeScale 0 (결과는 D의 함수라 바뀌지 않는다). ?hs=0이면 끈다 (비교 시험용)
@@ -3335,10 +3335,10 @@ window.LLCore = (() => {
       case L.FX_PEND: burst(wx, y, 3, C_INK, 90); break;
     }
   }
-  // L3 아슬아슬 (연출만): 깨끗하게 들어갔는데 틈 가장자리까지 CLOSE_PX 안이면 'CLOSE!' — 잠깐 멈춤·소리·빨간 섬광.
+  // L3 아슬아슬 (연출만): 깨끗하게 들어갔는데 틈 가장자리까지 CLOSE_PX 안이면 'CLOSE!' — 잠깐 멈춤·소리·빨간 고리.
   // 접촉한 게이트의 세계 x = wx. ya = 기체 높이, yc = 그 순간 슬롯 중심
   const CLOSE_PX = 9;
-  let closeT = 9, devCloseN = 0;
+  let devCloseN = 0;
   function gateAt(wx) {
     for (let i = Math.max(0, S.k - 3); i < C.N && i <= S.k + 1; i++) if (Math.abs(C.list[i].G - wx) < 0.5) return C.list[i];
     return null;
@@ -3350,7 +3350,7 @@ window.LLCore = (() => {
     if (!(m >= 0 && m < CLOSE_PX)) return;
     popup(x, ya - 30, 'CLOSE!', 0, C_HOT);
     ring(wx, ya, 34, C_HOT);
-    closeT = 0; hitStop(0.04); sfxClose(); haptic(10);
+    hitStop(0.04); sfxClose(); haptic(10);
     if (DEV) devCloseN++;
   }
   // 모은 별 줄 찾기: FX의 세계 x = 그 줄 첫 별의 x. 그 줄의 별 수를 돌려준다 (못 찾으면 3)
@@ -3511,7 +3511,7 @@ window.LLCore = (() => {
     ghostOn = ghostLoad(GS, bestLog(ri)); gsEndT = 0;
     gwOn = !!(worldLogs && ghostLoad(GW, worldLogs[ri])); gwEndT = 0;
   }
-  // 1위 고스트 검증 (명세 14.2): 'L2.' + hash6가 오늘 코스와 같고, 세 로그를 다시 돌린 공식 점수 합이 그 행의 s와 같아야 쓴다
+  // 1위 고스트 검증 (명세 14.2): 'L3.' + hash6가 오늘 코스와 같고, 세 로그를 다시 돌린 공식 점수 합이 그 행의 s와 같아야 쓴다
   function validWorldLogs(row) {
     const g = typeof row.g === 'string' ? row.g : '', pre = logPrefix();
     if (!g.startsWith(pre)) return null;
@@ -3560,7 +3560,7 @@ window.LLCore = (() => {
         RGX[i] = RGX[j]; RGY[i] = RGY[j]; RGT[i] = RGT[j]; RGR[i] = RGR[j]; RGC[i] = RGC[j];
       }
     }
-    shakeT += dt; kickT += dt; closeT += dt; stampT += dt; latchT += dt; relT += dt; threadT += dt; ejectFlashT += dt; dockFlashT += dt; ejTipT += dt;
+    shakeT += dt; kickT += dt; stampT += dt; latchT += dt; relT += dt; threadT += dt; ejectFlashT += dt; dockFlashT += dt; ejTipT += dt;
     if (badgePopT > 0) { badgePopT -= dt; if (badgePopT <= 0) multEl.classList.remove('pop'); }
   }
 
@@ -3901,7 +3901,7 @@ window.LLCore = (() => {
       ctx.fillRect(0, 0, w * (b + 1) / 6, H);
     }
     if (dz > 0.7) {
-      const pulse = 0.5 + 0.5 * Math.sin(animT * (18 + 20 * dz));
+      const pulse = REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(animT * (18 + 20 * dz));
       ctx.globalAlpha = (dz - 0.7) / 0.3 * (0.4 + 0.6 * pulse);
       ctx.strokeStyle = PAL.hot; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(EX, 0); ctx.lineTo(EX, H); ctx.stroke();
@@ -3926,7 +3926,7 @@ window.LLCore = (() => {
     ctx.font = FONT_PILL; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.globalAlpha = 0.55 + 0.45 * k;
     ctx.fillStyle = k > 0.75 ? PAL.hot : PAL.ink;
-    ctx.fillText(str, W / 2, 62);   // 점수 아래 가운데 (오른쪽 위는 일시정지 단추 자리)
+    ctx.fillText(str, W / 2, 78);   // 점수 아래 가운데 (오른쪽 위는 일시정지 단추 자리)
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
 
