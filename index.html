@@ -878,8 +878,8 @@ window.LLCore = (() => {
   // guideN: 그 런의 처음 N개 벽에서만 '지금 떼면 깨끗' 색 신호(guide 2)를 켠다 (배우는 동안만). 그 뒤로는 눈으로 겨눈다
   const RUNS = [
     { key: 'r1', len: 12, v0: 300, v1: 370, dx0: 560, dx1: 520, a0: 130, a1: 160, w0: 3.2, w1: 3.6, h0: 70, h1: 62, pulse: 999, laser: 999, stars: 0.50, line: 0.14, wmin: 0.28, guide: 1, guideN: 3, drift: 999, dr0: 0, dr1: 0 },
-    { key: 'r2', len: 28, v0: 330, v1: 450, dx0: 490, dx1: 430, a0: 130, a1: 150, w0: 3.6, w1: 4.2, h0: 64, h1: 60, pulse: 12,  laser: 9,   stars: 0.42, line: 0.12, wmin: 0.20, guide: 1, guideN: 0, drift: 10, dr0: 0.15, dr1: 0.40 },
-    { key: 'r3', len: 28, v0: 380, v1: 520, dx0: 465, dx1: 400, a0: 100, a1: 130, w0: 3.8, w1: 4.4, h0: 62, h1: 58, pulse: 6,   laser: 5,   stars: 0.36, line: 0.10, wmin: 0.15, guide: 1, guideN: 0, drift: 5, dr0: 0.25, dr1: 0.55 },
+    { key: 'r2', len: 28, v0: 330, v1: 450, dx0: 490, dx1: 430, a0: 125, a1: 135, w0: 3.6, w1: 4.2, h0: 67, h1: 63, pulse: 12,  laser: 9,   stars: 0.42, line: 0.12, wmin: 0.20, guide: 1, guideN: 0, drift: 10, dr0: 0.15, dr1: 0.40 },
+    { key: 'r3', len: 28, v0: 380, v1: 500, dx0: 465, dx1: 400, a0: 100, a1: 130, w0: 3.8, w1: 4.4, h0: 64, h1: 60, pulse: 6,   laser: 5,   stars: 0.36, line: 0.10, wmin: 0.15, guide: 1, guideN: 0, drift: 5, dr0: 0.25, dr1: 0.55 },
   ];
   const SC = { GATE: 6, THREAD: 18, STRAIGHT: 10, HOT: 30, LAST: 20, STAR: 10, FIN: 1000 };   // L3: LAST CALL 12 → 20 (끝까지 버티는 배짱에 값을 더 준다)
   // 메달 컷 (공식 점수 / refMax) — scripts/ll-bots.mjs 보정값 (명세 17.4: 2026-12-01부터 60일, 브론즈 0.02 · 실버 SAFE σ.06 p50 ·
@@ -3072,9 +3072,10 @@ window.LLCore = (() => {
   // 키보드: Space·Enter·↑·W = 잡기 · P/Esc = 일시정지 · M = 음소거
   window.addEventListener('keydown', e => {
     const tg = e.target, typing = !!(tg && (tg.tagName === 'INPUT' || tg.tagName === 'SELECT' || tg.tagName === 'TEXTAREA'));
+    const onBtn = !!(tg && (tg.tagName === 'BUTTON' || tg.tagName === 'A'));   // 키보드로 고른 단추(공유 등)는 그 단추가 받는다
     const b = holdBit(e.code);
     // L3 바로 다시: 게임오버 화면에서 잡기 키(Space·Enter·↑·W)를 새로 누르면 곧장 다음 판 (죽고 0.45초 뒤부터 — 쥐던 손이 그대로 넘어가지 않게)
-    if (b && state === 'over' && !e.repeat && !typing && overAt && performance.now() - overAt > 450 && !overScreen.classList.contains('hidden')) {
+    if (b && state === 'over' && !e.repeat && !typing && !onBtn && overAt && performance.now() - overAt > 450 && !overScreen.classList.contains('hidden')) {
       e.preventDefault();
       startGame(overNext());
       return;
@@ -3922,10 +3923,10 @@ window.LLCore = (() => {
     const pct = Math.round((rushNow - 1) * 100);
     let str = RUSH_STR[pct];
     if (!str) str = RUSH_STR[pct] = 'RUSH +' + pct + '% ' + '>>>>'.slice(0, 1 + Math.min(3, Math.floor(k * 3.99)));
-    ctx.font = FONT_PILL; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.font = FONT_PILL; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.globalAlpha = 0.55 + 0.45 * k;
     ctx.fillStyle = k > 0.75 ? PAL.hot : PAL.ink;
-    ctx.fillText(str, W - 18, 14);
+    ctx.fillText(str, W / 2, 62);   // 점수 아래 가운데 (오른쪽 위는 일시정지 단추 자리)
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
 
