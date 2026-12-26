@@ -73,6 +73,38 @@
   #ask-strings i:nth-child(4) { animation-delay: .72s; } #ask-strings i:nth-child(5) { animation-delay: .95s; }
   @keyframes ask-ring { 0% { transform: scaleY(1); opacity: .5; } 6% { transform: scaleY(4); opacity: 1; } 100% { transform: scaleY(1); opacity: .5; } }
   @media (prefers-reduced-motion: reduce) { #ask-strings i { animation: none; } }
+  /* 곡집 — 코스 줄 아래의 절 눈금과, 구멍 뚫린 종이 카드 */
+  #start-side { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .run-row .vs { grid-column: 1 / 4; display: flex; gap: 1px; height: 5px; align-self: center; }
+  .run-row .vs i { flex: 1 1 0; border-radius: 1px; background: rgba(244, 234, 210, .16); }
+  .run-row .vs i.on { background: #ffd24a; }
+  .run-row .vn { font-size: 11px; font-weight: 700; text-align: right; white-space: nowrap; color: rgba(233, 215, 180, .8); font-variant-numeric: tabular-nums; }
+  .run-row .vn.full { color: #6fd3bd; }
+  body.short .run-row { row-gap: 0; }
+  body.short .run-row .vs { height: 4px; }
+  body.short .run-row .vn { font-size: 9.5px; line-height: 1.1; }
+  #book { z-index: 16; background: rgba(15, 10, 6, 0.95); justify-content: flex-start; }
+  #book-head { width: min(920px, 100%); display: flex; align-items: center; justify-content: space-between; }
+  #book-title { font: 800 clamp(20px, 3.4vw, 30px) Georgia, "Times New Roman", serif; color: #f6e7c1; }
+  #book-close { width: 44px; height: 44px; padding: 0; font-size: 16px; }
+  #book-ins { width: min(920px, 100%); display: flex; flex-wrap: wrap; gap: 6px; }
+  #book .ins { min-height: 40px; padding: 6px 13px; font-size: 13px; border-radius: 999px; box-shadow: none;
+    color: #e9d3a1; background: rgba(28, 18, 10, .7); border: 1px solid rgba(224, 181, 92, .4); }
+  #book .ins.sel { color: #1a120a; background: linear-gradient(180deg, #f0cf83, #c99a45); border-color: transparent; }
+  #book .ins.shut { color: rgba(233, 211, 161, .62); border-style: dashed; }
+  #book-hint { width: min(920px, 100%); text-align: left; margin: 0; }
+  #book-list { width: min(920px, 100%); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
+  #book .song { display: block; width: 100%; padding: 0 0 0 5px; overflow: hidden; text-align: left; border-radius: 9px; box-shadow: none;
+    color: #f1e6cf; background: var(--tint); border: 1px solid rgba(224, 181, 92, .3); }
+  #book .song.full { border-color: #ffd24a; box-shadow: 0 0 12px rgba(255, 210, 74, .28); }
+  #book .song .st { display: flex; align-items: center; gap: 9px; padding: 7px 10px; font-size: 13px; background: #24170d; }
+  #book .song .sp { width: 1.1em; color: #e7c27a; }
+  #book .song .sk { font-family: Georgia, "Times New Roman", serif; color: var(--tint); }
+  #book .song .sv { margin-left: auto; font-size: 11px; letter-spacing: 2px; color: #ffd24a; }
+  #book .song .sn { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .8; }
+  #book .song canvas { display: block; width: 100%; height: 54px; }
+  #book-more.hidden { display: none; }
+  #book .song.now .st { background: #4a2a12; }
   /* 오르골 팔레트: 어두운 나무 · 황동 · 상아 · 녹청. 네온 색은 하나도 남기지 않는다 —
      같은 장르의 데일리 게임이 전부 마젠타·시안이라, 썸네일만 봐도 다른 게임이어야 한다 */
   h1 {
@@ -175,7 +207,7 @@
   #new-best.hidden, #rank-hint.hidden, #btn-install.hidden, #privacy-box.hidden, #harp-line.hidden,
   #btn-harp.hidden, #btn-sound.hidden { display: none; }
   /* 소리 켜기 안내·앱 설치 — 시작 버튼의 시선을 뺏지 않게 한 단계 작게 (둘 다 조건이 맞을 때만 보인다) */
-  #btn-sound, #btn-install { font-size: 13px; padding: 8px 18px; }
+  #btn-book, #btn-sound, #btn-install { font-size: 13px; padding: 8px 18px; }
   /* 컬러 이모지(파란 🔇·📅·📲 등)가 오르골 팔레트에 차가운 색을 끌고 들어오지 않게 세피아로 눌러 둔다 */
   #mute, #pause-btn, .seed-tag, #btn-sound, #btn-install { filter: sepia(0.8) saturate(0.75); }
   /* 이번 런의 하프 띠 — 게이트마다 막대 하나(HUD 띠와 같은 높이·색). 글자(▄ ▂)는 글꼴에 따라 빈 네모처럼
@@ -401,7 +433,7 @@
   body.short #start-screen #next-course { font-size: 9.5px; }
   body.short #start-screen #streak { font-size: 10px; }
   body.short #start-screen #btn-start { padding: 7px 20px; font-size: 14px; }
-  body.short #start-screen #btn-sound, body.short #start-screen #btn-install { padding: 4px 12px; font-size: 10.5px; }
+  body.short #start-screen #btn-book, body.short #start-screen #btn-sound, body.short #start-screen #btn-install { padding: 4px 12px; font-size: 10.5px; }
   body.short #start-screen .linky { font-size: 10px; margin-top: 0; padding: 3px 8px; }
   /* 게임오버 왼쪽 열: 데일리 코스 날짜는 오른쪽 리더보드 칸에도 있으니 낮은 화면에선 접고, 큰 점수의 줄 높이와
      버튼·간격을 줄여 '다시 하기 · 오늘의 런'까지 한 화면에 들어오게 한다 (390px 높이에서 452px였다) */
@@ -481,10 +513,19 @@
   <div id="day-total"></div>
   <div id="day-top"></div>
   <button id="btn-start"></button>
-  <button class="ghost hidden" id="btn-sound"></button>
+  <div id="start-side"><button class="ghost" id="btn-book"></button><button class="ghost hidden" id="btn-sound"></button></div>
   <button class="ghost hidden" id="btn-install"></button>
   <button class="linky" id="btn-privacy"></button>
   <div class="legal hidden" id="privacy-box"><span id="privacy-text"></span></div>
+</div>
+
+<!-- 곡집: 날마다 모은 오늘의 곡. 카드 하나가 구멍 뚫린 오르골 종이 한 장이다 -->
+<div class="overlay hidden" id="book" role="dialog" aria-modal="true" aria-labelledby="book-title">
+  <div id="book-head"><div id="book-title"></div><button class="ghost" id="book-close" aria-label="Close">✕</button></div>
+  <div id="book-ins"></div>
+  <p class="sub" id="book-hint"></p>
+  <div id="book-list"></div>
+  <button class="linky hidden" id="book-more"></button>
 </div>
 
 <!-- 달리기 직전에 음악을 켤지 묻는다 (소리가 꺼져 있을 때만) -->
@@ -692,6 +733,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // ---------- 다국어 ----------
   const I18N = {
     en: { name: 'English',
+      book: "Songbook", bookToday: "Today", bookHint: "Ring the ◯ notes to punch holes in the paper. Half a verse puts it in your book.", insNext: "Verses in the book open new sounds.", bookMore: "Show more", verseLine: "♪ Verse {r}: {n}/{m}", verseDone: "♪ Verse {r} is in your songbook! {n}/{m}", insOpen: "♪ New sound: {s} — pick it in the songbook", howChord: "♪♪♪ Ring three coloured markers or ◯ notes in a row for a CHORD: it charges your energy.", ins_box: "Music box", ins_harp: "Harp", ins_marimba: "Marimba", ins_bell: "Bell", ins_glass: "Glass",
       askTitle: 'Play with the music on?', askSub: 'In this game you play the tune: every gap rings a string.', askYes: '♪ Start with music', askNo: 'Start without sound', drainHold: 'Battery empty: let go of boost and brake', drainWait: 'Charging…',
       howto: 'Hold to rise, release to fall. 🔴 A lowered red damper is a crash — brake and slip past while it\'s lifted.<br>A = brake · D = boost · P = pause (mobile: right half = rise, top left = boost, bottom left = brake).<br>♪ Every gap is a string — fly through a marker to ring it: ● centre = octave (safe, holds your chain) · ◆ fifth · ■ double octave · ★ gold (RUN 3). Markers nearer the wall score more and build your chain; missing them all costs chain.<br>◯ A circled marker is a note of today\'s tune — ring them all to play the whole melody.<br>×5 RINGING: strings ring longer · ×10 SYMPATHY: rung strings ring again on the beat, and you survive one crash, paid for in chain.<br><b>Three runs a day; your daily score is the sum of your best on each. Everyone in the world gets the same three courses and the same tune.</b>',
       howToBtn: 'How to play ▾',
@@ -721,6 +763,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
+      book: "곡집", bookToday: "오늘", bookHint: "◯ 음을 울리면 종이에 구멍이 뚫려요. 한 절의 절반을 채우면 곡집에 들어갑니다.", insNext: "모은 절이 늘면 새 음색이 열려요.", bookMore: "더 보기", verseLine: "♪ {r}절 {n}/{m}", verseDone: "♪ {r}절이 곡집에 들어갔어요! {n}/{m}", insOpen: "♪ 새 음색: {s} — 곡집에서 고르세요", howChord: "♪♪♪ 색 있는 표식이나 ◯ 음을 세 번 이어 울리면 화음이 터지고 에너지가 찹니다.", ins_box: "오르골", ins_harp: "하프", ins_marimba: "마림바", ins_bell: "종", ins_glass: "유리",
       askTitle: '음악을 켜고 시작할까요?', askSub: '통로를 지날 때마다 줄이 울려, 내가 곡을 연주하는 게임이에요.', askYes: '♪ 음악 켜고 시작', askNo: '소리 없이 시작', drainHold: '에너지 방전: 가속·감속에서 손을 떼세요', drainWait: '충전 중…',
       howto: '누르고 있으면 상승, 떼면 하강. 🔴 내려온 붉은 댐퍼에 닿으면 충돌 — 감속해서 댐퍼가 들린 틈에 지나가세요.<br>A=감속 · D=가속 · P=일시정지 (모바일: 화면 오른쪽=상승 · 왼쪽 위=가속 · 왼쪽 아래=감속).<br>♪ 통로마다 줄이 걸려 있고, 표식을 지나면 줄이 울립니다. ● 가운데=옥타브 (안전, 체인 유지) · ◆ 5도 · ■ 두 옥타브 · ★ 골드 (RUN 3). 벽에 가까운 표식일수록 점수가 크고 체인이 쌓이며, 아무 표식도 못 울리면 체인이 깎입니다.<br>◯ 고리를 두른 표식은 오늘의 곡의 음입니다 — 전부 울리면 멜로디 전체가 연주됩니다.<br>×5 RINGING: 줄이 더 오래 울립니다 · ×10 SYMPATHY: 울린 줄이 박자마다 다시 울리고, 체인을 치르고 한 번은 부딪혀도 살아납니다.<br><b>하루 세 코스, 오늘 점수는 코스별 최고점의 합입니다. 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
       howToBtn: '플레이 방법 ▾',
@@ -750,6 +793,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
+      book: "曲集", bookToday: "今日", bookHint: "◯の音を鳴らすと紙に穴があきます。1番の半分をうめると曲集に入ります。", insNext: "集めた番が増えると新しい音色が開きます。", bookMore: "もっと見る", verseLine: "♪ {r}番 {n}/{m}", verseDone: "♪ {r}番が曲集に入りました！ {n}/{m}", insOpen: "♪ 新しい音色: {s} — 曲集で選べます", howChord: "♪♪♪ 色のついた印か◯の音を3回続けて鳴らすと和音になり、エネルギーがたまります。", ins_box: "オルゴール", ins_harp: "ハープ", ins_marimba: "マリンバ", ins_bell: "鐘", ins_glass: "グラス",
       askTitle: '音楽をつけて始めますか？', askSub: '通路を抜けるたびに弦が鳴り、自分で曲を奏でるゲームです。', askYes: '♪ 音楽ありで開始', askNo: '音なしで開始', drainHold: 'エネルギー切れ：加速・減速を離して', drainWait: '充電中…',
       howto: '押すと上昇、離すと下降。🔴 下りた赤いダンパーに触れると衝突 — ブレーキで待って、上がった隙に抜けよう。<br>A=減速 · D=加速 · P=一時停止（モバイル: 右半分=上昇・左上=加速・左下=減速）。<br>♪ 通路はどれも弦。目印を通ると弦が鳴る: ● 中央=オクターブ（安全・チェーン維持） · ◆ 5度 · ■ 2オクターブ · ★ ゴールド（RUN 3）。壁に近い目印ほど高得点でチェーンが伸び、どれも鳴らせないとチェーンが減る。<br>◯ 輪の付いた目印は今日の曲の音 — 全部鳴らせばメロディーが完成。<br>×5 RINGING: 弦が長く響く · ×10 SYMPATHY: 鳴らした弦が拍ごとにまた響き、チェーンと引き換えに1回だけ衝突に耐えられる。<br><b>1日3ラン、各ランのベストの合計が今日のスコア。世界中が同じ3コース・同じ曲に挑む。</b>',
       howToBtn: '遊び方 ▾',
@@ -779,6 +823,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'プライバシー', privacyClose: '閉じる',
       privacyText: 'アカウント不要、トラッキングなし、広告なし。サーバーに届くのは、スコアを登録するときに入力した名前と、そのスコア・日付だけで、ランキングで公開されます。自分の記録を自分だけが更新できるよう、端末には匿名IDが保存され、設定とベストスコアもあわせてすべてローカルストレージに残ります。ブラウザのデータを消せば、すべて消えます。' },
     zh: { name: '中文',
+      book: "曲集", bookToday: "今天", bookHint: "敲响◯音符，纸上就会打出一个孔。填满一段的一半，就会收进曲集。", insNext: "收集的段数越多，解锁的音色越多。", bookMore: "显示更多", verseLine: "♪ 第{r}段 {n}/{m}", verseDone: "♪ 第{r}段已收进曲集！ {n}/{m}", insOpen: "♪ 新音色：{s} — 在曲集中选择", howChord: "♪♪♪ 连续敲响三个彩色标记或◯音符会形成和弦，并补充能量。", ins_box: "八音盒", ins_harp: "竖琴", ins_marimba: "马林巴", ins_bell: "钟", ins_glass: "玻璃",
       askTitle: '要打开音乐开始吗？', askSub: '每穿过一个缺口就会拨响一根弦，由你来演奏乐曲。', askYes: '♪ 打开音乐开始', askNo: '静音开始', drainHold: '能量耗尽：请松开加速和减速', drainWait: '充电中…',
       howto: '按住上升，松开下降。🔴 碰到落下的红色制音器就会撞毁 — 用刹车等它抬起再穿过。<br>A=刹车 · D=加速 · P=暂停（手机: 右半边=上升·左上=加速·左下=刹车）。<br>♪ 每个通道都是一根弦，穿过标记就能拨响它: ● 中央=八度（安全，保住连击） · ◆ 五度 · ■ 双八度 · ★ 金色（RUN 3）。越靠近墙壁的标记分数越高，还能累积连击；一个都没拨响会扣连击。<br>◯ 带圆圈的标记是今日之曲的音符 — 全部拨响就能奏出整段旋律。<br>×5 RINGING: 琴弦余音更长 · ×10 SYMPATHY: 拨响的弦会随节拍再次鸣响，还能用连击抵挡一次撞击。<br><b>每天三局，每局最高分之和就是今日总分。全世界玩的是同样的三条赛道、同一首曲子。</b>',
       howToBtn: '玩法说明 ▾',
@@ -808,6 +853,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: '隐私', privacyClose: '关闭',
       privacyText: '无需账号，没有追踪，没有广告。唯一会发送到我们服务器的，是你提交成绩时输入的名字，以及该分数和日期——它们会公开显示在排行榜上。你的设备会保存一个匿名ID，确保只有你能更新自己的记录；你的设置和最佳成绩也一样，全部保存在本地存储中。清除浏览器数据后，这些都会消失。' },
     es: { name: 'Español',
+      book: "Cancionero", bookToday: "Hoy", bookHint: "Haz sonar las notas ◯ para perforar el papel. Con media estrofa, entra en tu cancionero.", insNext: "Las estrofas reunidas abren sonidos nuevos.", bookMore: "Ver más", verseLine: "♪ Estrofa {r}: {n}/{m}", verseDone: "♪ ¡La estrofa {r} ya está en tu cancionero! {n}/{m}", insOpen: "♪ Sonido nuevo: {s} — elígelo en el cancionero", howChord: "♪♪♪ Haz sonar tres marcas de color o notas ◯ seguidas y formarás un ACORDE que recarga energía.", ins_box: "Caja de música", ins_harp: "Arpa", ins_marimba: "Marimba", ins_bell: "Campana", ins_glass: "Cristal",
       askTitle: '¿Jugar con música?', askSub: 'Aquí la melodía la tocas tú: cada hueco hace sonar una cuerda.', askYes: '♪ Empezar con música', askNo: 'Empezar sin sonido', drainHold: 'Sin energía: suelta turbo y freno', drainWait: 'Cargando…',
       howto: 'Mantén pulsado para subir, suelta para bajar. 🔴 Un apagador rojo bajado es un choque: frena y pasa cuando esté levantado.<br>A = frenar · D = acelerar · P = pausa (móvil: derecha = subir, izq arriba = turbo, izq abajo = freno).<br>♪ Cada hueco es una cuerda: pasa por una marca para hacerla sonar. ● centro = octava (segura, mantiene tu cadena) · ◆ quinta · ■ doble octava · ★ oro (RUN 3). Cuanto más cerca del muro, más puntos y más cadena; si no tocas ninguna, pierdes cadena.<br>◯ Una marca con anillo es una nota de la melodía de hoy: tócalas todas para oírla entera.<br>×5 RINGING: las cuerdas suenan más tiempo · ×10 SYMPATHY: las cuerdas tocadas vuelven a sonar al ritmo y aguantas un choque a cambio de cadena.<br><b>Tres partidas al día; tu puntuación diaria es la suma de tu mejor marca en cada una. Todo el mundo tiene los mismos tres recorridos y la misma melodía.</b>',
       howToBtn: 'Cómo jugar ▾',
@@ -837,6 +883,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacidad', privacyClose: 'Cerrar',
       privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Lo único que llega a nuestro servidor es el nombre que escribes al enviar una puntuación, junto con esa puntuación y la fecha; es público en el ranking. Tu dispositivo guarda un ID anónimo para que solo tú puedas mejorar tu propia entrada, además de tus ajustes y mejores puntuaciones, todo en el almacenamiento local. Borra los datos del navegador y todo desaparece.' },
     pt: { name: 'Português',
+      book: "Cancioneiro", bookToday: "Hoje", bookHint: "Toque as notas ◯ para furar o papel. Com meia estrofe, ela entra no cancioneiro.", insNext: "As estrofes reunidas abrem sons novos.", bookMore: "Ver mais", verseLine: "♪ Estrofe {r}: {n}/{m}", verseDone: "♪ A estrofe {r} entrou no cancioneiro! {n}/{m}", insOpen: "♪ Som novo: {s} — escolha no cancioneiro", howChord: "♪♪♪ Toque três marcas coloridas ou notas ◯ seguidas para formar um ACORDE que recarrega a energia.", ins_box: "Caixa de música", ins_harp: "Harpa", ins_marimba: "Marimba", ins_bell: "Sino", ins_glass: "Vidro",
       askTitle: 'Jogar com música?', askSub: 'Aqui quem toca a melodia é você: cada vão faz soar uma corda.', askYes: '♪ Começar com música', askNo: 'Começar sem som', drainHold: 'Sem energia: solte turbo e freio', drainWait: 'Carregando…',
       howto: 'Segure para subir, solte para descer. 🔴 Um abafador vermelho abaixado é uma colisão: freie e passe quando ele estiver levantado.<br>A = frear · D = acelerar · P = pausa (celular: direita = subir, esq cima = turbo, esq baixo = freio).<br>♪ Cada abertura é uma corda: passe por uma marca para fazê-la soar. ● centro = oitava (segura, mantém sua sequência) · ◆ quinta · ■ oitava dupla · ★ ouro (RUN 3). Quanto mais perto do muro, mais pontos e mais sequência; se não tocar nenhuma, perde sequência.<br>◯ Uma marca com anel é uma nota da melodia de hoje: toque todas para ouvi-la inteira.<br>×5 RINGING: as cordas soam por mais tempo · ×10 SYMPATHY: as cordas tocadas voltam a soar no ritmo e você aguenta uma colisão, pagando com sequência.<br><b>Três partidas por dia; sua pontuação diária é a soma do seu melhor em cada uma. O mundo inteiro tem os mesmos três percursos e a mesma melodia.</b>',
       howToBtn: 'Como jogar ▾',
@@ -866,6 +913,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Privacidade', privacyClose: 'Fechar',
       privacyText: 'Sem conta, sem rastreamento, sem anúncios. A única coisa que chega ao nosso servidor é o nome que você digita ao enviar uma pontuação, junto com essa pontuação e a data — ele fica público no ranking. Seu dispositivo guarda um ID anônimo para que só você possa melhorar o seu próprio registro, além das suas configurações e melhores pontuações, tudo no armazenamento local. Apague os dados do navegador e tudo isso some.' },
     fr: { name: 'Français',
+      book: "Recueil", bookToday: "Aujourd’hui", bookHint: "Faites sonner les notes ◯ pour percer le papier. Un demi-couplet suffit pour entrer dans le recueil.", insNext: "Les couplets réunis ouvrent de nouveaux sons.", bookMore: "Voir plus", verseLine: "♪ Couplet {r} : {n}/{m}", verseDone: "♪ Le couplet {r} est dans votre recueil ! {n}/{m}", insOpen: "♪ Nouveau son : {s} — à choisir dans le recueil", howChord: "♪♪♪ Trois repères colorés ou notes ◯ de suite forment un ACCORD qui recharge l’énergie.", ins_box: "Boîte à musique", ins_harp: "Harpe", ins_marimba: "Marimba", ins_bell: "Cloche", ins_glass: "Verre",
       askTitle: 'Jouer avec la musique ?', askSub: 'Ici, c\'est vous qui jouez l\'air : chaque passage fait sonner une corde.', askYes: '♪ Commencer en musique', askNo: 'Commencer sans le son', drainHold: 'Plus d\'énergie : lâchez turbo et frein', drainWait: 'Recharge…',
       howto: 'Maintenez pour monter, relâchez pour descendre. 🔴 Un étouffoir rouge abaissé, c\'est le crash : freinez et passez quand il est levé.<br>A = frein · D = boost · P = pause (mobile : droite = monter, gauche haut = boost, gauche bas = frein).<br>♪ Chaque passage est une corde : traversez un repère pour la faire sonner. ● centre = octave (sûr, garde votre chaîne) · ◆ quinte · ■ double octave · ★ or (RUN 3). Plus le repère est près du mur, plus il rapporte et allonge la chaîne ; n\'en toucher aucun coûte de la chaîne.<br>◯ Un repère cerclé est une note de la mélodie du jour : faites-les tous sonner pour la jouer en entier.<br>×5 RINGING : les cordes résonnent plus longtemps · ×10 SYMPATHY : les cordes jouées résonnent à nouveau sur le temps, et vous survivez à un choc, payé en chaîne.<br><b>Trois manches par jour ; votre score du jour est la somme de votre meilleur score sur chaque manche. Le monde entier a les trois mêmes parcours et la même mélodie.</b>',
       howToBtn: 'Comment jouer ▾',
@@ -895,6 +943,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Confidentialité', privacyClose: 'Fermer',
       privacyText: 'Pas de compte, pas de pistage, pas de publicité. La seule chose qui atteint notre serveur est le nom que vous saisissez en envoyant un score, avec ce score et la date — il est public dans le classement. Votre appareil conserve un identifiant anonyme pour que vous seul puissiez améliorer votre propre entrée, ainsi que vos réglages et meilleurs scores, le tout en stockage local. Effacez les données du navigateur et tout disparaît.' },
     de: { name: 'Deutsch',
+      book: "Liederbuch", bookToday: "Heute", bookHint: "Bring die ◯-Töne zum Klingen und stanz Löcher ins Papier. Eine halbe Strophe kommt ins Buch.", insNext: "Gesammelte Strophen öffnen neue Klänge.", bookMore: "Mehr zeigen", verseLine: "♪ Strophe {r}: {n}/{m}", verseDone: "♪ Strophe {r} ist im Liederbuch! {n}/{m}", insOpen: "♪ Neuer Klang: {s} — im Liederbuch wählen", howChord: "♪♪♪ Drei farbige Marken oder ◯-Töne in Folge ergeben einen AKKORD und laden Energie auf.", ins_box: "Spieldose", ins_harp: "Harfe", ins_marimba: "Marimba", ins_bell: "Glocke", ins_glass: "Glas",
       askTitle: 'Mit Musik spielen?', askSub: 'Hier spielst du die Melodie: Jede Lücke lässt eine Saite klingen.', askYes: '♪ Mit Musik starten', askNo: 'Ohne Ton starten', drainHold: 'Energie leer: Boost und Bremse loslassen', drainWait: 'Lädt…',
       howto: 'Halten zum Steigen, loslassen zum Sinken. 🔴 Ein gesenkter roter Dämpfer ist ein Crash — bremsen und vorbei, solange er oben ist.<br>A = Bremse · D = Boost · P = Pause (mobil: rechts = steigen, links oben = Boost, links unten = Bremse).<br>♪ Jede Öffnung ist eine Saite: Flieg durch eine Markierung, um sie klingen zu lassen. ● Mitte = Oktave (sicher, hält deine Kette) · ◆ Quinte · ■ Doppeloktave · ★ Gold (RUN 3). Je näher an der Wand, desto mehr Punkte und Kette; triffst du keine, kostet das Kette.<br>◯ Eine umkreiste Markierung ist ein Ton der heutigen Melodie — lass alle klingen, um sie ganz zu spielen.<br>×5 RINGING: Saiten klingen länger · ×10 SYMPATHY: angeschlagene Saiten klingen im Takt erneut, und du überstehst einen Crash, bezahlt mit Kette.<br><b>Drei Läufe pro Tag; deine Tageswertung ist die Summe deiner Bestwerte aus jedem Lauf. Die ganze Welt hat dieselben drei Kurse und dieselbe Melodie.</b>',
       howToBtn: 'Spielanleitung ▾',
@@ -924,6 +973,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       privacy: 'Datenschutz', privacyClose: 'Schließen',
       privacyText: 'Kein Konto, kein Tracking, keine Werbung. Unseren Server erreicht nur der Name, den du beim Einreichen eines Scores eingibst, zusammen mit diesem Score und dem Datum — er ist in der Rangliste öffentlich. Dein Gerät speichert eine anonyme ID, damit nur du deinen eigenen Eintrag verbessern kannst, dazu deine Einstellungen und Bestwerte, alles im lokalen Speicher. Lösche deine Browserdaten, und alles ist weg.' },
     ru: { name: 'Русский',
+      book: "Песенник", bookToday: "Сегодня", bookHint: "Играйте ноты ◯, и на бумаге появятся отверстия. Половина куплета — и он в песеннике.", insNext: "Собранные куплеты открывают новые звуки.", bookMore: "Показать ещё", verseLine: "♪ Куплет {r}: {n}/{m}", verseDone: "♪ Куплет {r} теперь в песеннике! {n}/{m}", insOpen: "♪ Новый звук: {s} — выберите в песеннике", howChord: "♪♪♪ Три цветные метки или ноты ◯ подряд дают АККОРД, он пополняет энергию.", ins_box: "Шкатулка", ins_harp: "Арфа", ins_marimba: "Маримба", ins_bell: "Колокол", ins_glass: "Стекло",
       askTitle: 'Играть с музыкой?', askSub: 'Мелодию играете вы: каждый проход заставляет струну звучать.', askYes: '♪ Начать с музыкой', askNo: 'Начать без звука', drainHold: 'Энергия кончилась: отпустите ускорение и тормоз', drainWait: 'Зарядка…',
       howto: 'Держите — подъём, отпустите — спуск. 🔴 Опущенный красный демпфер — это крушение: тормозите и пролетайте, пока он поднят.<br>A — тормоз · D — ускорение · P — пауза (моб.: справа = подъём, слева верх = газ, слева низ = тормоз).<br>♪ Каждый проход — это струна: пролетите через метку, и она зазвучит. ● центр = октава (безопасно, цепочка сохраняется) · ◆ квинта · ■ две октавы · ★ золото (RUN 3). Чем ближе метка к стене, тем больше очков и длиннее цепочка; не задели ни одной — цепочка уменьшается.<br>◯ Метка в кольце — нота мелодии дня: заденьте их все, и прозвучит вся мелодия.<br>×5 RINGING: струны звучат дольше · ×10 SYMPATHY: задетые струны снова звучат в такт, и одно столкновение можно пережить ценой цепочки.<br><b>Три забега в день; очки дня — сумма лучших результатов в каждом. У всего мира одни и те же три трассы и одна мелодия.</b>',
       howToBtn: 'Как играть ▾',
@@ -976,7 +1026,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   langSel.addEventListener('pointerdown', e => e.stopPropagation());
 
   function applyLang() {
-    document.getElementById('howto').innerHTML = T('howto');
+    document.getElementById('howto').innerHTML = T('howto') + '<br>' + T('howChord');
     document.getElementById('btn-howto').textContent =
       document.getElementById('howto').classList.contains('open') ? T('privacyClose') : T('howToBtn');
     document.getElementById('seed-tag-start').textContent = `📅 ${T('todayCourse')} · ${dateStr} (UTC)`;
@@ -1002,6 +1052,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     document.getElementById('streak').textContent =
       cs > 0 ? T('clearStreak').replace('{n}', cs) : (streakN > 1 ? T('streak').replace('{n}', streakN) : '');
     document.getElementById('cal-label').textContent = T('calLabel');
+    if (!bookBox.classList.contains('hidden')) renderBook();
     renderCalendar();
     renderRuns();            // 런 카드와 합계 줄도 새 언어로 다시 그린다
     // 게임오버 화면의 동적 텍스트도 현재 언어로 다시 적용
@@ -1268,6 +1319,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const HARP_MAX = 512;
   const harpLog = new Uint8Array(HARP_MAX), harpHz = new Float32Array(HARP_MAX);
   let harpN = 0, tuneHits = 0;
+  // 화음: 가운데(옥타브) 말고 색 있는 표식이나 곡의 음을 세 번 이어 깨끗이 울리면 터지고 에너지가 찬다.
+  // 옥타브는 세지도 끊지도 않는다 (체인과 같은 규칙). 버즈나 빈 통과는 처음부터 다시.
+  const CHORD_NEED = 3, CHORD_ENERGY = 30, CHORD_FX = 0.55;
+  let chordN = 0, chordFx = 0, chordHits = 0;
   let beatIdx = -1;                        // 공명(×10) 재타격용 — 마지막으로 본 박 번호
   // ---------- 점수 배분 ----------
   // 예전에는 점수의 63%가 '게이트를 그냥 지나가기'였다. 오래 버티는 사람이 이기는 구조라
@@ -1445,16 +1500,21 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   ];
   // 코드 4개의 근음(Hz)과 장단. 근음은 옥타브를 접어 [98, 196) 안에 둔다.
   const CHORD_ROOT = new Float64Array(4), CHORD_MAJ = new Uint8Array(4);
-  {
-    const rk = mulberry32(hashStr('WIREBELL-KEY:' + dateStr));
-    const key = (rk() * 12) | 0;
-    const prog = PROGS[(rk() * PROGS.length) | 0];
+  let dayKey = 0, dayProg = 0;             // 오늘의 조성(0 = G)과 진행 번호 — 곡집에 함께 적는다
+  function fillChords(key, pi, root, maj) {
+    const prog = PROGS[pi];
     for (let c = 0; c < 4; c++) {
       let f = 98 * 2 ** ((key + prog[c][0]) / 12);
       while (f >= 196) f /= 2;
-      CHORD_ROOT[c] = f;
-      CHORD_MAJ[c] = prog[c][1];
+      root[c] = f;
+      maj[c] = prog[c][1];
     }
+  }
+  {
+    const rk = mulberry32(hashStr('WIREBELL-KEY:' + dateStr));
+    dayKey = (rk() * 12) | 0;
+    dayProg = (rk() * PROGS.length) | 0;
+    fillChords(dayKey, dayProg, CHORD_ROOT, CHORD_MAJ);
   }
   // 오늘의 모티프: 8걸음의 윤곽(옥타브 단위). 게이트마다 한 걸음씩 멜로디가 움직인다.
   const MOTIF = new Float64Array(8);
@@ -1755,6 +1815,143 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
   buildAllCourses();
 
+  // ---------- 곡집 ----------
+  // 오늘의 곡은 세 코스가 한 절씩, 게이트마다 한 음이다. ◯ 음을 깨끗이 울리면 그 음이 종이에 구멍으로 남는다 —
+  // 죽어도 남고 다시 달리면 빈자리만 채우면 된다. 절의 절반을 채우면 그 절이 곡집에 들어간다.
+  // 날짜마다 음 자체를 적어 둔다: 코스 만드는 법이 나중에 바뀌어도 모은 곡은 그대로 다시 들린다.
+  const SONGS_KEY = 'ng-songs-wb', SONG_C0 = 48, SONG_M0 = 50;      // 음 하나 = 글자 하나 ('0' = MIDI 50)
+  const KEY_NAME = ['G', 'A♭', 'A', 'B♭', 'B', 'C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭'];
+  // 음색: 배음의 배수·크기·감쇠, 어택(초), 여운 배율, 크기 배율. at = 곡집에 모은 절이 이만큼이면 열린다.
+  // 고른 음색은 플레이어가 울리는 줄에만 쓴다 — 배경 오르골은 늘 같은 소리라 내 연주가 또렷이 들린다.
+  const INS = [
+    { id: 'box',     at: 0,  mul: [1, 2, 3],       amp: [1, 0.28, 0.1],  dec: [1, 0.5, 0.3],   a: 0.004, d: 1,    v: 1 },
+    { id: 'harp',    at: 5,  mul: [1, 2, 3],       amp: [1, 0.55, 0.3],  dec: [1, 0.6, 0.35],  a: 0.002, d: 1.3,  v: 0.85 },
+    { id: 'marimba', at: 21, mul: [1, 4, 9.2],     amp: [1, 0.32, 0.08], dec: [1, 0.22, 0.1],  a: 0.002, d: 0.42, v: 1.35 },
+    { id: 'bell',    at: 42, mul: [1, 2.76, 5.4],  amp: [1, 0.4, 0.18],  dec: [1, 0.65, 0.4],  a: 0.002, d: 1.7,  v: 0.75 },
+    { id: 'glass',   at: 63, mul: [1, 2, 4],       amp: [1, 0.12, 0.05], dec: [1, 0.8, 0.6],   a: 0.05,  d: 1.8,  v: 1.05 },
+  ];
+  let ins = INS[0];
+  const songCloud = null;                  // Daily Arcade 빌드는 계정 저장을 여기에 꽂는다 (make-arcade-build.ps1)
+  const bookBox = document.getElementById('book');
+  let songs = {}, cloudSent = '', cloudAt = 0, cloudBusy = false, cloudGot = null, cloudGotAt = 0;
+  const noteHz = s => 440 * 2 ** ((s.charCodeAt(0) - SONG_C0 + SONG_M0 - 69) / 12);
+  const verseNeed = len => Math.ceil(len / 2);
+  function verseCount(s, ri) { let n = 0; for (let i = 0; i < s.r[ri].length; i++) n += s.r[ri][i]; return n; }
+  function versesOf(s) { let n = 0; for (let i = 0; i < 3; i++) if (s.n[i] && verseCount(s, i) >= verseNeed(s.n[i].length)) n++; return n; }
+  function versesAll() { let n = 0; for (const d in songs) n += versesOf(songs[d]); return n; }
+  // 저장 모양: { v: 1, ins, s: { 날짜: [조성, 진행, [음 셋], [울린 표시 16진수 셋]] } }
+  function packSongs() {
+    const o = {};
+    for (const d in songs) {
+      const s = songs[d], h = s.r.map(a => { let x = ''; for (let i = 0; i < a.length; i += 4) x += (a[i] | a[i + 1] << 1 | a[i + 2] << 2 | a[i + 3] << 3).toString(16); return x; });
+      if (s.r.some(a => a.includes(1))) o[d] = [s.k, s.p, s.n, h];
+    }
+    return JSON.stringify({ v: 1, ins: ins.id, s: o });
+  }
+  // 읽은 것을 지금 가진 것에 보탠다. 울린 음은 합집합이라 어느 기기의 기록도 지워지지 않는다. 모양이 틀린 날은 건너뛴다.
+  function mergeSongs(raw, takeIns) {
+    let o = null;
+    try { o = JSON.parse(raw); } catch (_) {}
+    if (!o || o.v !== 1 || typeof o.s !== 'object' || !o.s) return;
+    for (const d of Object.keys(o.s)) {
+      const q = o.s[d];
+      if (!/^\d{4}-\d\d-\d\d$/.test(d) || !Array.isArray(q) || !(q[0] >= 0 && q[0] < 12) || !(q[1] >= 0 && q[1] < PROGS.length)) continue;
+      const n = q[2], h = q[3];
+      if (!Array.isArray(n) || !Array.isArray(h) || n.length !== 3 || h.length !== 3) continue;
+      if (n.some(x => typeof x !== 'string' || !/^[0-z]{0,80}$/.test(x)) || h.some(x => typeof x !== 'string' || !/^[0-9a-f]{0,20}$/.test(x))) continue;
+      const s = songs[d] || (songs[d] = { k: q[0] | 0, p: q[1] | 0, n, r: n.map(x => new Uint8Array(x.length)) });
+      for (let ri = 0; ri < 3; ri++) for (let i = 0; i < s.r[ri].length; i++) if (parseInt(h[ri][i >> 2] || '0', 16) >> (i & 3) & 1) s.r[ri][i] = 1;
+    }
+    if (takeIns) { const q = INS.find(x => x.id === o.ins); if (q && q.at <= versesAll()) ins = q; }
+  }
+  const songToday = { k: dayKey, p: dayProg,
+    n: courses.map(list => list.map(g => String.fromCharCode(SONG_C0 + Math.max(0, Math.min(42, Math.round(69 + 12 * Math.log2(melHz(g) / 440)) - SONG_M0)))).join('')),
+    r: courses.map(list => new Uint8Array(list.length)) };
+  songs[dateStr] = songToday;
+  try { mergeSongs(localStorage.getItem(SONGS_KEY) || '', true); } catch (_) {}
+  function saveSongs() {
+    try { localStorage.setItem(SONGS_KEY, packSongs()); } catch (_) {}
+  }
+  // 계정 저장(Daily Arcade): 처음 한 번 읽어 합치고, 그 뒤로는 바뀐 때만 보낸다. 읽은 지 한 시간이 넘었으면
+  // 그 사이 다른 기기가 보탰을 수 있으니 다시 읽어 합친 다음 보낸다. 읽지 못했으면 쓰지 않는다 — 다른 기기의 곡을 덮지 않게.
+  async function syncSongs() {
+    if (!songCloud || cloudBusy) return;
+    cloudBusy = true;
+    try {
+      if (!cloudAt || Date.now() - cloudAt > 3600000) {
+        if (Date.now() - cloudGotAt > 600000) cloudGot = null;   // 오래 멈춰 둔 사이 묵은 것은 버리고 새로 읽는다
+        const got = cloudGot || await songCloud.load();
+        if (!got || !got.ok) return;
+        if (!cloudGot) { cloudGot = got; cloudGotAt = Date.now(); }
+        if (state === 'play' || state === 'paused') return;   // 달리는 중이면 들고 있다가 이 판이 끝난 뒤에 합친다
+        cloudGot = null;
+        if (got.data) mergeSongs(got.data, ins === INS[0]);
+        cloudSent = got.data || ''; cloudAt = Date.now();
+        saveSongs(); renderRuns();
+        if (!bookBox.classList.contains('hidden')) renderBook();
+      }
+      const raw = packSongs();
+      if (raw === cloudSent || !anyNote()) return;
+      const r = await songCloud.store(raw);
+      if (r && r.ok) cloudSent = raw;
+    } catch (_) {} finally { cloudBusy = false; }
+  }
+  function anyNote() { for (const d in songs) if (songs[d].r.some(a => a.includes(1))) return true; return false; }
+  window.addEventListener('pagehide', saveSongs);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveSongs(); });
+  // 이번 런이 시작할 때의 수 — 결과 화면에서 무엇이 늘었는지 보여 준다
+  let verseFrom = 0, versesFrom = 0, verseNew = false;
+  function collectNote(idx) {
+    const r = songToday.r[runIdx];
+    if (idx > r.length || r[idx - 1]) return;
+    r[idx - 1] = 1;
+    if (!verseNew && verseFrom < verseNeed(r.length) && verseCount(songToday, runIdx) >= verseNeed(r.length)) {
+      verseNew = true;
+      banner('♪ VERSE ' + (runIdx + 1) + ' ✓', PAL.gold);
+      multSfx();
+    }
+  }
+  // 오르골 종이 한 장. 울린 음은 뚫린 구멍, 아직인 음은 연필 자국. now = 지금 울리는 음의 번호(−1 = 안 울림)
+  function paintSong(cv, s, now) {
+    const w = cv.clientWidth, h = cv.clientHeight, q = Math.min(2, window.devicePixelRatio || 1);
+    if (!w) return;
+    if (cv.width !== Math.round(w * q)) { cv.width = Math.round(w * q); cv.height = Math.round(h * q); }
+    const x = cv.getContext('2d');
+    x.setTransform(q, 0, 0, q, 0, 0);
+    x.fillStyle = '#e6d3a6'; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(122,90,38,0.16)';
+    for (let i = 1; i < 6; i++) x.fillRect(0, Math.round(h * i / 6), w, 1);
+    const all = s.n.join(''), N = all.length;
+    let lo = 999, hi = 0;
+    for (let i = 0; i < N; i++) { const c = all.charCodeAt(i); if (c < lo) lo = c; if (c > hi) hi = c; }
+    const step = (w - 12) / N, pw = Math.max(1.6, step * 0.72), ph = Math.max(2.5, h / 15);
+    let j = 0;
+    for (let ri = 0; ri < 3; ri++) {
+      if (ri) { x.fillStyle = 'rgba(142,43,54,0.55)'; x.fillRect(6 + j * step - 0.5, 0, 1, h); }
+      for (let i = 0; i < s.r[ri].length; i++, j++) {
+        const y = 5 + (h - 10 - ph) * (1 - (all.charCodeAt(j) - lo) / Math.max(1, hi - lo)), on = s.r[ri][i];
+        x.fillStyle = j === now ? '#c0392b' : on ? '#24150a' : 'rgba(90,62,26,0.26)';
+        if (j === now && on) x.fillRect(6 + j * step - 1, y - 1, pw + 2, ph + 2);
+        else x.fillRect(6 + j * step, y + (on ? 0 : ph * 0.3), pw, on ? ph : ph * 0.4);
+      }
+    }
+    if (now >= 0) { x.fillStyle = 'rgba(192,57,43,0.5)'; x.fillRect(6 + now * step + pw / 2, 0, 1.5, h); }
+  }
+  // 코스 줄 아래의 한 절: 울린 음은 금빛 눈금, 남은 음은 흐린 눈금
+  function verseStrip(row, ri) {
+    const r = songToday.r[ri], n = verseCount(songToday, ri), full = n >= verseNeed(r.length);
+    const box = document.createElement('span'), num = document.createElement('span');
+    box.className = 'vs'; num.className = 'vn' + (full ? ' full' : '');
+    for (let i = 0; i < r.length; i++) { const e = document.createElement('i'); if (r[i]) e.className = 'on'; box.appendChild(e); }
+    num.textContent = (full ? '✓ ' : '') + '♪ ' + n + '/' + r.length;
+    row.appendChild(box); row.appendChild(num);
+  }
+  function renderBookBtn() {
+    let n = 0;
+    for (const d in songs) if (versesOf(songs[d])) n++;
+    document.getElementById('btn-book').textContent = '📖 ' + T('book') + (n ? ' ' + n : '');
+  }
+
   // 오늘의 런별 기록. b[i] = 최고 공식 점수, c[i] = 완주 여부.
   // 순위에 올라가는 값은 b의 합이므로 어느 런을 개선해도 총점은 단조 증가한다
   // — 그래서 '개선만 허용'하는 리더보드 규칙이 그대로 통한다.
@@ -1843,6 +2040,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     overAnchor = H / 2;
     harpLog.fill(0); harpHz.fill(0);
     harpN = 0; tuneHits = 0; beatIdx = -1; lastN = 2;
+    chordN = 0; chordFx = 0; chordHits = 0; verseFrom = verseCount(songToday, ri); verseNew = false; versesFrom = versesAll();
     stars = seededStars(mulberry32(hashStr('STARS:' + dateStr + ':' + CUR.key)));
     gates = [];
     particles = [];
@@ -2048,7 +2246,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // ---------- 종소리 (줄 배음·오르골·별·배율) ----------
   // 사인 배음 셋(1·2·3배)을 4ms 어택 뒤 지수 감쇠. 높은 배음일수록 빨리 사라져 쇠붙이처럼 맑게 끝난다.
   // 표는 한 번만 만든다 — 공명(×10) 재타격이 update() 안에서 부르므로 호출마다 배열을 만들지 않는다.
-  const CH_MUL = [1, 2, 3], CH_AMP = [1, 0.28, 0.1], CH_DEC = [1, 0.5, 0.3];
   // 동시에 울리는 종은 8개까지. 넘치면 그 순간 가장 작게 들리는 종을 30ms에 걸쳐 끄고 목록에서 뺀다.
   // ×10에서는 박마다 지나온 줄이 다시 울려 종이 금세 쌓인다 — 상한이 없으면 뭉개지고 모바일 오디오가 버벅인다.
   // 별·배율 효과음과 '내 연주 듣기'는 조금 뒤에 울릴 음을 미리 예약한다. 그래서 '새 종이 시작할 때 아직 끝나지
@@ -2087,22 +2284,23 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
   }
   // 배음마다 게인 하나 → 목소리 게인 하나 → master, 그리고 공유 메아리 몫(0.35)으로.
-  function chimeAt(freq, vol, decay, when) {
+  function chimeAt(freq, vol, decay, when, tb) {
     if (!ac || !soundOn) return;
+    tb = tb || INS[0]; vol *= tb.v; decay *= tb.d;
     const t = Math.max(ac.currentTime, when || 0);
     claimVoice(t);
     const v = ac.createGain();
     if (sfxOut) { v.connect(sfxOut); v.connect(sfxWet); }   // 재생 버스: 마른 몫 + 메아리 몫 (playHarp)
     else { v.connect(master); v.connect(chimeSend); }
-    const rec = { g: v, t, end: t + 0.004 + decay + 0.03, h: sfxOut !== null, vol, dec: decay, o0: null, o1: null, o2: null };
+    const rec = { g: v, t, end: t + tb.a + decay + 0.03, h: sfxOut !== null, vol, dec: decay, o0: null, o1: null, o2: null };
     for (let k = 0; k < 3; k++) {
-      const o = ac.createOscillator(), pg = ac.createGain(), d = decay * CH_DEC[k];
-      o.frequency.setValueAtTime(freq * CH_MUL[k], t);
+      const o = ac.createOscillator(), pg = ac.createGain(), d = decay * tb.dec[k];
+      o.frequency.setValueAtTime(freq * tb.mul[k], t);
       pg.gain.setValueAtTime(0, t);
-      pg.gain.linearRampToValueAtTime(vol * CH_AMP[k], t + 0.004);
-      pg.gain.exponentialRampToValueAtTime(0.0008, t + 0.004 + d);
+      pg.gain.linearRampToValueAtTime(vol * tb.amp[k], t + tb.a);
+      pg.gain.exponentialRampToValueAtTime(0.0008, t + tb.a + d);
       o.connect(pg); pg.connect(v);
-      o.start(t); o.stop(t + 0.004 + d + 0.03);
+      o.start(t); o.stop(t + tb.a + d + 0.03);
       if (k === 0) rec.o0 = o; else if (k === 1) rec.o1 = o; else rec.o2 = o;
     }
     voices.push(rec);
@@ -2116,8 +2314,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function stringSfx(freq, kind, n, when) {
     if (!ac || !soundOn) return;
     if (kind === 2) {
-      chimeAt(freq, 0.16, mult >= 5 ? 2.6 : 1.9, when);
-      noiseAt(0.012, 0.05, 'bandpass', freq * 2, 1, when);
+      // 부스트로 지나가면 줄을 더 세게 튕긴다
+      const hard = !when && speedF > 1.25;
+      chimeAt(freq, hard ? 0.21 : 0.16, mult >= 5 ? 2.6 : 1.9, when, ins);
+      noiseAt(0.012, hard ? 0.09 : 0.05, 'bandpass', freq * 2, 1, when);
     } else if (kind === 1) {
       tone(freq, 0.35, 'square', 0.045, OPT_BUZZ, when);
       tone(freq * 1.012, 0.35, 'square', 0.045, OPT_BUZZ, when);
@@ -2129,6 +2329,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // '내 연주 듣기' 재생 상태. 8분음표(126BPM) 격자로 한 게이트씩.
   const HARP_STEP = 0.238;
   let harpBus = null, harpWet = null, harpT0 = 0, harpEnd = 0;
+  let songOn = '';                       // 곡집에서 지금 듣는 곡의 날짜 (없으면 빈 글자)
 
   // 지금 깔리는 코드 번호 (0..3). 달리는 중엔 아직 연주하지 않은 첫 게이트의 코드 — 곧 울릴 줄과 같은 화음이다.
   // 멈춰 있을 때는 32스텝(2마디)마다 하루의 네 코드를 돈다. '내 연주 듣기' 중에는 지금 다시 치는 게이트의 코드
@@ -2149,6 +2350,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   // 예전의 펑키 리드는 뺐다: 달리는 동안엔 플레이어가 울리는 배음이 곧 선율이다.
   function musicTick() {
     if (!ac || !soundOn) return;
+    if (songOn && ac.currentTime < harpEnd) return;      // 곡집의 곡은 제 반주를 데리고 온다 (playSong)
     const s = musicStep % 32;
     // 진행도에 따라 음악이 4단계로 진화 (0: 인트로, 1: 5게이트~, 2: 15게이트~, 3: 30게이트~)
     const tier = state === 'play' ? (gatesPassed >= 30 ? 3 : gatesPassed >= 15 ? 2 : gatesPassed >= 5 ? 1 : 0) : 0;
@@ -2206,7 +2408,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 최근 6게이트 안에서 깨끗한 음 최대 3개 — 박마다 3음이면 종이 뭉개지지 않는다. 짧게 울려 목소리 상한도 지킨다
     let n = 0;
     for (let i = harpN - 1; i >= 0 && i >= harpN - 6 && n < 3; i--) {
-      if ((harpLog[i] & 7) >= 2) { chime(harpHz[i], 0.05, 0.8); n++; }
+      if ((harpLog[i] & 7) >= 2) { chimeAt(harpHz[i], 0.05, 0.8, 0, ins); n++; }
     }
   }
   // 별: 지금 코드의 근음 → 5도, 세 옥타브 위에서 '팅·팅'
@@ -2276,23 +2478,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // 이 재생의 목소리는 버스와 함께 조용해지므로 동시 발음 셈에서 뺀다.
     // 별·배율 효과음처럼 master로 바로 가는 예약 음은 그대로 둔다 — 그건 계속 들린다.
     for (let i = 0; i < voices.length; i++) if (voices[i].h) voices[i].end = now;
-    harpBus = null; harpWet = null; harpEnd = 0;
+    harpBus = null; harpWet = null; harpEnd = 0; songOn = '';
+  }
+  function openHarpBus() {
+    harpBus = ac.createGain();              // 마른 몫 → master (버즈·빈 통과·종 모두)
+    harpBus.connect(master);
+    harpWet = ac.createGain();              // 메아리 몫 → chimeSend (종만 보낸다, chimeAt)
+    harpWet.connect(chimeSend);
   }
   function playHarp() {
     if (!soundOn) setSound(true);          // 들려 달라고 누른 것 자체가 소리를 켜 달라는 뜻이다
     else ensureAudio();
     if (!ac || !harpN) return;
     stopHarp();                             // 재생 중에 또 누르면 처음부터
-    harpBus = ac.createGain();              // 마른 몫 → master (버즈·빈 통과·종 모두)
-    harpBus.connect(master);
-    harpWet = ac.createGain();              // 메아리 몫 → chimeSend (종만 보낸다, chimeAt)
-    harpWet.connect(chimeSend);
+    openHarpBus();
     harpT0 = ac.currentTime + 0.12;
     sfxOut = harpBus; sfxWet = harpWet;
     try {
       for (let i = 0; i < harpN; i++) {
         const code = harpLog[i] & 7, w = harpT0 + i * HARP_STEP;
-        if (code >= 2) chimeAt(harpHz[i], 0.13, 1.2, w);
+        if (code >= 2) chimeAt(harpHz[i], 0.13, 1.2, w, ins);
         else stringSfx(harpHz[i], code, 1, w);
       }
     } finally { sfxOut = null; sfxWet = null; }
@@ -2844,7 +3049,13 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
           if (chain > 0 && mult > 1) popup(px + 24, player.y - 46, 'CHAIN −', PAL.mute);
           addChain(-CHAIN_PENALTY);
         }
-        if (label) popup(px + 24, player.y - 46, label + ' +' + gain, col);
+        // 화음
+        let chord = false;
+        if (kind === 2 && !hit) {
+          if ((g.bn >= 3 || mel) && ++chordN >= CHORD_NEED) { chordN = 0; chord = true; ringChord(g); }
+        } else chordN = 0;
+        if (chord) popup(px + 24, player.y - 46, 'CHORD ⚡+' + CHORD_ENERGY + '  +' + gain, PAL.gold);
+        else if (label) popup(px + 24, player.y - 46, label + ' +' + gain, col);
         else if (gain) popup(px + 24, player.y - 26, '+' + gain, col);
         // 하프 기록: 게이트 하나에 한 칸 (음높이는 울릴 때 정해 둔 값)
         if (harpN < HARP_MAX) {
@@ -2852,7 +3063,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
           harpHz[harpN] = g.hz;
           harpN++;
         }
-        if (mel) tuneHits++;
+        if (mel) { tuneHits++; if (!hit) collectNote(g.idx); }
         // 배율·피니시·10게이트 깃발은 점수를 매긴 뒤에 — 피니시 게이트의 배음도 공식 점수에 들어간다
         const nm = syncMult();
         if (nm !== mult) {
@@ -2920,6 +3131,22 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     stepFx(dt);
   }
 
+  function ringChord(g) {
+    chordHits++; chordFx = CHORD_FX;
+    energy = Math.min(100, energy + CHORD_ENERGY);
+    for (let i = 0; i < gates.length; i++) for (let k = 0; k < gates[i].gaps.length; k++) {
+      const r = gates[i].gaps[k].ring;
+      if (r.on && r.kind === 2) { r.amp = 1; r.flash = 1; }
+    }
+    burst(player.x, player.y, PAL.gold, 22);
+    if (!ac || !soundOn) return;
+    const c = chordOf(g.idx), root = CHORD_ROOT[c] * 4, t = ac.currentTime;
+    chimeAt(root, 0.1, 1.4, t + 0.03, ins);
+    chimeAt(root * (CHORD_MAJ[c] ? SEMI4 : SEMI3), 0.1, 1.4, t + 0.08, ins);
+    chimeAt(root * SEMI7, 0.1, 1.4, t + 0.13, ins);
+    chimeAt(root * 2, 0.11, 1.8, t + 0.18, ins);
+  }
+
   // 배율이 바뀌었을 때의 알림. ×5에 처음 닿으면 RINGING, ×10이면 SYMPATHY를 화면 위 배너로,
   // 그 밖의 ×n은 기체 옆 작은 팝업으로 (오를 땐 황동, 내려갈 땐 가라앉은 색).
   function multPopup(x, y, up, was) {
@@ -2954,6 +3181,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
     if (shakeT > 0) shakeT -= dt;
     if (pressFx > 0) pressFx -= dt;
+    if (chordFx > 0) chordFx -= dt;
   }
 
   // 방패(×10)로 벽·켜진 댐퍼를 뚫고 살아남은 게이트: 그때까지 잰 결과를 버리고 가장 가까운 통로의 빈 통과로 굳힌다.
@@ -3029,6 +3257,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       const rs = document.createElement('span'); rs.className = 'rs';
       rs.textContent = runBest[i] ? runBest[i].toLocaleString() : '—';
       row.appendChild(rn); row.appendChild(rl); row.appendChild(rm); row.appendChild(rs);
+      if (open) verseStrip(row, i);
       if (open) {
         row.addEventListener('click', ev => { ev.stopPropagation(); startGame(i); });
         row.addEventListener('pointerdown', ev => ev.stopPropagation());
@@ -3050,6 +3279,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         tl.classList.remove('lead');
       }
     }
+    renderBookBtn();
     const bs = document.getElementById('btn-start');
     bs.textContent = done ? '▶ ' + T('retryRun').replace('{n}', nxt + 1) : T('startRun').replace('{n}', nxt + 1);
   }
@@ -3108,7 +3338,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         hg.appendChild(el);
       }
     }
-    document.getElementById('harp-tune').textContent = r.harp ? T('tuneLine').replace('{n}', r.tune).replace('{m}', r.tuneOf) : '';
+    document.getElementById('harp-tune').textContent = !r.harp ? '' : r.insNew ? T('insOpen').replace('{s}', T('ins_' + r.insNew))
+      : (r.verseNew ? T('verseDone') : T('verseLine') + (r.verseAdd ? ' (+' + r.verseAdd + ')' : ''))
+        .replace('{r}', r.run + 1).replace('{n}', r.verse).replace('{m}', RUNS[r.run].len);
     // 다시 들을 연주가 없으면(첫 게이트 전에 끝난 런) 버튼도 숨긴다
     document.getElementById('btn-harp').classList.toggle('hidden', !r.harp);
     const ol = document.getElementById('overdrive-line');
@@ -3190,7 +3422,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (isNewBest) {
       try { localStorage.setItem(harpKey(runIdx), JSON.stringify({ h: harpCodes, u: tuneHits, m: harpN })); } catch (_) {}
     }
-    lastRun = { best, gatesPassed, isNewBest, official, overdrive, medal, nextCut, finished, clearTime,
+    saveSongs(); syncSongs();
+    const insNew = INS.find(q => q.at > versesFrom && q.at <= versesAll());
+    lastRun = { verse: verseCount(songToday, runIdx), verseAdd: verseCount(songToday, runIdx) - verseFrom, verseNew, insNew: insNew ? insNew.id : '',
+                best, gatesPassed, isNewBest, official, overdrive, medal, nextCut, finished, clearTime,
                 run: runIdx, len: CUR.len, justUnlocked, dayDone, total: submitScore,
                 harp: harpGlyphs, bars: harpBars, tune: tuneHits, tuneOf: harpN };
     renderOverTexts();
@@ -3537,12 +3772,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         }
       }
       // 오늘의 곡 노드: 흰 고리 — 전부 한 번의 stroke
+      // 아직 곡집에 없는 음은 굵고 밝게, 이미 모은 음은 가늘고 옅게 — 다시 달릴 때 무엇이 남았는지 보인다
+      const melR = 13 * MK, have = songToday.r[runIdx];
+      for (let got = 0; got < 2; got++) {
       let anyMel = false;
-      const melR = 13 * MK;
       ctx.beginPath();
       for (let i = 0; i < nStr; i++) {
         const g = STR_G[i];
-        if (g.rung || g.mg !== STR_K[i]) continue;
+        if (g.rung || g.mg !== STR_K[i] || (have[g.idx - 1] || (g.idx > CUR.len ? 1 : 0)) !== got) continue;
         const nd = STR_GP[i].nodes[g.mn];
         if (!nd) continue;
         const y = STR_T[i] + nd.f * (STR_B[i] - STR_T[i]);
@@ -3552,9 +3789,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       }
       if (anyMel) {
         ctx.strokeStyle = PAL.mel;
-        ctx.lineWidth = 1.8;
-        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = got ? 1.2 : 2.4;
+        ctx.globalAlpha = got ? 0.4 : 0.95;
         ctx.stroke();
+      }
       }
       ctx.globalAlpha = 1;
 
@@ -3737,9 +3975,35 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     }
     ctx.restore();
 
+    // 화음까지 몇 줄 남았나: 기체 아래 작은 점 셋. 터지면 금빛 고리가 퍼진다
+    if (state === 'play' || state === 'paused') {
+      if (chordN > 0) {
+        for (let i = 0; i < CHORD_NEED; i++) {
+          ctx.globalAlpha = i < chordN ? 1 : 0.35;
+          ctx.fillStyle = i < chordN ? PAL.gold : PAL.ivory;
+          ctx.beginPath(); ctx.arc(player.x + (i - 1) * 11 * MK, player.y + 30 * MK, (i < chordN ? 3.6 : 2.4) * MK, 0, 7); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (chordFx > 0) {
+        const f = 1 - chordFx / CHORD_FX;
+        ctx.strokeStyle = PAL.gold;
+        for (let i = 0; i < 3; i++) {
+          const q = f - i * 0.12;
+          if (q <= 0) continue;
+          ctx.globalAlpha = 0.8 * (1 - f); ctx.lineWidth = 3 - i;
+          ctx.beginPath(); ctx.arc(player.x, player.y, 24 + q * 170, 0, 7); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
     // 에너지 바 + 하프 띠 (화면 아래 가운데)
     if (state === 'play' || state === 'paused') {
       const bw = 200, bx = (W - bw) / 2, by = H - 30;
+      if (chordFx > 0) {                               // 화음으로 찬 순간 바가 금빛으로 빛난다
+        ctx.globalAlpha = chordFx / CHORD_FX; ctx.strokeStyle = PAL.gold; ctx.lineWidth = 3;
+        ctx.strokeRect(bx - 3, by - 3, bw + 6, 14); ctx.globalAlpha = 1;
+      }
       ctx.fillStyle = 'rgba(244,234,210,0.12)';
       ctx.fillRect(bx, by, bw, 8);
       ctx.fillStyle = drained || energy < E_READY ? PAL.danger : (speedF > 1.15 ? PAL.gold : PAL.ivory);
@@ -4123,6 +4387,133 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     } catch (_) {}
   }
   loadWorldGhost();
+
+  // ---------- 곡집 화면 ----------
+  let bookMax = 12, bookBack = null, songT = [], songRaf = 0;
+  const KEY_TINT = ['#6fd3bd', '#b98bd0', '#ef8f5f', '#7fb0e0', '#d6505d', '#e7c27a', '#9fc46a', '#e58fb0', '#5fb8c9', '#d8a24a', '#a9b0e8', '#cf7f4f'];
+  function openBook() {
+    bookBack = document.activeElement; bookMax = 12;
+    bookBox.classList.remove('hidden'); bookBox.scrollTop = 0;
+    renderBook();
+    document.getElementById('book-close').focus({ preventScroll: true });
+  }
+  function closeBook() {
+    if (songOn) stopHarp();
+    cancelAnimationFrame(songRaf);
+    bookBox.classList.add('hidden');
+    try { if (bookBack) bookBack.focus({ preventScroll: true }); } catch (_) {}
+  }
+  function renderBook() {
+    const total = versesAll(), list = document.getElementById('book-list'), bar = document.getElementById('book-ins');
+    const f = document.activeElement, key = f && bookBox.contains(f) ? f.dataset.k : '';   // 다시 그려도 포커스는 제자리에
+    document.getElementById('book-title').textContent = T('book');
+    document.getElementById('book-hint').textContent = T('bookHint') + (INS.some(q => q.at > total) ? ' ' + T('insNext') : '');
+    bar.textContent = '';
+    for (const q of INS) {
+      const open = q.at <= total, el = document.createElement('button');
+      el.type = 'button'; el.dataset.k = q.id; el.className = 'ins' + (q === ins ? ' sel' : '') + (open ? '' : ' shut');
+      el.textContent = (open ? '' : '🔒 ') + T('ins_' + q.id) + (open ? '' : ' ' + total + '/' + q.at);
+      el.setAttribute('aria-pressed', q === ins);
+      // 잠긴 음색도 눌러서 들어 볼 수 있다 — 무엇을 모으는지 귀로 알게
+      el.addEventListener('click', e => { e.stopPropagation(); if (open) { ins = q; saveSongs(); syncSongs(); } tryIns(q); renderBook(); });
+      bar.appendChild(el);
+    }
+    list.textContent = '';
+    const days = Object.keys(songs).filter(d => d === dateStr || songs[d].r.some(a => a.includes(1))).sort().reverse();
+    for (const d of days.slice(0, bookMax)) {
+      const s = songs[d], v = versesOf(s), el = document.createElement('button');
+      let n = 0, m = 0;
+      for (let i = 0; i < 3; i++) { n += verseCount(s, i); m += s.r[i].length; }
+      el.type = 'button'; el.className = 'song' + (v === 3 ? ' full' : '') + (d === songOn ? ' now' : ''); el.dataset.k = d;
+      el.style.setProperty('--tint', KEY_TINT[s.k]);
+      const top = document.createElement('span'); top.className = 'st';
+      for (const [c, t] of [['sp', d === songOn ? '■' : '▶'], ['sd', d === dateStr ? T('bookToday') : d.slice(2).replace(/-/g, '.')],
+        ['sk', KEY_NAME[s.k] + (PROGS[s.p][0][1] ? '' : 'm')], ['sv', '●'.repeat(v) + '○'.repeat(3 - v)], ['sn', n + '/' + m]]) {
+        const q = document.createElement('span'); q.className = c; q.textContent = t; top.appendChild(q);
+      }
+      const cv = document.createElement('canvas');
+      el.appendChild(top); el.appendChild(cv);
+      el.addEventListener('click', e => { e.stopPropagation(); if (songOn === d) { stopHarp(); renderBook(); } else playSong(d); });
+      list.appendChild(el);
+      paintSong(cv, s, -1);
+    }
+    if (key) { const q = bookBox.querySelector('[data-k="' + key + '"]'); if (q) q.focus({ preventScroll: true }); }
+    const more = document.getElementById('book-more');
+    more.classList.toggle('hidden', days.length <= bookMax); more.textContent = T('bookMore');
+  }
+  // 음색 맛보기: 오늘 조성의 화음을 한 번 훑는다
+  function tryIns(q) {
+    if (!soundOn) setSound(true); else ensureAudio();
+    if (!ac) return;
+    if (songOn) stopHarp();
+    const r = CHORD_ROOT[0] * 4, t = ac.currentTime + 0.05;
+    [1, CHORD_MAJ[0] ? SEMI4 : SEMI3, SEMI7, 2].forEach((k, i) => chimeAt(r * k, 0.14, 1.6, t + i * 0.13, q));
+  }
+  // 곡 하나를 처음부터: 울려 둔 음만 난다 (빈자리는 쉼). 박자는 날짜가 정하고, 두 음마다 화음이 하나 깔린다.
+  const PAIRS = [[3, 1], [2, 2], [1, 3], [2, 2]];
+  function playSong(d) {
+    const s = songs[d];
+    if (!s) return;
+    if (!soundOn) setSound(true); else ensureAudio();
+    if (!ac) return;
+    stopHarp();
+    openHarpBus();
+    const rr = mulberry32(hashStr('WIREBELL-RHYTHM:' + d)), beat = [];
+    for (let i = 0; i < 4; i++) beat.push(...PAIRS[(rr() * PAIRS.length) | 0]);
+    const root = new Float64Array(4), maj = new Uint8Array(4);
+    fillChords(s.k, s.p, root, maj);
+    let t = ac.currentTime + 0.2;
+    songT = [];
+    sfxOut = harpBus; sfxWet = harpWet;
+    try {
+      for (let ri = 0; ri < 3; ri++) {
+        const any = s.r[ri].includes(1);
+        for (let i = 0; i < s.r[ri].length; i++) {
+          songT.push(any ? t : -1);
+          if (!any) continue;                    // 아직 열지 못한 절은 건너뛴다
+          if (i % 2 === 0) {
+            const c = chordOf(i + 1), f = root[c];
+            tone(f / 2, 0.8, 'triangle', 0.12, OPT_BASS, t);
+            tone(f * 2, 0.9, 'triangle', 0.028, OPT_FELT, t);
+            tone(f * 2 * (maj[c] ? SEMI4 : SEMI3), 0.9, 'triangle', 0.028, OPT_FELT, t);
+            tone(f * 2 * SEMI7, 0.9, 'triangle', 0.028, OPT_FELT, t);
+          }
+          if (s.r[ri][i]) chimeAt(noteHz(s.n[ri][i]), 0.15, 1.5, t, ins);
+          t += beat[i % 8] * HARP_STEP;
+        }
+        if (any) t += 4 * HARP_STEP;             // 절과 절 사이 반 마디
+      }
+    } finally { sfxOut = null; sfxWet = null; }
+    harpT0 = ac.currentTime; harpEnd = t; songOn = d;
+    renderBook();
+    cancelAnimationFrame(songRaf);
+    let was = -2;
+    const tick = () => {
+      if (songOn !== d || bookBox.classList.contains('hidden')) return;
+      const now = ac.currentTime;
+      if (now >= harpEnd) { stopHarp(); renderBook(); return; }
+      let k = -1;
+      for (let i = 0; i < songT.length; i++) if (songT[i] >= 0 && songT[i] <= now) k = i;
+      const cv = bookBox.querySelector('.song.now canvas');
+      if (cv && k !== was) { was = k; paintSong(cv, s, k); }
+      songRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  document.getElementById('btn-book').addEventListener('click', e => { e.stopPropagation(); openBook(); });
+  document.getElementById('btn-book').addEventListener('pointerdown', e => e.stopPropagation());
+  document.getElementById('book-close').addEventListener('click', e => { e.stopPropagation(); closeBook(); });
+  document.getElementById('book-more').addEventListener('click', e => { e.stopPropagation(); bookMax += 24; renderBook(); });
+  bookBox.addEventListener('pointerdown', e => e.stopPropagation());
+  bookBox.addEventListener('keydown', e => {
+    if (e.code === 'Escape') { e.stopPropagation(); closeBook(); }
+    else if (e.code === 'Tab') {                       // 뒤에 가려진 단추로 포커스가 새지 않게
+      const all = [...bookBox.querySelectorAll('button:not(.hidden)')], a = all[0], z = all[all.length - 1];
+      if (e.shiftKey ? document.activeElement === a : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
+    }
+  });
+  window.addEventListener('resize', () => { if (!bookBox.classList.contains('hidden')) renderBook(); });
+  syncSongs();
 
   // ---------- 음악을 켤지 묻기 ----------
   // 곡을 연주하는 게임인데 기본이 무음이라, 음악이 있는 줄 모르고 달리는 사람이 많았다. 소리가 꺼져 있으면

@@ -39,6 +39,9 @@ $html = Replace-Once $html $marker ("<script src=`"/__sdk/v1.js`"></script>`n" +
 # --- 4. Firebase 리더보드 끄기 ---
 $html = Replace-Once $html "const LB_URL = 'https://neon-glide-6e378-default-rtdb.firebaseio.com/neonglide';" "const LB_URL = '';   // Daily Arcade 빌드: 순위는 플랫폼이 맡는다" 'LB_URL'
 
+# --- 4-1. 곡집을 계정에 저장 (로그인한 플레이어만; 플랫폼 밖이나 로그아웃 상태면 SDK가 ok:false를 돌려주고 기기에만 남는다) ---
+$html = Replace-Once $html "  const songCloud = null;" "  const songCloud = window.Arcade && window.Arcade.save || null;" 'songCloud'
+
 # --- 5. 게임플레이 구간과 점수 제출 ---
 # 제출 결과 문구(영어·한국어; 다른 언어는 T()가 영어로 폴백)와 오늘 저장된 기록.
 $tLine = "  const T = key => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || '';"
