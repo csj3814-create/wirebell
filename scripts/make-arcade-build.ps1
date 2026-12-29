@@ -77,6 +77,9 @@ $stopNew = $stopLine + @"
             el.textContent = T('arcadeGuest');
           }
         });
+      } else if (window.Arcade && window.Arcade.round) {
+        // 신기록이 아닌 판도 끝난 것은 알린다: 플랫폼이 "다음 게임"과 공유 버튼을 보여 준다.
+        window.Arcade.round.over(submitScore || undefined);
       }
     } catch (_) {}
     // 판 사이 광고 요청. 첫 판 전 금지·90초 간격 같은 빈도 제한은 플랫폼이 판단한다.
