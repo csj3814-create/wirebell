@@ -4672,6 +4672,8 @@ window.LLCore = (() => {
   privacyBox.addEventListener('click', e => e.stopPropagation());
 
   // 전체화면 버튼: 탭하면 가로 전체화면 잠금 시도 (미지원 시 회전 표시로 대체됨)
+  // 전체화면을 쓸 수 없는 곳(아이폰, 위쪽에 전체화면 버튼이 따로 있는 Daily Arcade 안)에서는 눌러도 소용없는 버튼을 두지 않는다.
+  if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) document.getElementById('fs-btn').style.display = 'none';
   document.getElementById('fs-btn').addEventListener('pointerdown', e => e.stopPropagation());
   document.getElementById('fs-btn').addEventListener('click', e => {
     e.stopPropagation();
