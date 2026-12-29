@@ -85,6 +85,34 @@ $tNew = $tLine + @"
 "@ -replace "`r`n", "`n"
 $html = Replace-Once $html $tLine $tNew 'T 함수'
 
+# --- 언어: 사이트에서 고른 언어를 따른다 ---
+# 사이트는 게임 주소 끝에 #lang=ko처럼 자기 언어를 적고, 게임이 열려 있는 동안 바뀌면 메시지로 알린다 (daily-arcade docs/design.md 62).
+# 게임 안에서 고른 언어가 먼저지만, 그 뒤에 사이트의 언어를 바꾸면 사이트를 따른다: 나중에 고른 쪽. ng-lang-at = 게임 안에서 고를 때의 사이트 언어
+$langLine = "  let lang = LS.get('ng-lang');"
+$langNew = @"
+  const knownLang = l => typeof l === 'string' && Object.keys(I18N).includes(l);
+  let siteLang = (/[#&]lang=([\w-]+)/.exec(location.hash) || [])[1] || '';
+  let lang = LS.get('ng-lang');
+  if (knownLang(siteLang) && LS.get('ng-lang-at') !== siteLang) lang = siteLang;
+"@ -replace "`r`n", "`n"
+$html = Replace-Once $html $langLine $langNew '언어 고르기'
+$pickLine = "    LS.set('ng-lang', lang);"
+$html = Replace-Once $html $pickLine ($pickLine + "`n    LS.set('ng-lang-at', siteLang);") '게임 안에서 고른 언어'
+$hearLine = "  langSel.addEventListener('pointerdown', e => e.stopPropagation());"
+$hearNew = $hearLine + @"
+
+  addEventListener('message', e => {
+    const m = e.data;
+    if (parent === window || e.source !== parent || !m || m.p !== 'arcade/1' || m.t !== 'locale' || !knownLang(m.locale)) return;
+    siteLang = m.locale;
+    LS.set('ng-lang-at', '');
+    if (lang === siteLang) return;
+    lang = langSel.value = siteLang;
+    applyLang();
+  });
+"@ -replace "`r`n", "`n"
+$html = Replace-Once $html $hearLine $hearNew '사이트 언어가 바뀔 때'
+
 $startLine = "    try { if (window.CrazyGames) CrazyGames.SDK.game.gameplayStart(); } catch (_) {}"
 $html = Replace-Once $html $startLine ($startLine + "`n    try { if (window.Arcade) window.Arcade.gameplay.start(); } catch (_) {}") 'gameplayStart'
 
