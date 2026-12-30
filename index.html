@@ -95,6 +95,7 @@
   #stage.light #stage-genres button.sel { color: #fff8ea; }
   #stage-genres button.busy { animation: stage-wait .7s ease-in-out infinite alternate; }
   @keyframes stage-wait { to { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { #stage-genres button.busy { animation: none; } }
   #stage button:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
   #stage-end { position: absolute; left: 66%; top: 47%; transform: translate(-50%, -50%); width: min(760px, 62%); padding: 14px 16px; text-align: center; border-radius: 16px; color: #f6e7c1; background: rgba(18, 11, 6, .93); border: 1px solid rgba(224, 181, 92, .55); }
   #stage-map { display: block; width: 100%; height: clamp(64px, 11vmin, 110px); margin: 6px 0 10px; }
@@ -968,7 +969,7 @@ const WBStage = (() => {
 
   // ===== 편곡 =====
   // song = { key: 조성(0 = G), prog: [[근음, 장조?] × 4], verses: [[{ hz, kind: 0 빈 통과·1 버즈·2 깨끗, n, mel }…]…], seed }
-  const MAX_CELLS = 64;
+  const MAX_CELLS = 256;                   // 오버드라이브로 오래 버틴 판(512음)까지 다 담는다
   const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
   const BUILD = { dance: [0.6, 0.6, 0.84, 1], rock: [0.62, 0.62, 0.85, 1], bossa: [0.64, 0.62, 0.84, 1] };   // 북이 처음부터 센 장르는 앞을 더 비운다
   function arrange(song, gid) {
@@ -1445,6 +1446,12 @@ const WBStage = (() => {
   let cv = null, X = null, L = null, bg = null, veil = null, SC = null, roll = [], leadN = [], barDur = 1, fx = [], S = null, lastG = -1, rollI = 0, seen = -1;
   const kept = {};                         // 같은 연주를 다시 열면 마지막에 듣던 장르로
   const isOpen = () => O !== null;
+  const CALM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  // 전화나 이어폰 교체로 소리 장치가 밖에서 멈출 수도 있다 (iOS는 'interrupted')
+  const stopped = () => paused || O.ac.state !== 'running';
+  // state는 늦게 바뀌는 브라우저가 있어서(멈춘 직후에도 'running'), 묻지 않고 늘 깨운다
+  let waking = 0;
+  const wake = ac => { waking = performance.now(); const p = ac.resume(); if (p && p.catch) p.catch(() => {}); };
   const T = k => O.T(k);
   const clock = () => (O.ac.currentTime - (O.ac.outputLatency || O.ac.baseLatency || 0)) - at + from;
 
@@ -1460,48 +1467,66 @@ const WBStage = (() => {
     window.addEventListener('keydown', key, true);
     window.addEventListener('resize', layout);
     document.addEventListener('visibilitychange', hide);
+    o.ac.addEventListener('statechange', icon);
     timer = setInterval(feed, 80);
     raf = requestAnimationFrame(frame);
     play(want, true);
     $('stage-play').focus({ preventScroll: true });
   }
+  // 닫기 단추에서 엔터를 누르고 있으면, 돌아간 단추가 그 반복 입력을 받아 무대를 다시 연다 — 손을 뗄 때까지 막는다
+  function held(e) { if (e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); } else window.removeEventListener('keydown', held, true); }
   function close() {
     if (!O) return;
     token++; clearInterval(timer); cancelAnimationFrame(raf);
     window.removeEventListener('keydown', key, true); window.removeEventListener('resize', layout); document.removeEventListener('visibilitychange', hide);
-    if (O.ac.state === 'suspended') O.ac.resume();
+    O.ac.removeEventListener('statechange', icon);
+    wake(O.ac);
+    // 전화 메모리를 붙들고 있지 않게, 마지막에 듣던 장르의 악기만 남긴다
+    if (A) { const keep = new Set(A.ev.map(keyOf)); if (A.G.bed) keep.add(A.G.bed.i); for (const k of [...store.keys()]) if (!keep.has(k)) store.delete(k); }
     const m = M; if (cur) cur.stop(O.ac.currentTime, 0.15);
     setTimeout(() => { try { m.out.disconnect(); } catch (_) {} }, 400);
     const done = O.onClose; O = A = cur = M = bg = veil = null; roll = []; leadN = []; fx = [];
     $('stage').classList.add('hidden');
+    // 무대 뒤에서 곡집이 다시 그려졌으면(창 크기, 날짜) 같은 날의 새 단추로 돌아간다
+    if (back && !back.isConnected) back = [...document.querySelectorAll('#book [data-k]')].find(b => b.dataset.k === back.dataset.k) || $('book-close');
     try { if (back) back.focus({ preventScroll: true }); } catch (_) {}
+    window.addEventListener('keydown', held, true);
     if (done) done();
   }
   // 장르를 고른다. 악기를 새로 만드는 동안에도 듣던 곡은 계속되고, 준비되면 같은 자리에서 갈아입는다
   async function play(gid, restart) {
-    const my = ++token, B = arrange(O.song, gid), list = needs(B);
+    const my = ++token;
     want = gid; busy = true; chips();
-    if (paused) resume();
+    if (stopped()) resume();
     $('stage-end').classList.add('hidden');
-    hall(O.ac, B.G.rev);
-    let t0 = performance.now();
-    for (const k of list) {
-      if (!store.has(k)) store.set(k, makeSample(O.ac, k));
-      if (performance.now() - t0 > 9) { await new Promise(q => setTimeout(q, 0)); if (my !== token) return; t0 = performance.now(); }
+    try {
+      const B = arrange(O.song, gid), list = needs(B);
+      hall(O.ac, B.G.rev);
+      let t0 = performance.now();
+      for (const k of list) {
+        if (!store.has(k)) store.set(k, makeSample(O.ac, k));
+        if (performance.now() - t0 > 9) { await new Promise(q => setTimeout(q, 0)); if (my !== token) return; t0 = performance.now(); }
+      }
+      const when = O.ac.currentTime + 0.14;
+      // 어느 장르든 한 칸에 같은 두 음이 들어 있다 — 지금 치던 칸이 든 마디의 첫머리로 옮겨 간다
+      const k = cur && !restart && !ended ? Math.floor((clock() + 0.14 - A.t0) / A.cd) : -1, cpb = B.G.bb / B.G.cb;
+      const f = k < 0 ? 0 : B.t0 + Math.floor(Math.min(k, B.N - 1) / cpb) * cpb * B.cd;
+      const next = band(O.ac, M.inp, B, when, f);   // 새 악단이 다 갖춰진 뒤에야 듣던 악단을 멈춘다
+      if (cur) cur.stop(when - 0.05, 0.12);
+      A = B; barDur = A.G.bb * A.beat; busy = false; ended = false; kept[O.song.seed] = gid;
+      from = f; at = when; cur = next; cur.feed(O.ac.currentTime + 0.5);
+      prepare(); chips();
+      if (document.hidden) pause();          // 준비하는 사이 다른 앱으로 갔으면 울리지 않고 기다린다
+    } catch (e) {                            // 악기를 못 만들면(메모리 부족 따위) 듣던 곡으로 돌아가고, 없으면 닫는다
+      if (my !== token) return;
+      console.error(e); busy = false;
+      if (A && cur) { want = A.G.id; chips(); if (ended) finish(); } else close();
     }
-    const when = O.ac.currentTime + 0.14;
-    // 어느 장르든 한 칸에 같은 두 음이 들어 있다 — 지금 치던 칸이 든 마디의 첫머리로 옮겨 간다
-    const k = cur && !restart && !ended ? Math.floor((clock() + 0.14 - A.t0) / A.cd) : -1, cpb = B.G.bb / B.G.cb;
-    if (cur) cur.stop(when - 0.05, 0.12);
-    A = B; barDur = A.G.bb * A.beat; busy = false; ended = false; kept[O.song.seed] = gid;
-    from = k < 0 ? 0 : A.t0 + Math.floor(Math.min(k, A.N - 1) / cpb) * cpb * A.cd; at = when;
-    cur = band(O.ac, M.inp, A, at, from); cur.feed(O.ac.currentTime + 0.5);
-    prepare(); chips();
   }
   function feed() {
     if (!O || !A || paused || !cur) return;
     cur.feed(O.ac.currentTime + 0.5);
-    if (!ended && clock() > A.dur - 0.5) finish();
+    if (!ended && !busy && clock() > A.dur - 0.5) finish();   // 다음 장르를 준비하는 중이면 끝맺음 카드를 띄우지 않는다
   }
   function finish() {
     ended = true; icon();
@@ -1523,15 +1548,17 @@ const WBStage = (() => {
     P.forEach((g, i) => { if (!i) return x.moveTo(X(g), Y(g)); const a = P[i - 1], m = (X(a) + X(g)) / 2; x.bezierCurveTo(m, Y(a), m, Y(g), X(g), Y(g)); }); x.stroke();
     for (const g of P) { x.fillStyle = KH[g.kind === 2 ? (g.n || 5) : 1]; x.globalAlpha = g.kind === 2 ? 1 : 0.6; x.beginPath(); x.arc(X(g), Y(g), g.kind === 2 ? s : s * 0.6, 0, TAU); x.fill(); }
   }
-  function icon() { const b = $('stage-play'); b.innerHTML = paused || ended ? ICON.play : ICON.pause; b.setAttribute('aria-label', paused || ended ? 'Play' : 'Pause'); }
+  function icon() { const b = $('stage-play'); const off = ended || stopped(); b.innerHTML = off ? ICON.play : ICON.pause; b.setAttribute('aria-label', off ? 'Play' : 'Pause'); }
   function pause() { if (!A || paused || ended) return; paused = true; O.ac.suspend(); icon(); }
-  function resume() { paused = false; O.ac.resume(); icon(); }
-  function toggle() { if (ended) play(A.G.id, true); else if (paused) resume(); else pause(); }
+  function resume() { paused = false; wake(O.ac); icon(); }
+  function toggle() { if (ended) { if (!busy) play(A.G.id, true); } else if (paused || (stopped() && performance.now() - waking > 600)) resume(); else pause(); }   // 막 깨우는 중에 또 누르면 멈춤이다
   function hide() { if (document.hidden) pause(); }
   function step(d) { const i = GENRES.findIndex(g => g.id === want); play(GENRES[(i + d + GENRES.length) % GENRES.length].id, ended); }
   function key(e) {
     // 무대가 열려 있는 동안 게임으로 키가 새지 않게 여기서 다 받는다
     e.stopImmediatePropagation();
+    if (e.ctrlKey || e.altKey || e.metaKey) return;      // 브라우저 단축키는 그대로 둔다
+    if (e.repeat && /^(Escape|KeyP|Space|Enter|NumpadEnter)$/.test(e.code)) { e.preventDefault(); return; }   // 누르고 있는 것은 한 번
     if (e.code === 'Escape') { e.preventDefault(); close(); }
     else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); step(e.code === 'ArrowRight' ? 1 : -1); }
     else if (e.code === 'KeyP' || (e.code === 'Space' && !(document.activeElement && $('stage').contains(document.activeElement)))) { e.preventDefault(); toggle(); }
@@ -1555,7 +1582,7 @@ const WBStage = (() => {
     $('stage-sub').textContent = T('g_' + want) + ' · ' + noteName(O.song, 0) + (O.song.prog[0][1] ? '' : 'm') + ' · ♩ = ' + G.bpm;
     icon();
   }
-  function relabel() { if (O) { chips(); if (ended) finish(); } }
+  function relabel() { if (O) { chips(); if (ended && !busy) finish(); } }
 
   // ----- 그리기 -----
   function layout() {
@@ -1572,7 +1599,7 @@ const WBStage = (() => {
   function backdrop() {
     bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
     const x = bg.getContext('2d'); x.setTransform(L.q, 0, 0, L.q, 0, 0);
-    SC.paint(x, L, rnd('scene'));
+    bg.of = SC; SC.paint(x, L, rnd('scene'));
     // 악보 뒤의 엷은 막: 가장자리가 보이지 않게 번져 사라진다
     veil = document.createElement('canvas'); veil.width = 256; veil.height = 96;
     const v = veil.getContext('2d'), c = SC.light ? '246,238,216' : '0,0,0', a = SC.light ? 0.5 : 0.34;
@@ -1582,7 +1609,7 @@ const WBStage = (() => {
   }
   let mLo = 60, mHi = 84, aLo = 30, aHi = 75, SM = 1;
   function prepare() {
-    if (SC !== SCENES[A.G.id] || !bg || bg.of !== A.G.id) { SC = SCENES[A.G.id]; backdrop(); bg.of = A.G.id; }
+    if (!bg || bg.of !== SCENES[A.G.id]) { SC = SCENES[A.G.id]; backdrop(); }
     roll = A.ev.filter(e => e.role === 'comp' || e.role === 'bass' || e.role === 'harm' || e.role === 'resp');
     leadN = A.ev.filter(e => e.part === 'lead');
     const ms = leadN.map(e => e.m).concat(A.gates.filter(g => g.m).map(g => g.m)), as = roll.map(e => e.m);
@@ -1610,6 +1637,7 @@ const WBStage = (() => {
     const B = A.bars[S.bi]; S.lv = B.lv;
     // 지나간 소리들이 남기는 움직임
     for (let i = seen + 1; i < A.ev.length && A.ev[i].t <= t; i++) { seen = i; const e = A.ev[i]; if (t - e.t > 0.3) continue; if (e.role === 'drum') { if (/kick|kung|timpani|buk/.test(e.lane)) S.kick = Math.max(S.kick, e.v); else if (/snare|clap|rim|deok|brush/.test(e.lane)) S.hit = Math.max(S.hit, e.v); } }
+    if (CALM.matches) S.kick = S.hit = 0;                // 움직임 줄이기를 켠 기기에서는 북에 맞춰 번쩍이지 않는다
     SC.live(x, L, S);
     x.drawImage(veil, L.x0 - 60, L.y0 - 34, w - L.x0 + 60, L.a1 - L.y0 + 60);
     wheel(x, t, B);
@@ -3250,7 +3278,7 @@ const WBStage = (() => {
       const nd = noiseBuf.getChannelData(0);
       for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }   // iOS는 전화가 오면 'interrupted'
     if (!musicTimer) musicTimer = setInterval(musicTick, 119);   // 126BPM 16분음표
   }
   const NO_OPT = {};
@@ -5474,7 +5502,7 @@ const WBStage = (() => {
   document.getElementById('book-more').addEventListener('click', e => { e.stopPropagation(); bookMax += 24; renderBook(); });
   bookBox.addEventListener('pointerdown', e => e.stopPropagation());
   bookBox.addEventListener('keydown', e => {
-    if (e.code === 'Escape') { e.stopPropagation(); closeBook(); }
+    if (e.code === 'Escape') { e.stopPropagation(); if (!e.repeat) closeBook(); }
     else if (e.code === 'Tab') {                       // 뒤에 가려진 단추로 포커스가 새지 않게
       const all = [...bookBox.querySelectorAll('button:not(.hidden)')], a = all[0], z = all[all.length - 1];
       if (e.shiftKey ? document.activeElement === a : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
