@@ -58,6 +58,9 @@ $stage = "$root\dist\itch-stage"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 $assets | ForEach-Object { Copy-Item "$root\$_" $stage }
+# 다시 듣기에 쓰는 녹음 악기. 목록과 출처는 audio/AUDIO.md
+New-Item -ItemType Directory -Path "$stage\audio" -Force | Out-Null
+Copy-Item "$root\audio\*" "$stage\audio" -Include *.mp3, *.wav
 
 & "$env:USERPROFILE\.butler\butler.exe" push $stage sukjae/neon-glide:html
 if ($LASTEXITCODE -ne 0) { throw 'butler push 실패' }

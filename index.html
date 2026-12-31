@@ -755,7 +755,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 // ---------- 연주 무대: 편곡과 악기 ----------
 // 이번 런(또는 곡집의 하루)에서 울린 음을 멜로디로 두고, 고른 장르로 전주·전개·절정·마무리가 있는 한 곡을 만든다.
 // 플레이어가 울린 음은 하나도 빼거나 바꾸지 않는다(국악만 가까운 우리 음계로 옮긴다). 놓친 자리는 악단이 조용히 메운다.
-// 이 블록은 게임 본체와 떨어져 있다 — 게임은 WBStage.open({...})만 부른다. 외부 파일 없이 악기도 전부 여기서 만든다.
+// 이 블록은 게임 본체와 떨어져 있다 — 게임은 WBStage.open({...})만 부른다. 악기는 여기서 만들고, 네 장르(REAL)만 audio/의 녹음을 쓴다.
 const WBStage = (() => {
   'use strict';
   const TAU = Math.PI * 2, SR = 44100;
@@ -1153,8 +1153,8 @@ const WBStage = (() => {
     return pick.flatMap(i => cells.slice(i * 4, i * 4 + 4));
   }
 
-  function arrange(song, gid, short) {
-    const G = genreOf(gid), r = rnd(song.seed + ':' + G.id), beat = 60 / G.bpm, cd = G.cb * beat, steps = G.cb * G.sub, bs = G.bb * G.sub, cpb = G.bb / G.cb;   // cpb = 한 마디의 칸 수
+  function arrange(song, gid, short, rec) {
+    const G = rec && REAL[gid] ? recorded(genreOf(gid)) : genreOf(gid), r = rnd(song.seed + ':' + G.id), beat = 60 / G.bpm, cd = G.cb * beat, steps = G.cb * G.sub, bs = G.bb * G.sub, cpb = G.bb / G.cb;   // cpb = 한 마디의 칸 수
     const major = !!song.prog[0][1], key = 7 + song.key, full = major ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
     const scale = G.pent ? (major ? [0, 2, 4, 7, 9] : [0, 3, 5, 7, 10]) : full;
     const inSet = (m, set) => set.includes(((Math.round(m) - key) % 12 + 12) % 12);
@@ -1224,8 +1224,9 @@ const WBStage = (() => {
             if (ch === 'x') v.forEach((m, i) => add(T + i * (STRUM[p.i] || 0), name, p.i, m, d, acc, 'comp', x));
             else { const i = +ch; add(T, name, p.i, v[i % v.length] + 12 * (i / v.length | 0), Math.max(d, 0.5), acc, 'comp', x); }
           } else {
-            const m = ch === 'r' ? root : ch === 'o' ? root + 12 : ch === 'f' ? root + (G.pent ? 7 : ((cs[2] - cs[0]) + 12) % 12) : ch === 't' ? root + ((cs[1] - cs[0]) + 12) % 12
+            let m = ch === 'r' ? root : ch === 'o' ? root + 12 : ch === 'f' ? root + (G.pent ? 7 : ((cs[2] - cs[0]) + 12) % 12) : ch === 't' ? root + ((cs[1] - cs[0]) + 12) % 12
               : nr + (nr > root ? -1 : 1) * (s[q + 1] === 'w' ? 2 : 1);
+            if (G.real && m > 47) m -= 12;   // 콘트라베이스는 이 위를 녹음하지 않았다
             add(T, name, p.i, m, d * 0.96, acc, 'bass', x);
           }
         }
@@ -1266,7 +1267,7 @@ const WBStage = (() => {
       const vol = (BUILD[G.id] || [0.72, 0.72, 0.88, 1])[lv];             // 앞은 비우고 갈수록 채운다
       backing(t, c.c, nx, lv, k, vol, false);
       drums(t, lv, k, vol, lv > 0 && k % 4 >= 4 - cpb);      // 네 칸의 마지막 마디는 채워 넣기
-      if (lv === 0 && last && G.id !== 'waltz' && G.id !== 'gugak') add(t + cd - 2, 'dr:swell', 'swell', null, 0, 0.5, 'drum', { lane: 'hit' });
+      if (lv === 0 && last && !G.real && G.id !== 'waltz' && G.id !== 'gugak') add(t + cd - 2, 'dr:swell', 'swell', null, 0, 0.5, 'drum', { lane: 'hit' });
       const pat = G.mel[lv][k % 4];
       let cur = null, cq = -1;
       for (let q = 0; q < pat.length; q++) {
@@ -1282,8 +1283,8 @@ const WBStage = (() => {
           if (cur === null) continue;
           const clean = g.kind === 2;
           add(T, 'lead', lead.i, cur, clean ? d : 0.09, (clean ? (lv === 3 ? 1 : 0.86) : 0.5) * (c.echo ? 0.85 : 1), 'me', { g: gates.length - 1 });
-          if (clean && lead.i !== 'ins') add(T, 'mine', 'ins', cur < 60 ? cur + 12 : cur, 1.2, 0.8, 'mine');
-          if (clean && lv === 3 && G.parts.lead2) { const p = G.parts.lead2; let h = G.pent ? cur : near(cur - 3, set, -1); if (G.id === 'waltz') h = cur + 12; add(T, 'lead2', p.i, fit(h, p), d, 0.8, 'harm'); }
+          if (clean && lead.i !== 'ins' && !G.real) add(T, 'mine', 'ins', cur < 60 ? cur + 12 : cur, 1.2, 0.8, 'mine');
+          if (clean && lv === 3 && G.parts.lead2) { const p = G.parts.lead2; let h = G.pent ? cur : near(cur - 3, set, -1); if (G.id === 'waltz' && !G.real) h = cur + 12; add(T, 'lead2', p.i, fit(h, p), d, 0.8, 'harm'); }
         } else if (j >= 0) { const g = c.g[j]; if (g && g.kind === 2) { cur = g.m; add(T, 'lead', lead.i, g.m, d, 0.62, 'orn'); } }
         else if (cur !== null) {
           const to = nextOf(cq), dir = to === null || to === cur ? (k % 2 ? 1 : -1) : Math.sign(to - cur);
@@ -1314,7 +1315,8 @@ const WBStage = (() => {
     if (G.id === 'gugak') add(te, 'dr:deok', 'deok', null, 0, 1, 'drum', { lane: 'deok' });
     bars.push({ t: te, c: 0, lv: 3, k: N });
     ev.sort((a, b) => a.t - b.t);
-    return { G, ev, gates, flown: gates.filter(g => !g.echo), bars, sections, dur: te + tail, end: te, beat, cd, t0, key, major, steps, swing, N, all: total, short: !!short, chordName: c => chordName(song, G, c) };
+    const A = { G, ev, gates, flown: gates.filter(g => !g.echo), bars, sections, dur: te + tail, end: te, beat, cd, t0, key, major, steps, swing, N, all: total, short: !!short, chordName: c => chordName(song, G, c) };
+    return G.real ? human(A, song.seed + ':' + G.id) : A;
   }
   const STRUM = { nylon: 0.012, piano: 0.005, rhodes: 0.006, pluckg: 0.009 };   // 화음을 짚는 손: 낮은 음부터 살짝 차례로
   const INST_S = i => !!(INST[i] && INST[i].s);
@@ -1336,10 +1338,101 @@ const WBStage = (() => {
   // 네 반음마다 한 번씩 만들어 두고, 같은 음을 되풀이할 때는 다른 음에서 옮긴 소리와 번갈아 쓴다
   const baseOf = (m, q) => { const b = Math.round(m / 4) * 4; return q & 1 ? b + (m < b ? -4 : 4) : b; };
   const keyOf = e => { const I = INST[e.i]; return e.m === null ? e.i + (I.rr ? '#' + e.q % I.rr : '') : (e.i === 'ins' ? 'ins-' + insSpec.id : e.i) + ':' + baseOf(e.m, e.q); };
+  // ===== 녹음 악기 =====
+  // 재즈·왈츠·보사노바·로파이는 모든 소리를 진짜 악기 녹음으로 낸다(audio/AUDIO.md). 만든 소리와 섞으면 어색해서 한 편곡 안에서는 섞지 않는다.
+  // 녹음을 못 받으면(오프라인, 느린 연결) 같은 장르를 원래의 만든 소리로 들려준다.
+  const REAL = {
+    jazz: { wet: 1.5, parts: { lead: { g: 0.78, r: 0.34 }, lead2: { r: 0.36 }, resp: { r: 0.36 }, comp: { r: 0.34 }, bass: {} },
+      drums: { ride: { r: 0.3 }, hat: { r: 0.3 }, snaredry: { i: 'tap', g: 0.075, f: 4200, r: 0.3, pat: ['', '', '.......g', '...g...g'] }, kicksoft: { r: 0.16 }, brush: { i: 'tap', g: 0.065, f: 4200, r: 0.3, pat: ['..o...o.', '..o...o.', '..g...g.', ''] }, stir: { pat: ['', '', '', ''], g: 0.3, p: -0.12, r: 0.2 } },
+      fill: { snaredry: '.....g.o', ride: 'x.......', kicksoft: 'o...o..x' } },
+    waltz: { wet: 1.7, hit: 'ride', parts: { lead: { i: 'vibes', g: 0.68, r: 0.42, lo: 62, hi: 87 }, lead2: { i: 'piano', g: 0.24, p: -0.25, r: 0.4, lo: 60, hi: 80 }, resp: { i: 'piano', g: 0.32, p: -0.3, r: 0.4, lo: 60, hi: 80 },
+        comp: { i: 'piano', g: 0.17, p: -0.28, r: 0.36, at: 58 }, arp: { i: 'piano', g: 0.15, p: -0.32, r: 0.4, at: 64 }, pad: null, bass: { g: 0.52, r: 0.14 } },
+      drums: { triangle: { i: 'ride', g: 0.1, p: 0.35, r: 0.32 }, brush: { i: 'tap', g: 0.055, f: 4200, p: -0.12, r: 0.3, pat: ['', '..g.g.', '..o.g.', '..o.o.'] }, kicksoft: { g: 0.3, r: 0.16 }, stir: { pat: ['', '', '', ''], g: 0.26, p: -0.12, r: 0.2 } },
+      fill: { brush: '..g.go' } },
+    bossa: { wet: 1.4, hit: 'ride', parts: { lead: { i: 'vibes', g: 0.76, r: 0.34, lo: 60, hi: 86 }, lead2: { i: 'piano', g: 0.3, p: -0.25, r: 0.34, lo: 60, hi: 80 }, resp: { i: 'piano', g: 0.34, p: -0.25, r: 0.34, lo: 60, hi: 80 },
+        comp: { i: 'piano', g: 0.21, p: -0.3, r: 0.32, short: 1 }, pad: null, bass: { g: 0.6, r: 0.12 } },
+      drums: { rim: { i: 'tap', g: 0.13, r: 0.3 }, shaker: { i: 'hat', g: 0.1, p: 0.35, r: 0.28 }, hat: { i: 'ride', g: 0.09, r: 0.3 }, kicksoft: { g: 0.36, r: 0.14 } }, fill: { rim: 'x..x..xx', kicksoft: 'x...o..o' } },
+    lofi: { wet: 1.2, hit: 'ride', echo: null, bed: null, tone: 5600, parts: { lead: { i: 'piano', g: 0.6, p: 0.05, r: 0.34, lo: 60, hi: 80, e: 0 }, lead2: { i: 'vibes', g: 0.3, r: 0.4 }, resp: { i: 'vibes', g: 0.34, r: 0.4 },
+        comp: { i: 'piano', g: 0.24, p: -0.22, r: 0.3, pat: ['x.......', 'x.......', ['x.....x.', 'x..x....'], ['x.....x.', 'x..x..x.']] },   // 만든 소리와 달리 배경 잡음과 메아리가 없으니, 화음과 베이스가 마디 첫 박을 비우면 음악이 끊긴 것처럼 들린다
+        bass: { i: 'upright', g: 0.62, r: 0.08, pat: ['r.......', 'r.......', ['r......r', 'r..o.f..'], ['r..r...f', 'r..o.f.w']] } },
+      drums: { kicksoft: { g: 0.5, r: 0.1 }, snaredry: { i: 'tap', g: 0.17, f: 5200, r: 0.26 }, hat: { g: 0.1, r: 0.2 } } },
+  };
+  function recorded(g) {
+    const R = REAL[g.id], mix = k => { const o = {}; for (const n of new Set([...Object.keys(g[k]), ...Object.keys(R[k])])) if (R[k][n] !== null) o[n] = { ...g[k][n], ...R[k][n] }; return o; };
+    return { ...g, ...R, parts: mix('parts'), drums: mix('drums'), real: 1 };
+  }
+  // 녹음 조각: [파일, 시작 초, 길이, 음높이, 세기 단계, 앞의 빈 시간]
+  const REC = { buf: null, room: null, lag: [0, 0], raw: null, since: 0, job: null, gen: 0,
+    man: {piano:[[0,0.2,2.4,51.966,0,0.005],[0,2.66,2.4,51.969,1,0.005],[0,5.12,2.4,51.964,2,0.005],[0,7.58,2.4,55.913,0,0.0025],[0,10.04,2.4,55.927,1,0.0025],[0,12.5,2.4,55.933,2,0.0025],[0,14.96,2.4,59.922,0,0.0025],[0,17.42,2.4,59.917,1,0.0025],[0,19.88,2.4,59.931,2,0.0025],[0,22.34,2.4,63.916,0,0.0025],[0,24.8,2.4,63.923,1,0.0025],[0,27.26,2.4,63.927,2,0.0025],[0,29.72,2.4,67.97,0,0.0025],[0,32.18,2.4,67.986,1,0.0025],[0,34.64,2.4,67.992,2,0.0025],[0,37.1,2.4,71.989,0,0.005],[0,39.56,2.4,71.997,1,0.0025],[0,42.02,2.4,72.002,2,0.005],[0,44.48,2.3975,75.984,0,0.0025],[0,46.93751,2.4,75.989,1,0.0025],[0,49.39751,2.4,75.994,2,0.0025],[0,51.85751,2.4,80.008,0,0.0025],[0,54.31751,2.4,80.019,1,0.0025],[0,56.77751,2.4,80.03,2,0.0025]],vibes:[[1,0.2,2.7626,52.972,0,0.0075],[1,3.02259,2.8,57,0,0.0075],[1,5.88259,2.8,66.998,0,0.008],[1,8.74259,2.8,70.998,0,0.0075],[1,11.60259,2.8,74,0,0.008],[1,14.46259,2.8,77,0,0.0075],[1,17.32259,2.8,81,0,0.0075],[1,20.18259,2.8,84,0,0.0075],[1,23.04259,2.8,88,0,0.005],[1,25.90259,2.8,57,1,0.0075],[1,28.76259,2.8,59.997,1,0.0075],[1,31.62259,2.8,63.998,1,0.008],[1,34.48259,2.8,66.998,1,0.0075],[1,37.34259,2.8,71,1,0.0075],[1,40.20259,2.8,74,1,0.0075],[1,43.06259,2.8,77,1,0.0075],[1,45.92259,2.8,81,1,0.005],[1,48.78259,2.8,84,1,0.0075]],upright:[[1,51.64259,2.2,30.956,0,0.0025],[1,53.90259,2.2,31.025,0,0.005],[1,56.16259,2.2,30.992,0,0.0025],[1,58.42259,2.2,31.077,1,0.005],[1,60.68259,2.2,31.07,1,0.005],[1,62.94259,2.2,31.072,1,0.005],[1,65.20259,2.1576,33.698,0,0.0025],[1,67.42018,2.185,33.683,0,0],[1,69.66522,1.993,33.752,1,0],[1,71.71819,1.9955,33.744,1,0.0025],[1,73.77365,1.978,33.758,1,0],[1,75.81166,2.2,38.03,0,0],[1,78.07166,2.2,38.063,0,0.005],[1,80.33166,2.2,38.061,0,0.0025],[1,82.59166,2.2,38.094,1,0.0025],[1,84.85166,2.2,38.075,1,0.0025],[1,87.11166,2.2,38.094,1,0.0025],[1,89.37166,2.195,40.994,0,0],[1,91.62667,2.195,40.978,0,0],[1,93.88168,2.1975,40.972,0,0.0025],[1,96.13918,2.1701,40.934,1,0.005],[1,98.36925,2.19,40.925,1,0.005],[1,100.61927,2.1327,40.933,1,0.005],[1,102.81193,2.2,45.025,0,0],[1,105.07193,2.2,44.972,0,0],[1,107.33193,2.2,44.955,0,0],[1,109.59193,2.2,45.016,1,0],[1,111.85193,2.2,45.005,1,0.0025],[1,114.11193,2.2,45.008,1,0.0025]],ride:[[1,116.37193,2.6,null,0,0.0025],[1,119.03193,2.6,null,0,0.0025],[1,121.69193,2.6,null,0,0.005],[1,124.35193,2.6,null,0,0.005],[1,127.01193,2.6,null,1,0],[1,129.67193,2.6,null,1,0],[1,132.33193,2.6,null,1,0.0025],[1,134.99193,2.6,null,1,0],[1,137.65193,2.6,null,2,0],[1,140.31193,2.6,null,2,0],[1,142.97193,2.6,null,2,0],[1,145.63193,2.6,null,2,0]],hat:[[1,148.29193,0.5,null,0,0],[1,148.85193,0.5,null,0,0],[1,149.41193,0.5,null,0,0],[1,149.97193,0.4975,null,0,0],[1,150.52943,0.4776,null,1,0],[1,151.06698,0.485,null,1,0.0025],[1,151.61202,0.4975,null,1,0],[1,152.16952,0.5,null,1,0]],kicksoft:[[1,152.72952,0.7,null,0,0],[1,153.48952,0.7,null,0,0],[1,154.24952,0.7,null,0,0],[1,155.00952,0.69,null,0,0],[1,155.75955,0.6975,null,1,0],[1,156.51705,0.6975,null,1,0],[1,157.27456,0.6975,null,1,0],[1,158.03206,0.6027,null,1,0],[1,158.69478,0.6776,null,2,0],[1,159.43234,0.6776,null,2,0],[1,160.16989,0.6776,null,2,0],[1,160.90744,0.6776,null,2,0]],tap:[[1,161.64499,0.6,null,0,0],[1,162.30499,0.6,null,0,0],[1,162.96499,0.6,null,0,0],[1,163.62499,0.6,null,0,0],[1,164.28499,0.5975,null,1,0.0025],[1,164.94249,0.6,null,1,0],[1,165.60249,0.6,null,1,0],[1,166.26249,0.58,null,1,0],[1,166.90254,0.5925,null,2,0],[1,167.55506,0.4104,null,2,0],[1,168.02549,0.358,null,2,0],[1,168.44354,0.5975,null,2,0],[1,169.10104,0.4478,null,3,0],[1,169.60889,0.5501,null,3,0],[1,170.219,0.6,null,3,0],[1,170.879,0.4354,null,3,0]],stir:[[1,171.37438,6,null,0,0],[1,177.43438,6,null,0,0],[1,183.49438,6,null,0,0],[1,189.55438,6,null,0,0]]},
+    trim: { piano: 1.45, upright: 2, vibes: 1.4, ride: 2.8, hat: 2.2, kicksoft: 1.1, tap: 4.5, stir: 0.9 } };
+  const LAY = { piano: [0.6, 0.86], vibes: [0.7], upright: [0.72], ride: [0.42, 0.72], hat: [0.8], kicksoft: [0.45, 0.75], tap: [0.35, 0.55, 0.8] }, LPF = { piano: 5, vibes: 4, upright: 2.6 };
+  const late = ms => new Promise(q => setTimeout(q, Math.max(0, ms), false));
+  // 받은 파일은 작아서(2.5MB) 그대로 두고, 푼 소리(53MB)는 안 쓸 때 버린다
+  function recFetch() {
+    if (REC.raw) return REC.raw;
+    REC.since = performance.now();
+    const c = window.AbortController ? new AbortController() : null, end = setTimeout(() => c && c.abort(), 60000);
+    const raw = REC.raw = Promise.all(['st.mp3', 'mo.mp3', 'room.wav'].map(n => fetch('audio/' + n, c ? { signal: c.signal } : {}).then(r => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.arrayBuffer(); })));
+    raw.then(() => clearTimeout(end), () => { clearTimeout(end); REC.raw = null; });   // 실패하면 다음에 다시 받는다
+    return raw;
+  }
+  const decode = (ac, b) => new Promise((ok, no) => { const p = ac.decodeAudioData(b.slice(0), ok, no); if (p && p.catch) p.catch(no); });
+  // 준비되면 true. 8초 안에 못 받거나 풀지 못하면 false
+  async function recReady(ac) {
+    if (REC.buf) return true;
+    const gen = REC.gen, end = performance.now() + 8000;
+    const raw = await Promise.race([recFetch().catch(() => false), late(Math.min(end, REC.since + 8000) - performance.now())]);
+    if (!raw || gen !== REC.gen) return false;   // 받는 사이 무대를 닫았거나 다른 장르로 갔으면 풀지 않는다(풀면 53MB가 남는다)
+    if (!REC.job) {
+      const job = REC.job = Promise.all(raw.map(b => decode(ac, b))).then(b => {
+        if (REC.job !== job) return false;
+        // 압축을 푸는 방식에 따라 앞이 조금 밀린다: 0.1초에 심어 둔 표시를 찾아 맞춘다
+        REC.lag = b.slice(0, 2).map(x => { const d = x.getChannelData(0), n = 0.16 * x.sampleRate | 0; let k = 0, top = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i]) > top) { top = Math.abs(d[i]); k = i; } return k / x.sampleRate - 0.1; });
+        REC.room = b[2]; REC.buf = b.slice(0, 2); return true;
+      }).catch(() => { if (REC.raw) REC.raw = null; return false; })   // 깨진 파일이면 다음에 다시 받는다
+        .then(v => { if (REC.job === job) REC.job = null; return v; });
+    }
+    return Promise.race([REC.job, late(end - performance.now())]);
+  }
+  function recDrop() { REC.gen++; REC.buf = REC.room = REC.job = null; }
+  // 사람이 치는 것처럼 박자와 세기를 아주 조금 흔들고, 브러시가 들어가는 곳에는 북을 쓰는 소리를 깐다
+  function human(A, seed) {
+    const r = rnd('human:' + seed), q = () => r() + r() - 1, out = [], br = [];
+    let drag = 0, k = 0;
+    for (const e of A.ev) {
+      if (e.lane === 'brush') br.push(e.t);
+      drag = 0.8 * drag + 0.2 * q();
+      const drum = e.part.startsWith('dr:'), bass = e.part === 'bass', lay = e.part === 'lead' ? 0.008 : e.part === 'comp' ? 0.005 : bass ? -0.002 : 0;
+      out.push({ ...e, t: Math.max(0, e.t + lay + (drum ? 0.0025 : bass ? 0.0035 : 0.006) * q() + 0.005 * drag), v: Math.min(1, Math.max(0.05, e.v * (1 + 0.12 * q()))) });
+    }
+    if (A.G.drums.stir) for (let t = A.t0, i = 0; t < A.end - 0.01; t += A.beat, i++) if (br.some(x => Math.abs(x - t) < A.beat * 2)) {
+      const d = A.beat * 1.5;
+      out.push({ t: Math.max(0, t - d * 0.45 + 0.004 * q()), i: 'stir', m: null, v: (i & 1 ? 1 : 0.66) * (1 + 0.1 * q()), d, o: r(), q: k++, part: 'dr:stir', role: 'stir' });
+    }
+    A.ev = out.sort((a, b) => a.t - b.t);
+    return A;
+  }
+  // 세기에 맞는 녹음 가운데 가장 가까운 음을 고르고, 비슷하게 가까운 것이 여럿이면 번갈아 쓴다
+  function sample(R, e) {
+    const cut = LAY[e.i] || [], top = Math.max(...R.map(o => o[4]));
+    let w = 0; while (w < top && e.v >= (cut[w] ?? 1)) w++;
+    const L = R.filter(o => o[4] === w);
+    if (e.m === null) return L[e.q % L.length];
+    const far = o => Math.abs(o[3] - e.m);
+    let near = Math.min(...L.map(far)), C = L.filter(o => far(o) < near + 0.3);
+    if (near > 2.5) {   // 이 세기에 가까운 음이 없으면 옆 세기에서 빌린다
+      const n2 = Math.min(...R.map(far));
+      if (n2 < near - 1) { const F = R.filter(o => far(o) < n2 + 0.3), b = Math.min(...F.map(o => Math.abs(o[4] - w))); near = n2; C = F.filter(o => Math.abs(o[4] - w) === b); }
+    }
+    if (C.length < 2) L.forEach(o => { if (!C.includes(o) && far(o) <= 2.5) C.push(o); });
+    return C[e.q % C.length];
+  }
+
   const relOf = I => (I ? I.rel : 0.5);
   // 이 편곡에 모자란 악기 소리와 그 길이(초). 쓰지 않을 꼬리는 담아 두지 않는다
   function needs(A) {
     const s = new Map();
+    if (A.G.real) return [];   // 모두 녹음이라 만들 소리가 없다
     for (const e of A.ev) {
       const k = keyOf(e), n = e.m === null ? 9 : (Math.max(0.05, e.d) + relOf(INST[e.i]) * 1.6) * 2 ** ((e.m - baseOf(e.m, e.q)) / 12) * 1.1 + 0.1;
       if (n > (s.get(k) || 0)) s.set(k, n);
@@ -1349,7 +1442,7 @@ const WBStage = (() => {
   }
   // 이 편곡에 안 쓰는 소리를 오래된 것부터 비워 most 바이트 아래로 줄인다 (휴대폰 메모리)
   function trim(A, most) {
-    const keep = new Set(A.ev.map(keyOf)), size = b => b.length * b.numberOfChannels * 4;
+    const keep = new Set(A.G.real ? [] : A.ev.map(keyOf)), size = b => b.length * b.numberOfChannels * 4;
     if (A.G.bed) keep.add(A.G.bed.i);
     let sum = 0;
     for (const b of store.values()) sum += size(b);
@@ -1423,8 +1516,9 @@ const WBStage = (() => {
   function band(ctx, dest, A, at, from) {
     const G = A.G, bus = ctx.createGain(), ch = {}, live = new Set();
     bus.connect(dest);
-    const rev = ctx.createConvolver(), wet = ctx.createGain();
-    rev.buffer = hall(ctx, G.rev); wet.gain.value = G.wet; rev.connect(wet); wet.connect(bus);
+    if (G.tone) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = G.tone; f.Q.value = 0.3; bus.disconnect(); bus.connect(f); f.connect(dest); }
+    const bufs = REC.buf, lag = REC.lag, rev = ctx.createConvolver(), wet = ctx.createGain();
+    rev.buffer = G.real ? REC.room : hall(ctx, G.rev); wet.gain.value = G.wet; rev.connect(wet); wet.connect(bus);
     let echo = null;
     if (G.echo) {
       echo = ctx.createDelay(2); echo.delayTime.value = G.echo[0] * A.beat;
@@ -1437,13 +1531,37 @@ const WBStage = (() => {
       const p = name === 'mine' ? { g: 0.3, p: 0, r: 0.5 } : name.startsWith('dr:') ? { r: 0.1, ...(G.drums[name.slice(3)] || (name === 'dr:hit' ? { g: G.hit === 'jing' ? 0.34 : G.hit === 'triangle' ? 0.12 : 0.2, r: 0.3 } : { g: 0.4 })) } : G.parts[name];
       const g = ctx.createGain(); g.gain.value = p.g * (name.startsWith('dr:') ? G.dk || 1 : 1);
       let o = g;
-      if (ctx.createStereoPanner && p.p) { o = ctx.createStereoPanner(); o.pan.value = p.p; g.connect(o); }
+      if (G.real && p.f) { o = ctx.createBiquadFilter(); o.type = 'lowpass'; o.frequency.value = p.f; o.Q.value = 0.4; g.connect(o); }   // 북채 끝의 날카로운 소리를 눌러 준다
+      if (ctx.createStereoPanner && p.p) { const s = ctx.createStereoPanner(); s.pan.value = p.p; o.connect(s); o = s; }
       o.connect(p.d ? duck : bus);
       if (p.r) { const s = ctx.createGain(); s.gain.value = p.r; o.connect(s); s.connect(rev); }
       if (p.e && echo) o.connect(echo);
       return ch[name] = g;
     }
+    const tie = (src, g) => { live.add(src); src.onended = () => { live.delete(src); try { g.disconnect(); } catch (_) {} }; };
+    // 브러시로 북을 쓰는 소리: 긴 녹음에서 한 토막을 꺼내 손놀림처럼 키웠다 줄인다
+    function swish(e, R) {
+      const o = R[e.q % R.length], t = Math.max(ctx.currentTime, at + e.t - from), src = ctx.createBufferSource(), g = ctx.createGain(), n = 24, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1), y = x < 0.45 ? x / 0.45 : (1 - x) / 0.55; c[i] = e.v * REC.trim.stir * Math.sin(Math.PI / 2 * y) ** 1.6; }
+      src.buffer = bufs[o[0]]; g.gain.setValueAtTime(0, 0); g.gain.setValueCurveAtTime(c, t, e.d); src.connect(g); g.connect(channel(e.part));
+      src.start(t, o[1] + lag[o[0]] + e.o * (o[2] - e.d), e.d); tie(src, g);
+    }
+    function real(e, R) {
+      if (e.i === 'stir') return swish(e, R);
+      const o = sample(R, e), t = at + e.t - from, src = ctx.createBufferSource(), g = ctx.createGain(), rate = e.m === null ? 1 : 2 ** ((e.m - o[3]) / 12), v = e.v * REC.trim[e.i], skip = Math.max(0, o[5] - 0.004);
+      let end = t + o[2] / rate, last = src;
+      src.buffer = bufs[o[0]]; src.playbackRate.value = rate;
+      g.gain.setValueAtTime(skip ? 0 : v, t); if (skip) g.gain.linearRampToValueAtTime(v, t + 0.002);
+      if (e.m !== null) {
+        const I = INST[e.i], fc = I.vt * 2 * LPF[e.i] * (0.5 + 1.9 * e.v * e.v) * 2 ** ((e.m - 60) / 30), rel = relOf(I), off = t + Math.max(0.05, e.d);
+        if (fc < 15000) { last = ctx.createBiquadFilter(); last.type = 'lowpass'; last.frequency.value = fc; last.Q.value = 0.4; src.connect(last); }
+        if (off < end) { g.gain.setValueAtTime(v, off); g.gain.setTargetAtTime(0, off, rel / 3); end = Math.min(end, off + rel * 1.6); }
+      }
+      last.connect(g); g.connect(channel(e.part));
+      src.start(t, o[1] + skip + lag[o[0]], o[2] - skip); src.stop(end); tie(src, g);
+    }
     function play(e) {
+      if (G.real) { const R = REC.man[e.i]; if (R) real(e, R); return; }
       const t = at + e.t - from, I = INST[e.i], src = ctx.createBufferSource(), g = ctx.createGain(), buf = store.get(keyOf(e));
       if (!buf) return;
       src.buffer = buf;
@@ -1474,7 +1592,7 @@ const WBStage = (() => {
       if (G.pump && e.lane === 'kick4') { duck.gain.setValueAtTime(0.28, t); duck.gain.linearRampToValueAtTime(1, t + A.beat * 0.62); }
     }
     let i = 0;
-    while (i < A.ev.length && A.ev[i].t < from) i++;
+    while (i < A.ev.length && A.ev[i].t < from - 0.03) i++;   // 첫 박은 사람처럼 조금 먼저 들어오기도 한다
     if (G.bed) {
       const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = store.get(G.bed.i); s.loop = true;
       g.gain.setValueAtTime(G.bed.g, at); g.gain.setValueAtTime(G.bed.g, at + Math.max(0, A.end - from)); g.gain.linearRampToValueAtTime(0, at + Math.max(0.1, A.dur - from));
@@ -1747,7 +1865,7 @@ const WBStage = (() => {
     O.ac.removeEventListener('statechange', icon);
     wake(O.ac);
     // 전화 메모리를 붙들고 있지 않게, 마지막에 듣던 장르의 악기만 남긴다
-    fire();
+    fire(); recDrop();
     if (A) trim(A, 0);
     const m = M; if (cur) cur.stop(O.ac.currentTime, 0.15);
     setTimeout(() => { try { m.out.disconnect(); } catch (_) {} }, 400);
@@ -1766,8 +1884,10 @@ const WBStage = (() => {
     if (stopped()) resume();
     $('stage-end').classList.add('hidden');
     try {
-      const B = arrange(O.song, gid, !full), list = needs(B);
-      hall(O.ac, B.G.rev);
+      const rec = !!REAL[gid] && await recReady(O.ac);
+      if (my !== token) return;
+      const B = arrange(O.song, gid, !full, rec), list = needs(B);
+      if (!rec) hall(O.ac, B.G.rev);
       if (!await gather(O.ac, list, () => my === token)) return;
       const when = O.ac.currentTime + 0.14;
       // 어느 장르든 한 칸에 같은 두 음이 들어 있다 — 지금 치던 칸이 든 마디의 첫머리로 옮겨 간다
@@ -1775,9 +1895,10 @@ const WBStage = (() => {
       const f = k < 0 ? 0 : B.t0 + Math.floor(Math.min(k, B.N - 1) / cpb) * cpb * B.cd;
       const next = band(O.ac, M.inp, B, when, f);   // 새 악단이 다 갖춰진 뒤에야 듣던 악단을 멈춘다
       if (cur) cur.stop(when - 0.05, 0.12);
+      if (!rec) recDrop();
       A = B; barDur = A.G.bb * A.beat; busy = false; ended = false; kept[O.song.seed] = gid;
       from = f; at = when; cur = next; cur.feed(O.ac.currentTime + 0.5);
-      trim(A, 64 << 20);                     // 갈아입은 뒤에 비워야 실패했을 때 듣던 곡으로 돌아갈 수 있다
+      trim(A, A.G.real ? 8 << 20 : 64 << 20);   // 녹음만 55MB다. 갈아입은 뒤에 비워야 실패했을 때 듣던 곡으로 돌아갈 수 있다
       prepare(); chips();
       if (document.hidden) pause();          // 준비하는 사이 다른 앱으로 갔으면 울리지 않고 기다린다
     } catch (e) {                            // 악기를 못 만들면(메모리 부족 따위) 듣던 곡으로 돌아가고, 없으면 닫는다
@@ -2182,7 +2303,7 @@ const WBStage = (() => {
   // ---------- 다국어 ----------
   const I18N = {
     en: { name: 'English',
-      stLen: "Length", stShort: "Short", stFull: "Full", stFlight: "My flight", stMine: "My performance · RUN {r}", stNotes: "You rang {n} notes", stAgain: "↻ Play again", g_waltz: "Music box", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Korean folk", g_cinema: "Orchestra",
+      stLen: "Length", stShort: "Short", stFull: "Full", stFlight: "My flight", stMine: "My performance · RUN {r}", stNotes: "You rang {n} notes", stAgain: "↻ Play again", g_waltz: "Waltz", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Korean folk", g_cinema: "Orchestra",
       book: "Songbook", bookToday: "Today", bookHint: "Ring the ◯ notes to punch holes in the paper. Half a verse puts it in your book.", insNext: "Verses in the book open new sounds.", bookMore: "Show more", verseLine: "♪ Verse {r}: {n}/{m}", verseDone: "♪ Verse {r} is in your songbook! {n}/{m}", insOpen: "♪ New sound: {s} — pick it in the songbook", howChord: "♪♪♪ Ring three coloured markers or ◯ notes in a row for a CHORD: it charges your energy.", ins_box: "Music box", ins_harp: "Harp", ins_marimba: "Marimba", ins_bell: "Bell", ins_glass: "Glass",
       askTitle: 'Play with the music on?', askSub: 'In this game you play the tune: every gap rings a string.', askYes: '♪ Start with music', askNo: 'Start without sound', drainHold: 'Battery empty: let go of boost and brake', drainWait: 'Charging…',
       howto: 'Hold to rise, release to fall. 🔴 A lowered red damper is a crash — brake and slip past while it\'s lifted.<br>A = brake · D = boost · P = pause (mobile: right half = rise, top left = boost, bottom left = brake).<br>♪ Every gap is a string — fly through a marker to ring it: ● centre = octave (safe, holds your chain) · ◆ fifth · ■ double octave · ★ gold (RUN 3). Markers nearer the wall score more and build your chain; missing them all costs chain.<br>◯ A circled marker is a note of today\'s tune — ring them all to play the whole melody.<br>×5 RINGING: strings ring longer · ×10 SYMPATHY: rung strings ring again on the beat, and you survive one crash, paid for in chain.<br><b>Three runs a day; your daily score is the sum of your best on each. Everyone in the world gets the same three courses and the same tune.</b>',
@@ -2213,7 +2334,7 @@ const WBStage = (() => {
       privacy: 'Privacy', privacyClose: 'Close',
       privacyText: 'No account, no tracking, no ads. The only thing that reaches our server is the name you type when you submit a score, along with that score and the date — it is public on the leaderboard. Your device holds an anonymous ID so that only you can improve your own entry, plus your settings and best scores, all in local storage. Clear your browser data and all of it is gone.' },
     ko: { name: '한국어',
-      stLen: "길이", stShort: "짧게", stFull: "전체", stFlight: "내 비행", stMine: "내 연주 · RUN {r}", stNotes: "내가 울린 음 {n}개", stAgain: "↻ 다시 듣기", g_waltz: "오르골 왈츠", g_jazz: "재즈", g_bossa: "보사노바", g_lofi: "로파이", g_dance: "댄스", g_rock: "록", g_gugak: "국악", g_cinema: "오케스트라",
+      stLen: "길이", stShort: "짧게", stFull: "전체", stFlight: "내 비행", stMine: "내 연주 · RUN {r}", stNotes: "내가 울린 음 {n}개", stAgain: "↻ 다시 듣기", g_waltz: "왈츠", g_jazz: "재즈", g_bossa: "보사노바", g_lofi: "로파이", g_dance: "댄스", g_rock: "록", g_gugak: "국악", g_cinema: "오케스트라",
       book: "곡집", bookToday: "오늘", bookHint: "◯ 음을 울리면 종이에 구멍이 뚫려요. 한 절의 절반을 채우면 곡집에 들어갑니다.", insNext: "모은 절이 늘면 새 음색이 열려요.", bookMore: "더 보기", verseLine: "♪ {r}절 {n}/{m}", verseDone: "♪ {r}절이 곡집에 들어갔어요! {n}/{m}", insOpen: "♪ 새 음색: {s} — 곡집에서 고르세요", howChord: "♪♪♪ 색 있는 표식이나 ◯ 음을 세 번 이어 울리면 화음이 터지고 에너지가 찹니다.", ins_box: "오르골", ins_harp: "하프", ins_marimba: "마림바", ins_bell: "종", ins_glass: "유리",
       askTitle: '음악을 켜고 시작할까요?', askSub: '통로를 지날 때마다 줄이 울려, 내가 곡을 연주하는 게임이에요.', askYes: '♪ 음악 켜고 시작', askNo: '소리 없이 시작', drainHold: '에너지 방전: 가속·감속에서 손을 떼세요', drainWait: '충전 중…',
       howto: '누르고 있으면 상승, 떼면 하강. 🔴 내려온 붉은 댐퍼에 닿으면 충돌 — 감속해서 댐퍼가 들린 틈에 지나가세요.<br>A=감속 · D=가속 · P=일시정지 (모바일: 화면 오른쪽=상승 · 왼쪽 위=가속 · 왼쪽 아래=감속).<br>♪ 통로마다 줄이 걸려 있고, 표식을 지나면 줄이 울립니다. ● 가운데=옥타브 (안전, 체인 유지) · ◆ 5도 · ■ 두 옥타브 · ★ 골드 (RUN 3). 벽에 가까운 표식일수록 점수가 크고 체인이 쌓이며, 아무 표식도 못 울리면 체인이 깎입니다.<br>◯ 고리를 두른 표식은 오늘의 곡의 음입니다 — 전부 울리면 멜로디 전체가 연주됩니다.<br>×5 RINGING: 줄이 더 오래 울립니다 · ×10 SYMPATHY: 울린 줄이 박자마다 다시 울리고, 체인을 치르고 한 번은 부딪혀도 살아납니다.<br><b>하루 세 코스, 오늘 점수는 코스별 최고점의 합입니다. 전 세계가 똑같은 세 코스, 똑같은 곡을 달립니다.</b>',
@@ -2244,7 +2365,7 @@ const WBStage = (() => {
       privacy: '개인정보', privacyClose: '닫기',
       privacyText: '계정도, 추적도, 광고도 없습니다. 서버로 전송되는 것은 점수를 등록할 때 직접 입력한 이름과 그 점수·날짜뿐이며, 리더보드에 공개됩니다. 기기에는 본인만 자기 기록을 갱신할 수 있도록 익명 식별자가 저장되고, 설정과 최고 기록도 로컬에 남습니다. 브라우저 데이터를 지우면 전부 사라집니다.' },
     ja: { name: '日本語',
-      stLen: "長さ", stShort: "短め", stFull: "全曲", stFlight: "わたしの飛行", stMine: "わたしの演奏 · RUN {r}", stNotes: "鳴らした音 {n}個", stAgain: "↻ もう一度聴く", g_waltz: "オルゴール", g_jazz: "ジャズ", g_bossa: "ボサノバ", g_lofi: "ローファイ", g_dance: "ダンス", g_rock: "ロック", g_gugak: "韓国伝統", g_cinema: "オーケストラ",
+      stLen: "長さ", stShort: "短め", stFull: "全曲", stFlight: "わたしの飛行", stMine: "わたしの演奏 · RUN {r}", stNotes: "鳴らした音 {n}個", stAgain: "↻ もう一度聴く", g_waltz: "ワルツ", g_jazz: "ジャズ", g_bossa: "ボサノバ", g_lofi: "ローファイ", g_dance: "ダンス", g_rock: "ロック", g_gugak: "韓国伝統", g_cinema: "オーケストラ",
       book: "曲集", bookToday: "今日", bookHint: "◯の音を鳴らすと紙に穴があきます。1番の半分をうめると曲集に入ります。", insNext: "集めた番が増えると新しい音色が開きます。", bookMore: "もっと見る", verseLine: "♪ {r}番 {n}/{m}", verseDone: "♪ {r}番が曲集に入りました！ {n}/{m}", insOpen: "♪ 新しい音色: {s} — 曲集で選べます", howChord: "♪♪♪ 色のついた印か◯の音を3回続けて鳴らすと和音になり、エネルギーがたまります。", ins_box: "オルゴール", ins_harp: "ハープ", ins_marimba: "マリンバ", ins_bell: "鐘", ins_glass: "グラス",
       askTitle: '音楽をつけて始めますか？', askSub: '通路を抜けるたびに弦が鳴り、自分で曲を奏でるゲームです。', askYes: '♪ 音楽ありで開始', askNo: '音なしで開始', drainHold: 'エネルギー切れ：加速・減速を離して', drainWait: '充電中…',
       howto: '押すと上昇、離すと下降。🔴 下りた赤いダンパーに触れると衝突 — ブレーキで待って、上がった隙に抜けよう。<br>A=減速 · D=加速 · P=一時停止（モバイル: 右半分=上昇・左上=加速・左下=減速）。<br>♪ 通路はどれも弦。目印を通ると弦が鳴る: ● 中央=オクターブ（安全・チェーン維持） · ◆ 5度 · ■ 2オクターブ · ★ ゴールド（RUN 3）。壁に近い目印ほど高得点でチェーンが伸び、どれも鳴らせないとチェーンが減る。<br>◯ 輪の付いた目印は今日の曲の音 — 全部鳴らせばメロディーが完成。<br>×5 RINGING: 弦が長く響く · ×10 SYMPATHY: 鳴らした弦が拍ごとにまた響き、チェーンと引き換えに1回だけ衝突に耐えられる。<br><b>1日3ラン、各ランのベストの合計が今日のスコア。世界中が同じ3コース・同じ曲に挑む。</b>',
@@ -2275,7 +2396,7 @@ const WBStage = (() => {
       privacy: 'プライバシー', privacyClose: '閉じる',
       privacyText: 'アカウント不要、トラッキングなし、広告なし。サーバーに届くのは、スコアを登録するときに入力した名前と、そのスコア・日付だけで、ランキングで公開されます。自分の記録を自分だけが更新できるよう、端末には匿名IDが保存され、設定とベストスコアもあわせてすべてローカルストレージに残ります。ブラウザのデータを消せば、すべて消えます。' },
     zh: { name: '中文',
-      stLen: "时长", stShort: "精简", stFull: "完整", stFlight: "我的飞行", stMine: "我的演奏 · RUN {r}", stNotes: "你敲响了{n}个音", stAgain: "↻ 再听一次", g_waltz: "八音盒", g_jazz: "爵士", g_bossa: "波萨诺瓦", g_lofi: "Lo-fi", g_dance: "舞曲", g_rock: "摇滚", g_gugak: "韩国国乐", g_cinema: "管弦乐",
+      stLen: "时长", stShort: "精简", stFull: "完整", stFlight: "我的飞行", stMine: "我的演奏 · RUN {r}", stNotes: "你敲响了{n}个音", stAgain: "↻ 再听一次", g_waltz: "华尔兹", g_jazz: "爵士", g_bossa: "波萨诺瓦", g_lofi: "Lo-fi", g_dance: "舞曲", g_rock: "摇滚", g_gugak: "韩国国乐", g_cinema: "管弦乐",
       book: "曲集", bookToday: "今天", bookHint: "敲响◯音符，纸上就会打出一个孔。填满一段的一半，就会收进曲集。", insNext: "收集的段数越多，解锁的音色越多。", bookMore: "显示更多", verseLine: "♪ 第{r}段 {n}/{m}", verseDone: "♪ 第{r}段已收进曲集！ {n}/{m}", insOpen: "♪ 新音色：{s} — 在曲集中选择", howChord: "♪♪♪ 连续敲响三个彩色标记或◯音符会形成和弦，并补充能量。", ins_box: "八音盒", ins_harp: "竖琴", ins_marimba: "马林巴", ins_bell: "钟", ins_glass: "玻璃",
       askTitle: '要打开音乐开始吗？', askSub: '每穿过一个缺口就会拨响一根弦，由你来演奏乐曲。', askYes: '♪ 打开音乐开始', askNo: '静音开始', drainHold: '能量耗尽：请松开加速和减速', drainWait: '充电中…',
       howto: '按住上升，松开下降。🔴 碰到落下的红色制音器就会撞毁 — 用刹车等它抬起再穿过。<br>A=刹车 · D=加速 · P=暂停（手机: 右半边=上升·左上=加速·左下=刹车）。<br>♪ 每个通道都是一根弦，穿过标记就能拨响它: ● 中央=八度（安全，保住连击） · ◆ 五度 · ■ 双八度 · ★ 金色（RUN 3）。越靠近墙壁的标记分数越高，还能累积连击；一个都没拨响会扣连击。<br>◯ 带圆圈的标记是今日之曲的音符 — 全部拨响就能奏出整段旋律。<br>×5 RINGING: 琴弦余音更长 · ×10 SYMPATHY: 拨响的弦会随节拍再次鸣响，还能用连击抵挡一次撞击。<br><b>每天三局，每局最高分之和就是今日总分。全世界玩的是同样的三条赛道、同一首曲子。</b>',
@@ -2306,7 +2427,7 @@ const WBStage = (() => {
       privacy: '隐私', privacyClose: '关闭',
       privacyText: '无需账号，没有追踪，没有广告。唯一会发送到我们服务器的，是你提交成绩时输入的名字，以及该分数和日期——它们会公开显示在排行榜上。你的设备会保存一个匿名ID，确保只有你能更新自己的记录；你的设置和最佳成绩也一样，全部保存在本地存储中。清除浏览器数据后，这些都会消失。' },
     es: { name: 'Español',
-      stLen: "Duración", stShort: "Corta", stFull: "Entera", stFlight: "Mi vuelo", stMine: "Mi interpretación · RUN {r}", stNotes: "Hiciste sonar {n} notas", stAgain: "↻ Escuchar otra vez", g_waltz: "Caja de música", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Folk coreano", g_cinema: "Orquesta",
+      stLen: "Duración", stShort: "Corta", stFull: "Entera", stFlight: "Mi vuelo", stMine: "Mi interpretación · RUN {r}", stNotes: "Hiciste sonar {n} notas", stAgain: "↻ Escuchar otra vez", g_waltz: "Vals", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Folk coreano", g_cinema: "Orquesta",
       book: "Cancionero", bookToday: "Hoy", bookHint: "Haz sonar las notas ◯ para perforar el papel. Con media estrofa, entra en tu cancionero.", insNext: "Las estrofas reunidas abren sonidos nuevos.", bookMore: "Ver más", verseLine: "♪ Estrofa {r}: {n}/{m}", verseDone: "♪ ¡La estrofa {r} ya está en tu cancionero! {n}/{m}", insOpen: "♪ Sonido nuevo: {s} — elígelo en el cancionero", howChord: "♪♪♪ Haz sonar tres marcas de color o notas ◯ seguidas y formarás un ACORDE que recarga energía.", ins_box: "Caja de música", ins_harp: "Arpa", ins_marimba: "Marimba", ins_bell: "Campana", ins_glass: "Cristal",
       askTitle: '¿Jugar con música?', askSub: 'Aquí la melodía la tocas tú: cada hueco hace sonar una cuerda.', askYes: '♪ Empezar con música', askNo: 'Empezar sin sonido', drainHold: 'Sin energía: suelta turbo y freno', drainWait: 'Cargando…',
       howto: 'Mantén pulsado para subir, suelta para bajar. 🔴 Un apagador rojo bajado es un choque: frena y pasa cuando esté levantado.<br>A = frenar · D = acelerar · P = pausa (móvil: derecha = subir, izq arriba = turbo, izq abajo = freno).<br>♪ Cada hueco es una cuerda: pasa por una marca para hacerla sonar. ● centro = octava (segura, mantiene tu cadena) · ◆ quinta · ■ doble octava · ★ oro (RUN 3). Cuanto más cerca del muro, más puntos y más cadena; si no tocas ninguna, pierdes cadena.<br>◯ Una marca con anillo es una nota de la melodía de hoy: tócalas todas para oírla entera.<br>×5 RINGING: las cuerdas suenan más tiempo · ×10 SYMPATHY: las cuerdas tocadas vuelven a sonar al ritmo y aguantas un choque a cambio de cadena.<br><b>Tres partidas al día; tu puntuación diaria es la suma de tu mejor marca en cada una. Todo el mundo tiene los mismos tres recorridos y la misma melodía.</b>',
@@ -2337,7 +2458,7 @@ const WBStage = (() => {
       privacy: 'Privacidad', privacyClose: 'Cerrar',
       privacyText: 'Sin cuenta, sin rastreo, sin anuncios. Lo único que llega a nuestro servidor es el nombre que escribes al enviar una puntuación, junto con esa puntuación y la fecha; es público en el ranking. Tu dispositivo guarda un ID anónimo para que solo tú puedas mejorar tu propia entrada, además de tus ajustes y mejores puntuaciones, todo en el almacenamiento local. Borra los datos del navegador y todo desaparece.' },
     pt: { name: 'Português',
-      stLen: "Duração", stShort: "Curta", stFull: "Inteira", stFlight: "Meu voo", stMine: "Minha música · RUN {r}", stNotes: "Você tocou {n} notas", stAgain: "↻ Ouvir de novo", g_waltz: "Caixinha de música", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Folk coreano", g_cinema: "Orquestra",
+      stLen: "Duração", stShort: "Curta", stFull: "Inteira", stFlight: "Meu voo", stMine: "Minha música · RUN {r}", stNotes: "Você tocou {n} notas", stAgain: "↻ Ouvir de novo", g_waltz: "Valsa", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Folk coreano", g_cinema: "Orquestra",
       book: "Cancioneiro", bookToday: "Hoje", bookHint: "Toque as notas ◯ para furar o papel. Com meia estrofe, ela entra no cancioneiro.", insNext: "As estrofes reunidas abrem sons novos.", bookMore: "Ver mais", verseLine: "♪ Estrofe {r}: {n}/{m}", verseDone: "♪ A estrofe {r} entrou no cancioneiro! {n}/{m}", insOpen: "♪ Som novo: {s} — escolha no cancioneiro", howChord: "♪♪♪ Toque três marcas coloridas ou notas ◯ seguidas para formar um ACORDE que recarrega a energia.", ins_box: "Caixa de música", ins_harp: "Harpa", ins_marimba: "Marimba", ins_bell: "Sino", ins_glass: "Vidro",
       askTitle: 'Jogar com música?', askSub: 'Aqui quem toca a melodia é você: cada vão faz soar uma corda.', askYes: '♪ Começar com música', askNo: 'Começar sem som', drainHold: 'Sem energia: solte turbo e freio', drainWait: 'Carregando…',
       howto: 'Segure para subir, solte para descer. 🔴 Um abafador vermelho abaixado é uma colisão: freie e passe quando ele estiver levantado.<br>A = frear · D = acelerar · P = pausa (celular: direita = subir, esq cima = turbo, esq baixo = freio).<br>♪ Cada abertura é uma corda: passe por uma marca para fazê-la soar. ● centro = oitava (segura, mantém sua sequência) · ◆ quinta · ■ oitava dupla · ★ ouro (RUN 3). Quanto mais perto do muro, mais pontos e mais sequência; se não tocar nenhuma, perde sequência.<br>◯ Uma marca com anel é uma nota da melodia de hoje: toque todas para ouvi-la inteira.<br>×5 RINGING: as cordas soam por mais tempo · ×10 SYMPATHY: as cordas tocadas voltam a soar no ritmo e você aguenta uma colisão, pagando com sequência.<br><b>Três partidas por dia; sua pontuação diária é a soma do seu melhor em cada uma. O mundo inteiro tem os mesmos três percursos e a mesma melodia.</b>',
@@ -2368,7 +2489,7 @@ const WBStage = (() => {
       privacy: 'Privacidade', privacyClose: 'Fechar',
       privacyText: 'Sem conta, sem rastreamento, sem anúncios. A única coisa que chega ao nosso servidor é o nome que você digita ao enviar uma pontuação, junto com essa pontuação e a data — ele fica público no ranking. Seu dispositivo guarda um ID anônimo para que só você possa melhorar o seu próprio registro, além das suas configurações e melhores pontuações, tudo no armazenamento local. Apague os dados do navegador e tudo isso some.' },
     fr: { name: 'Français',
-      stLen: "Durée", stShort: "Court", stFull: "Entier", stFlight: "Mon vol", stMine: "Mon morceau · RUN {r}", stNotes: "Vous avez joué {n} notes", stAgain: "↻ Réécouter", g_waltz: "Boîte à musique", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Folk coréen", g_cinema: "Orchestre",
+      stLen: "Durée", stShort: "Court", stFull: "Entier", stFlight: "Mon vol", stMine: "Mon morceau · RUN {r}", stNotes: "Vous avez joué {n} notes", stAgain: "↻ Réécouter", g_waltz: "Valse", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Folk coréen", g_cinema: "Orchestre",
       book: "Recueil", bookToday: "Aujourd’hui", bookHint: "Faites sonner les notes ◯ pour percer le papier. Un demi-couplet suffit pour entrer dans le recueil.", insNext: "Les couplets réunis ouvrent de nouveaux sons.", bookMore: "Voir plus", verseLine: "♪ Couplet {r} : {n}/{m}", verseDone: "♪ Le couplet {r} est dans votre recueil ! {n}/{m}", insOpen: "♪ Nouveau son : {s} — à choisir dans le recueil", howChord: "♪♪♪ Trois repères colorés ou notes ◯ de suite forment un ACCORD qui recharge l’énergie.", ins_box: "Boîte à musique", ins_harp: "Harpe", ins_marimba: "Marimba", ins_bell: "Cloche", ins_glass: "Verre",
       askTitle: 'Jouer avec la musique ?', askSub: 'Ici, c\'est vous qui jouez l\'air : chaque passage fait sonner une corde.', askYes: '♪ Commencer en musique', askNo: 'Commencer sans le son', drainHold: 'Plus d\'énergie : lâchez turbo et frein', drainWait: 'Recharge…',
       howto: 'Maintenez pour monter, relâchez pour descendre. 🔴 Un étouffoir rouge abaissé, c\'est le crash : freinez et passez quand il est levé.<br>A = frein · D = boost · P = pause (mobile : droite = monter, gauche haut = boost, gauche bas = frein).<br>♪ Chaque passage est une corde : traversez un repère pour la faire sonner. ● centre = octave (sûr, garde votre chaîne) · ◆ quinte · ■ double octave · ★ or (RUN 3). Plus le repère est près du mur, plus il rapporte et allonge la chaîne ; n\'en toucher aucun coûte de la chaîne.<br>◯ Un repère cerclé est une note de la mélodie du jour : faites-les tous sonner pour la jouer en entier.<br>×5 RINGING : les cordes résonnent plus longtemps · ×10 SYMPATHY : les cordes jouées résonnent à nouveau sur le temps, et vous survivez à un choc, payé en chaîne.<br><b>Trois manches par jour ; votre score du jour est la somme de votre meilleur score sur chaque manche. Le monde entier a les trois mêmes parcours et la même mélodie.</b>',
@@ -2399,7 +2520,7 @@ const WBStage = (() => {
       privacy: 'Confidentialité', privacyClose: 'Fermer',
       privacyText: 'Pas de compte, pas de pistage, pas de publicité. La seule chose qui atteint notre serveur est le nom que vous saisissez en envoyant un score, avec ce score et la date — il est public dans le classement. Votre appareil conserve un identifiant anonyme pour que vous seul puissiez améliorer votre propre entrée, ainsi que vos réglages et meilleurs scores, le tout en stockage local. Effacez les données du navigateur et tout disparaît.' },
     de: { name: 'Deutsch',
-      stLen: "Länge", stShort: "Kurz", stFull: "Ganz", stFlight: "Mein Flug", stMine: "Mein Stück · RUN {r}", stNotes: "{n} Töne von dir", stAgain: "↻ Noch einmal", g_waltz: "Spieluhr", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Koreanischer Folk", g_cinema: "Orchester",
+      stLen: "Länge", stShort: "Kurz", stFull: "Ganz", stFlight: "Mein Flug", stMine: "Mein Stück · RUN {r}", stNotes: "{n} Töne von dir", stAgain: "↻ Noch einmal", g_waltz: "Walzer", g_jazz: "Jazz", g_bossa: "Bossa nova", g_lofi: "Lo-fi", g_dance: "Dance", g_rock: "Rock", g_gugak: "Koreanischer Folk", g_cinema: "Orchester",
       book: "Liederbuch", bookToday: "Heute", bookHint: "Bring die ◯-Töne zum Klingen und stanz Löcher ins Papier. Eine halbe Strophe kommt ins Buch.", insNext: "Gesammelte Strophen öffnen neue Klänge.", bookMore: "Mehr zeigen", verseLine: "♪ Strophe {r}: {n}/{m}", verseDone: "♪ Strophe {r} ist im Liederbuch! {n}/{m}", insOpen: "♪ Neuer Klang: {s} — im Liederbuch wählen", howChord: "♪♪♪ Drei farbige Marken oder ◯-Töne in Folge ergeben einen AKKORD und laden Energie auf.", ins_box: "Spieldose", ins_harp: "Harfe", ins_marimba: "Marimba", ins_bell: "Glocke", ins_glass: "Glas",
       askTitle: 'Mit Musik spielen?', askSub: 'Hier spielst du die Melodie: Jede Lücke lässt eine Saite klingen.', askYes: '♪ Mit Musik starten', askNo: 'Ohne Ton starten', drainHold: 'Energie leer: Boost und Bremse loslassen', drainWait: 'Lädt…',
       howto: 'Halten zum Steigen, loslassen zum Sinken. 🔴 Ein gesenkter roter Dämpfer ist ein Crash — bremsen und vorbei, solange er oben ist.<br>A = Bremse · D = Boost · P = Pause (mobil: rechts = steigen, links oben = Boost, links unten = Bremse).<br>♪ Jede Öffnung ist eine Saite: Flieg durch eine Markierung, um sie klingen zu lassen. ● Mitte = Oktave (sicher, hält deine Kette) · ◆ Quinte · ■ Doppeloktave · ★ Gold (RUN 3). Je näher an der Wand, desto mehr Punkte und Kette; triffst du keine, kostet das Kette.<br>◯ Eine umkreiste Markierung ist ein Ton der heutigen Melodie — lass alle klingen, um sie ganz zu spielen.<br>×5 RINGING: Saiten klingen länger · ×10 SYMPATHY: angeschlagene Saiten klingen im Takt erneut, und du überstehst einen Crash, bezahlt mit Kette.<br><b>Drei Läufe pro Tag; deine Tageswertung ist die Summe deiner Bestwerte aus jedem Lauf. Die ganze Welt hat dieselben drei Kurse und dieselbe Melodie.</b>',
@@ -2430,7 +2551,7 @@ const WBStage = (() => {
       privacy: 'Datenschutz', privacyClose: 'Schließen',
       privacyText: 'Kein Konto, kein Tracking, keine Werbung. Unseren Server erreicht nur der Name, den du beim Einreichen eines Scores eingibst, zusammen mit diesem Score und dem Datum — er ist in der Rangliste öffentlich. Dein Gerät speichert eine anonyme ID, damit nur du deinen eigenen Eintrag verbessern kannst, dazu deine Einstellungen und Bestwerte, alles im lokalen Speicher. Lösche deine Browserdaten, und alles ist weg.' },
     ru: { name: 'Русский',
-      stLen: "Длительность", stShort: "Кратко", stFull: "Целиком", stFlight: "Мой полёт", stMine: "Моя мелодия · RUN {r}", stNotes: "Сыграно нот: {n}", stAgain: "↻ Ещё раз", g_waltz: "Шкатулка", g_jazz: "Джаз", g_bossa: "Босанова", g_lofi: "Лоу-фай", g_dance: "Танцы", g_rock: "Рок", g_gugak: "Корейский фолк", g_cinema: "Оркестр",
+      stLen: "Длительность", stShort: "Кратко", stFull: "Целиком", stFlight: "Мой полёт", stMine: "Моя мелодия · RUN {r}", stNotes: "Сыграно нот: {n}", stAgain: "↻ Ещё раз", g_waltz: "Вальс", g_jazz: "Джаз", g_bossa: "Босанова", g_lofi: "Лоу-фай", g_dance: "Танцы", g_rock: "Рок", g_gugak: "Корейский фолк", g_cinema: "Оркестр",
       book: "Песенник", bookToday: "Сегодня", bookHint: "Играйте ноты ◯, и на бумаге появятся отверстия. Половина куплета — и он в песеннике.", insNext: "Собранные куплеты открывают новые звуки.", bookMore: "Показать ещё", verseLine: "♪ Куплет {r}: {n}/{m}", verseDone: "♪ Куплет {r} теперь в песеннике! {n}/{m}", insOpen: "♪ Новый звук: {s} — выберите в песеннике", howChord: "♪♪♪ Три цветные метки или ноты ◯ подряд дают АККОРД, он пополняет энергию.", ins_box: "Шкатулка", ins_harp: "Арфа", ins_marimba: "Маримба", ins_bell: "Колокол", ins_glass: "Стекло",
       askTitle: 'Играть с музыкой?', askSub: 'Мелодию играете вы: каждый проход заставляет струну звучать.', askYes: '♪ Начать с музыкой', askNo: 'Начать без звука', drainHold: 'Энергия кончилась: отпустите ускорение и тормоз', drainWait: 'Зарядка…',
       howto: 'Держите — подъём, отпустите — спуск. 🔴 Опущенный красный демпфер — это крушение: тормозите и пролетайте, пока он поднят.<br>A — тормоз · D — ускорение · P — пауза (моб.: справа = подъём, слева верх = газ, слева низ = тормоз).<br>♪ Каждый проход — это струна: пролетите через метку, и она зазвучит. ● центр = октава (безопасно, цепочка сохраняется) · ◆ квинта · ■ две октавы · ★ золото (RUN 3). Чем ближе метка к стене, тем больше очков и длиннее цепочка; не задели ни одной — цепочка уменьшается.<br>◯ Метка в кольце — нота мелодии дня: заденьте их все, и прозвучит вся мелодия.<br>×5 RINGING: струны звучат дольше · ×10 SYMPATHY: задетые струны снова звучат в такт, и одно столкновение можно пережить ценой цепочки.<br><b>Три забега в день; очки дня — сумма лучших результатов в каждом. У всего мира одни и те же три трассы и одна мелодия.</b>',

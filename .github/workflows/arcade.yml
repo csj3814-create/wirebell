@@ -8,7 +8,7 @@ name: Arcade build
 on:
   push:
     branches: [main, ci/arcade-upload]
-    paths: [index.html, scripts/make-arcade-build.ps1, .github/workflows/arcade.yml]
+    paths: [index.html, 'audio/**', scripts/make-arcade-build.ps1, .github/workflows/arcade.yml]
   workflow_dispatch:
 
 permissions:

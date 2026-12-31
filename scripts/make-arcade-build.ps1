@@ -127,6 +127,9 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 [System.IO.File]::WriteAllText("$out\index.html", $html, (New-Object System.Text.UTF8Encoding $false))
 'manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png' | ForEach-Object { Copy-Item "$root\$_" $out }
+# 다시 듣기에 쓰는 녹음 악기. 목록과 출처는 audio/AUDIO.md
+New-Item -ItemType Directory -Path "$out\audio" -Force | Out-Null
+Copy-Item "$root\audio\*" "$out\audio" -Include *.mp3, *.wav
 
 # 인라인 스크립트 문법 검사 — 깨진 빌드를 내보내지 않는다
 $i = 0
